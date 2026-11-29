@@ -11,7 +11,7 @@
     <properties>
         <maven.compiler.release>17</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <fit4j.repository>file://${project.basedir}/../../build/candidate-repository</fit4j.repository>
+        <fit4j.repository>file://${project.basedir}/../../../build/candidate-repository</fit4j.repository>
     </properties>
 
     <repositories>

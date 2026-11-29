@@ -337,7 +337,7 @@ val verifyGradleConsumers by tasks.registering(Exec::class) {
     commandLine(
         "./gradlew",
         "-p",
-        "consumer-fixtures/gradle",
+        "verification/consumers/gradle",
         "test",
         "--no-daemon",
         "-Pfit4jRepository=${candidateRepository.get().asFile.toURI()}",
@@ -353,7 +353,7 @@ val verifyMavenConsumer by tasks.registering(Exec::class) {
         "--batch-mode",
         "--update-snapshots",
         "--file",
-        "consumer-fixtures/maven/pom.xml",
+        "verification/consumers/maven/pom.xml",
         "-Dfit4j.repository=${candidateRepository.get().asFile.toURI()}",
         "test",
     )

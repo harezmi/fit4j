@@ -12,7 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 @Import(JavaConsumerTest.TestApplication.class)
 class JavaConsumerTest {
     @Test
-    void startsFit4jFromThePublishedJava17Artifact() {
+    void startsFit4jWithoutGrpcOnTheRuntimeClasspath() {
         assertNotNull(TestApplication.class);
     }
 

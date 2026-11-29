@@ -420,7 +420,7 @@ Acceptance criteria:
 
 ## Phase 6: Complete integration and platform coverage
 
-**Status:** In progress (2026-11-19)
+**Status:** Complete (2026-11-19)
 
 ### Execution record
 
@@ -448,6 +448,8 @@ Acceptance criteria:
 - Completed two consecutive full-suite runs on macOS arm64, with the second using `--rerun-tasks`; both passed
   without intermittent port, process, or container failures.
 - Verified the complete `check` lifecycle, including API compatibility checks, after the Phase 6 additions.
+- Confirmed the pushed candidate on GitHub Actions: the complete Linux suite passed on `ubuntu-latest` with both
+  JDK 17 and JDK 25, and the dependent examples/external-consumer job also passed.
 
 ### Define the integration matrix
 
@@ -502,6 +504,8 @@ Acceptance criteria:
 - Ran the Maven consumer locally and corrected two POM-only runtime conflicts it exposed: DynamoDB Local no longer
   exports its obsolete Log4j implementation, and FIT4J now declares its directly used SLF4J 2 API version so
   Testcontainers cannot downgrade Maven consumers to SLF4J 1.7.
+- Extended the Java 17 consumer into an explicit non-gRPC fixture: its resolved runtime graph must contain no
+  `io.grpc` modules, while a FIT4J Spring Boot context must still start successfully.
 
 ### Publish to an isolated local test repository
 

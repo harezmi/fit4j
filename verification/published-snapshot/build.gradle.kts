@@ -5,11 +5,11 @@ import java.util.Properties
  *
  * From the repository root:
  *
- *   ./gradlew -p snapshot-check verifySnapshot --refresh-dependencies
+ *   ./gradlew -p verification/published-snapshot verifySnapshot --refresh-dependencies
  *
  * Optional version override:
  *
- *   ./gradlew -p snapshot-check verifySnapshot -Pfit4jVersion=1.0.0-SNAPSHOT
+ *   ./gradlew -p verification/published-snapshot verifySnapshot -Pfit4jVersion=1.0.0-SNAPSHOT
  */
 
 plugins {
@@ -17,7 +17,7 @@ plugins {
 }
 
 val repoProps = Properties().apply {
-    rootProject.file("../gradle.properties").inputStream().use { load(it) }
+    rootProject.file("../../gradle.properties").inputStream().use { load(it) }
 }
 
 val fit4jGroup = repoProps.getProperty("group", "io.github.harezmi").trim()

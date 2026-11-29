@@ -1,0 +1,22 @@
+# Verification projects
+
+This directory contains isolated builds that verify FIT4J as an external consumer would see it. They are kept
+outside the main build and the feature examples so they cannot accidentally resolve FIT4J from project sources.
+
+## `consumers/`
+
+Verifies the current local candidate before it is published. The Gradle fixtures consume Gradle module metadata;
+the Maven fixture consumes only the generated POM. They cover Java 17, Kotlin, and optional-dependency behavior.
+
+```bash
+./gradlew verifyExternalConsumers
+```
+
+## `published-snapshot/`
+
+Smoke-checks a snapshot after publication by resolving it from the Maven Central Portal snapshot repository. It
+does not use project sources, the candidate repository, or `mavenLocal()`.
+
+```bash
+./gradlew -p verification/published-snapshot verifySnapshot --refresh-dependencies
+```
