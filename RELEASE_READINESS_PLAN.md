@@ -506,6 +506,9 @@ Acceptance criteria:
   Testcontainers cannot downgrade Maven consumers to SLF4J 1.7.
 - Extended the Java 17 consumer into an explicit non-gRPC fixture: its resolved runtime graph must contain no
   `io.grpc` modules, while a FIT4J Spring Boot context must still start successfully.
+- Added a Gradle consumer that starts a FIT4J Spring Boot context with no container feature selected while its
+  `DOCKER_HOST` points to a verified unreachable endpoint. This keeps the check deterministic even when Docker is
+  installed and running on the host.
 
 ### Publish to an isolated local test repository
 
@@ -529,7 +532,7 @@ In addition to the feature examples, add small isolated builds for:
 - Java Gradle consumer on Java 17;
 - Maven consumer using only POM metadata;
 - non-gRPC application;
-- application without Docker/Testcontainers;
+- application without an available Docker runtime and without selecting Testcontainers features;
 - application using one optional integration at a time;
 - Spring Boot context with FIT4J present but no FIT4J test active.
 

@@ -6,7 +6,8 @@ outside the main build and the feature examples so they cannot accidentally reso
 ## `consumers/`
 
 Verifies the current local candidate before it is published. The Gradle fixtures consume Gradle module metadata;
-the Maven fixture consumes only the generated POM. They cover Java 17, Kotlin, and optional-dependency behavior.
+the Maven fixture consumes only the generated POM. They cover Java 17, Kotlin, optional-dependency behavior, and
+Spring context startup when the configured Docker endpoint is unavailable and no container feature is selected.
 
 ```bash
 ./gradlew verifyExternalConsumers
