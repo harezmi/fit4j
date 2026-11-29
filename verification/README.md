@@ -7,7 +7,8 @@ outside the main build and the feature examples so they cannot accidentally reso
 
 Verifies the current local candidate before it is published. The Gradle fixtures consume Gradle module metadata;
 the Maven fixture consumes only the generated POM. They cover Java 17, Kotlin, optional-dependency behavior, and
-Spring context startup when the configured Docker endpoint is unavailable and no container feature is selected.
+Spring context startup when the configured Docker endpoint is unavailable. They also verify that optional
+integrations remain inactive when unselected and that FIT4J does not activate for an ordinary Spring Boot test.
 
 ```bash
 ./gradlew verifyExternalConsumers

@@ -23,4 +23,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "fit4j-gradle-consumer-fixtures"
-include("java-consumer", "kotlin-consumer", "unselected-integrations-consumer")
+include("java-consumer", "kotlin-consumer", "plain-spring-test-consumer", "unselected-integrations-consumer")

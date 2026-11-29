@@ -520,6 +520,10 @@ Acceptance criteria:
   dependencies now belong to the Kafka examples, gRPC code generation and its proto source belong to the gRPC
   example, and web dependencies belong to the REST/Cucumber examples. The parent now supplies only the shared
   Spring Boot application bootstrap, making each example's additional consumer dependencies explicit.
+- Added a plain Spring Boot external consumer test with FIT4J present but no `@FIT` or `@IT` annotation. It verifies
+  that the execution registry remains empty and that mock HTTP, Testcontainers, Kafka, embedded Redis, embedded
+  PostgreSQL, embedded DynamoDB, mock tracking, and test-scope infrastructure are not registered, even when the
+  configured Docker endpoint is unavailable.
 
 ### Publish to an isolated local test repository
 
