@@ -567,7 +567,37 @@ Acceptance criteria:
 
 ## Phase 8: Verify artifact contents, metadata, and supply-chain inputs
 
-**Status:** Not started
+**Status:** In progress (2026-11-29)
+
+### Execution record
+
+- Added `verifyArtifactContents` to `check`. It validates the main, sources, and Javadoc JAR allowlists; required
+  Spring discovery metadata; Java 17 class-file versions; legal files; and the absence of test/example/generated
+  sources, logs, local paths, and other development-only content.
+- Deleted the empty `src/main/resources/application.properties`; it had no documented runtime purpose.
+- Included `LICENSE`, `NOTICE`, and `LICENSE-THIRD-PARTY.md` under `META-INF` in every published JAR.
+- Corrected the POM license and SCM values and added `verifyPublicationMetadata` to `check`. It asserts coordinates,
+  project identity, release-only dependency versions, exact compile/runtime scopes, Gradle variants, and the Java 17
+  target.
+- Added CycloneDX 3.6.1 generation for the resolved `runtimeClasspath` and wired `verifyRuntimeSbom` into `check`.
+  The current graph contains 226 dependency components and 227 relationship nodes; every component has an exact
+  version, package URL, and license declaration.
+- Replaced the stale manually maintained license lists with an exact-SBOM review procedure. License automation
+  verifies inventory completeness but intentionally does not claim to make a legal compatibility decision.
+- Added a weekly/push/PR OSV-Scanner workflow that scans the generated runtime SBOM and publishes findings to GitHub
+  code scanning. Findings are initially non-blocking until reviewed. The exception policy requires advisory ID,
+  reachability/exposure rationale, owner, and expiry date; no exceptions are currently recorded.
+- Added `verifyReleaseArtifacts`. It creates and cryptographically verifies detached signatures for the main,
+  sources, and Javadoc JARs, POM, and Gradle module metadata, then generates and verifies SHA-256 and SHA-512
+  checksums for all five files and their signatures. The local check passed with signing key fingerprint
+  `DCAB572D9316D1A28A47E4A0614075C9FB82B85D`.
+- The 1.0.0 Javadoc JAR intentionally contains only its manifest and legal material. Comprehensive KDoc/Dokka output
+  remains deferred to 1.0.1, as decided in Phase 4; the 1.0.0 release gate verifies the Central-required Javadoc JAR
+  structurally rather than treating deferred documentation as complete.
+- Remaining release-time evidence: run the OSV workflow and triage its current findings, review the generated SBOM's
+  non-standard/copyleft licenses, and rerun `verifyReleaseArtifacts` on the final non-SNAPSHOT release commit.
+- Ran `./gradlew clean check --no-configuration-cache` after wiring all deterministic Phase 8 checks into the
+  lifecycle; the complete unit/integration suite and artifact, metadata, API, and SBOM verification passed.
 
 ### Add artifact-content verification
 
@@ -613,7 +643,8 @@ Acceptance criteria:
 - Artifact-content verification is wired into `check`.
 - `LICENSE` and `NOTICE` are present where required.
 - Generated POM and module metadata pass automated assertions.
-- Sources and Javadoc artifacts are usable and contain the intended public documentation.
+- The sources artifact is usable; the Central-required Javadoc artifact is structurally valid and contains the legal
+  material intended for 1.0.0. Comprehensive KDoc/Dokka output remains a planned 1.0.1 improvement.
 - Every Central-required artifact has a verifiable signature.
 - No secret, machine-specific path, snapshot dependency, or development-only resource is published.
 - Third-party license and vulnerability reports are reviewed for the exact release graph.

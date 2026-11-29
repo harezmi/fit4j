@@ -1,7 +1,14 @@
 import com.google.protobuf.gradle.id
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
+import org.gradle.jvm.tasks.Jar
+import org.cyclonedx.gradle.CyclonedxDirectTask
+import groovy.json.JsonSlurper
 import java.security.MessageDigest
+import java.util.zip.ZipFile
+import javax.xml.parsers.DocumentBuilderFactory
+
+data class PublishedDependency(val coordinate: String, val version: String, val scope: String)
 
 
 plugins {
@@ -10,6 +17,7 @@ plugins {
 	kotlin("plugin.spring")
     id("com.google.protobuf") version "0.9.6"
     id("org.jetbrains.kotlinx.binary-compatibility-validator") version "0.18.2"
+    id("org.cyclonedx.bom") version "3.6.1"
     id("signing")
     id("com.vanniktech.maven.publish") version "0.34.0"
 }
@@ -68,6 +76,28 @@ apiValidation {
 
 tasks.named("check") {
 	dependsOn("apiCheck")
+}
+
+tasks.withType<Jar>().configureEach {
+	from(rootProject.file("LICENSE")) {
+		into("META-INF")
+	}
+	from(rootProject.file("NOTICE")) {
+		into("META-INF")
+	}
+	from(rootProject.file("LICENSE-THIRD-PARTY.md")) {
+		into("META-INF")
+	}
+}
+
+val runtimeSbom = tasks.named<CyclonedxDirectTask>("cyclonedxDirectBom") {
+	description = "Generates a CycloneDX SBOM for the resolved FIT4J runtime graph."
+	includeConfigs = listOf("runtimeClasspath")
+	testConfigs = emptyList()
+	includeLicenseText = false
+	failOnUnresolvedDependencies = true
+	xmlOutput.unsetConvention()
+	jsonOutput.set(layout.buildDirectory.file("reports/sbom/bom.json"))
 }
 
 val javaToolchainVersion: String by project
@@ -274,8 +304,8 @@ mavenPublishing {
         licenses {
             license {
                 name.set("The Apache License, Version 2.0")
-                url.set("http://www.apache.org/licenses/LICENSE-2.0.txt")
-                distribution.set("http://www.apache.org/licenses/LICENSE-2.0.txt")
+                url.set("https://www.apache.org/licenses/LICENSE-2.0.txt")
+                distribution.set("repo")
             }
         }
         developers {
@@ -286,8 +316,8 @@ mavenPublishing {
             }
         }
         scm {
-            connection.set("scm:git:git://github.com/harezmi/fit4j.git")
-            developerConnection.set("scm:git:ssh://github.com:harezmi/fit4j.git")
+            connection.set("scm:git:https://github.com/harezmi/fit4j.git")
+            developerConnection.set("scm:git:ssh://git@github.com/harezmi/fit4j.git")
             url.set("https://github.com/harezmi/fit4j")
         }
     }
@@ -314,6 +344,65 @@ publishing {
 val signingTasks: TaskCollection<Sign> = tasks.withType<Sign>()
 tasks.withType<PublishToMavenRepository>().configureEach {
     mustRunAfter(signingTasks)
+}
+
+val verifyReleaseSignatures by tasks.registering(Exec::class) {
+	group = LifecycleBasePlugin.VERIFICATION_GROUP
+	description = "Creates and cryptographically verifies every detached Maven publication signature."
+	dependsOn("signMavenPublication")
+	commandLine(
+		"bash",
+		"verification/supply-chain/verify-signatures.sh",
+		project.version.toString(),
+	)
+}
+
+val verifyReleaseChecksums by tasks.registering {
+	group = LifecycleBasePlugin.VERIFICATION_GROUP
+	description = "Generates and verifies SHA-256 and SHA-512 checksums for publication artifacts and signatures."
+	dependsOn("signMavenPublication")
+
+	doLast {
+		val version = project.version.toString()
+		val artifacts = listOf(
+			file("build/libs/fit4j-$version.jar"),
+			file("build/libs/fit4j-$version-sources.jar"),
+			file("build/libs/fit4j-$version-javadoc.jar"),
+			file("build/publications/maven/pom-default.xml"),
+			file("build/publications/maven/module.json"),
+		).flatMap { listOf(it, file("${it.path}.asc")) }
+
+		fun digest(file: File, algorithm: String): String {
+			val digest = MessageDigest.getInstance(algorithm)
+			file.inputStream().buffered().use { input ->
+				val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+				while (true) {
+					val count = input.read(buffer)
+					if (count < 0) break
+					digest.update(buffer, 0, count)
+				}
+			}
+			return digest.digest().joinToString("") { "%02x".format(it) }
+		}
+
+		artifacts.forEach { artifact ->
+			check(artifact.isFile && artifact.length() > 0) { "Missing release input: $artifact" }
+			mapOf("sha256" to "SHA-256", "sha512" to "SHA-512").forEach { (extension, algorithm) ->
+				val expected = digest(artifact, algorithm)
+				val checksum = file("${artifact.path}.$extension")
+				checksum.writeText("$expected  ${artifact.name}\n")
+				val recorded = checksum.readText().substringBefore(' ')
+				check(recorded == digest(artifact, algorithm)) { "Invalid $algorithm checksum for ${artifact.name}" }
+			}
+		}
+		println("Generated and verified SHA-256/SHA-512 checksums for ${artifacts.size} release files.")
+	}
+}
+
+tasks.register("verifyReleaseArtifacts") {
+	group = LifecycleBasePlugin.VERIFICATION_GROUP
+	description = "Verifies release signatures and checksums that require the maintainer signing key."
+	dependsOn(verifyReleaseSignatures, verifyReleaseChecksums)
 }
 
 tasks.register<Exec>("verifyExamples") {
@@ -363,6 +452,295 @@ tasks.register("verifyExternalConsumers") {
     group = LifecycleBasePlugin.VERIFICATION_GROUP
     description = "Tests Gradle module metadata and Maven POM consumption of the candidate publication."
     dependsOn(verifyGradleConsumers, verifyMavenConsumer)
+}
+
+val verifyArtifactContents by tasks.registering {
+	group = LifecycleBasePlugin.VERIFICATION_GROUP
+	description = "Verifies that publication JARs contain only intended release content."
+	dependsOn("jar", "sourcesJar", "plainJavadocJar")
+
+	val mainJar = tasks.named<Jar>("jar").flatMap { it.archiveFile }
+	val sourcesJar = tasks.named<Jar>("sourcesJar").flatMap { it.archiveFile }
+	val javadocJar = tasks.named<Jar>("plainJavadocJar").flatMap { it.archiveFile }
+	inputs.files(mainJar, sourcesJar, javadocJar)
+
+	doLast {
+		fun entries(archive: File): Set<String> = ZipFile(archive).use { zip ->
+			zip.entries().asSequence().map { it.name }.toSet()
+		}
+
+		fun requireEntries(archive: File, actual: Set<String>, required: Set<String>) {
+			val missing = required - actual
+			check(missing.isEmpty()) {
+				"${archive.name} is missing required entries: ${missing.sorted().joinToString()}"
+			}
+		}
+
+		val legalEntries = setOf("META-INF/LICENSE", "META-INF/NOTICE", "META-INF/LICENSE-THIRD-PARTY.md")
+		val mainArchive = mainJar.get().asFile
+		val mainEntries = entries(mainArchive)
+		requireEntries(
+			mainArchive,
+			mainEntries,
+			legalEntries + setOf(
+				"org/fit4j/annotation/FIT.class",
+				"META-INF/spring.factories",
+				"META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports",
+				"META-INF/spring/org.springframework.boot.env.EnvironmentPostProcessor.imports",
+			),
+		)
+
+		val forbiddenMainEntries = mainEntries.filter { entry ->
+			entry == "application.properties" ||
+				entry.startsWith("com/example/fit4j/grpc/") ||
+				entry.startsWith("org/fit4j/examples/") ||
+				entry.endsWith(".kt") || entry.endsWith(".java") ||
+				entry.endsWith(".proto") || entry.endsWith(".log")
+		}
+		check(forbiddenMainEntries.isEmpty()) {
+			"${mainArchive.name} contains development-only entries: ${forbiddenMainEntries.sorted().joinToString()}"
+		}
+
+		ZipFile(mainArchive).use { zip ->
+			val wrongBytecode = zip.entries().asSequence()
+				.filter { !it.isDirectory && it.name.endsWith(".class") }
+				.mapNotNull { entry ->
+					zip.getInputStream(entry).use { input ->
+						val header = ByteArray(8)
+						check(input.read(header) == header.size) { "Cannot read class header for ${entry.name}" }
+						val magic = header.take(4).joinToString("") { "%02x".format(it) }
+						check(magic == "cafebabe") { "Invalid class header for ${entry.name}" }
+						val major = ((header[6].toInt() and 0xff) shl 8) or (header[7].toInt() and 0xff)
+						if (major == 61) null else "${entry.name} (major=$major)"
+					}
+				}.toList()
+			check(wrongBytecode.isEmpty()) {
+				"${mainArchive.name} contains classes that do not target Java 17: ${wrongBytecode.joinToString()}"
+			}
+
+			val forbiddenText = listOf(projectDir.absolutePath, "/Users/", "C:\\Users\\")
+			val leakedPaths = zip.entries().asSequence()
+				.filter { entry ->
+					!entry.isDirectory && !entry.name.endsWith(".class") && entry.size in 0..1_000_000
+				}
+				.mapNotNull { entry ->
+					val text = zip.getInputStream(entry).bufferedReader(Charsets.UTF_8).use { it.readText() }
+					forbiddenText.firstOrNull(text::contains)?.let { "${entry.name} contains '$it'" }
+				}.toList()
+			check(leakedPaths.isEmpty()) {
+				"${mainArchive.name} contains machine-specific paths: ${leakedPaths.joinToString()}"
+			}
+		}
+
+		val sourcesArchive = sourcesJar.get().asFile
+		val sourceEntries = entries(sourcesArchive)
+		requireEntries(
+			sourcesArchive,
+			sourceEntries,
+			legalEntries + "org/fit4j/annotation/FIT.kt",
+		)
+		val forbiddenSourceEntries = sourceEntries.filter { entry ->
+			entry.startsWith("src/test/") || entry.startsWith("com/example/fit4j/grpc/") ||
+				entry.startsWith("org/fit4j/examples/") || entry.endsWith(".class") || entry.endsWith(".log")
+		}
+		check(forbiddenSourceEntries.isEmpty()) {
+			"${sourcesArchive.name} contains test or generated content: ${forbiddenSourceEntries.sorted().joinToString()}"
+		}
+
+		val javadocArchive = javadocJar.get().asFile
+		val javadocEntries = entries(javadocArchive)
+		requireEntries(javadocArchive, javadocEntries, legalEntries + "META-INF/MANIFEST.MF")
+		check(javadocEntries.none { it.endsWith(".class") || it.endsWith(".kt") || it.endsWith(".java") }) {
+			"${javadocArchive.name} contains unexpected class or source files"
+		}
+	}
+}
+
+val verifyPublicationMetadata by tasks.registering {
+	group = LifecycleBasePlugin.VERIFICATION_GROUP
+	description = "Verifies Maven POM and Gradle module metadata for the published component."
+	dependsOn("generatePomFileForMavenPublication", "generateMetadataFileForMavenPublication")
+
+	val pomFile = layout.buildDirectory.file("publications/maven/pom-default.xml")
+	val moduleFile = layout.buildDirectory.file("publications/maven/module.json")
+	inputs.files(pomFile, moduleFile)
+
+	doLast {
+		val expectedApiDependencies = setOf(
+			"org.springframework.boot:spring-boot-test",
+			"org.springframework.boot:spring-boot-restclient",
+			"org.springframework.kafka:spring-kafka",
+			"tools.jackson.module:jackson-module-kotlin",
+			"org.jetbrains.kotlin:kotlin-stdlib",
+			"com.google.protobuf:protobuf-java",
+			"com.google.protobuf:protobuf-java-util",
+			"org.testcontainers:testcontainers",
+			"org.testcontainers:testcontainers-junit-jupiter",
+			"org.testcontainers:testcontainers-elasticsearch",
+			"org.testcontainers:testcontainers-toxiproxy",
+			"co.elastic.clients:elasticsearch-java",
+			"redis.clients:jedis",
+			"io.zonky.test:embedded-postgres",
+		)
+		val expectedRuntimeDependencies = setOf(
+			"org.springframework.boot:spring-boot-starter-jdbc",
+			"org.springframework.boot:spring-boot-resttestclient",
+			"org.springframework.boot:spring-boot-starter",
+			"org.slf4j:slf4j-api",
+			"org.springframework.boot:spring-boot-kafka",
+			"org.springframework.boot:spring-boot-jackson",
+			"com.h2database:h2",
+			"org.springframework.kafka:spring-kafka-test",
+			"net.bytebuddy:byte-buddy",
+			"org.yaml:snakeyaml",
+			"org.apache.commons:commons-lang3",
+			"org.jetbrains.kotlin:kotlin-reflect",
+			"org.testcontainers:testcontainers-kafka",
+			"org.testcontainers:testcontainers-mysql",
+			"org.testcontainers:testcontainers-postgresql",
+			"com.github.codemonstur:embedded-redis",
+			"com.amazonaws:DynamoDBLocal",
+			"jakarta.annotation:jakarta.annotation-api",
+		)
+
+		fun requireFixedReleaseDependencyVersions(dependencies: Collection<PublishedDependency>, source: String) {
+			val invalid = dependencies.filter { dependency ->
+				dependency.version.isBlank() || dependency.version.endsWith("-SNAPSHOT") ||
+					dependency.version.contains('+') || dependency.version.any { it == '[' || it == ']' || it == '(' || it == ')' }
+			}
+			check(invalid.isEmpty()) {
+				"$source contains missing, snapshot, dynamic, or ranged dependency versions: ${invalid.joinToString()}"
+			}
+		}
+
+		val pom = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(pomFile.get().asFile)
+		fun firstText(tagName: String): String = pom.getElementsByTagName(tagName).item(0)?.textContent?.trim().orEmpty()
+		check(firstText("groupId") == project.group.toString()) { "Unexpected POM groupId: ${firstText("groupId")}" }
+		check(firstText("artifactId") == project.name) { "Unexpected POM artifactId: ${firstText("artifactId")}" }
+		check(firstText("version") == project.version.toString()) { "Unexpected POM version: ${firstText("version")}" }
+		check(firstText("name") == "FIT4J") { "Unexpected POM project name: ${firstText("name")}" }
+		check(firstText("url") == "https://github.com/harezmi/fit4j") { "Unexpected POM project URL: ${firstText("url")}" }
+		check(firstText("license").isNotBlank()) { "POM license metadata is missing" }
+		check(firstText("developer").isNotBlank()) { "POM developer metadata is missing" }
+		check(firstText("scm").isNotBlank()) { "POM SCM metadata is missing" }
+
+		val pomDependencies = pom.getElementsByTagName("dependency").let { nodes ->
+			(0 until nodes.length).map { index ->
+				val element = nodes.item(index) as org.w3c.dom.Element
+				fun childText(name: String): String = element.getElementsByTagName(name).item(0)?.textContent?.trim().orEmpty()
+				PublishedDependency(
+					coordinate = "${childText("groupId")}:${childText("artifactId")}",
+					version = childText("version"),
+					scope = childText("scope"),
+				)
+			}
+		}
+		requireFixedReleaseDependencyVersions(pomDependencies, "POM")
+		val pomApi = pomDependencies.filter { it.scope == "compile" }.map { it.coordinate }.toSet()
+		val pomRuntime = pomDependencies.filter { it.scope == "runtime" }.map { it.coordinate }.toSet()
+		check(pomApi == expectedApiDependencies) {
+			"POM compile dependencies differ from the published API contract. Missing=${expectedApiDependencies - pomApi}, unexpected=${pomApi - expectedApiDependencies}"
+		}
+		check(pomRuntime == expectedRuntimeDependencies) {
+			"POM runtime dependencies differ from the published runtime contract. Missing=${expectedRuntimeDependencies - pomRuntime}, unexpected=${pomRuntime - expectedRuntimeDependencies}"
+		}
+
+		@Suppress("UNCHECKED_CAST")
+		val module = JsonSlurper().parse(moduleFile.get().asFile) as Map<String, Any?>
+		val component = module["component"] as Map<*, *>
+		check(component["group"] == project.group.toString()) { "Unexpected module group: ${component["group"]}" }
+		check(component["module"] == project.name) { "Unexpected module name: ${component["module"]}" }
+		check(component["version"] == project.version.toString()) { "Unexpected module version: ${component["version"]}" }
+		val variants = (module["variants"] as List<*>).map { it as Map<*, *> }
+		fun variant(name: String): Map<*, *> = variants.singleOrNull { it["name"] == name }
+			?: error("Gradle module metadata is missing variant '$name'")
+		fun variantDependencies(name: String): List<PublishedDependency> {
+			val dependencies = variant(name)["dependencies"] as? List<*> ?: emptyList<Any>()
+			return dependencies.map { raw ->
+				val dependency = raw as Map<*, *>
+				val version = dependency["version"] as Map<*, *>
+				PublishedDependency(
+					coordinate = "${dependency["group"]}:${dependency["module"]}",
+					version = version["requires"].toString(),
+					scope = name,
+				)
+			}
+		}
+		fun requireJava17(name: String) {
+			val attributes = variant(name)["attributes"] as Map<*, *>
+			check(attributes["org.gradle.jvm.version"] == 17) {
+				"Variant '$name' does not target Java 17: ${attributes["org.gradle.jvm.version"]}"
+			}
+		}
+
+		val moduleApi = variantDependencies("apiElements")
+		val moduleRuntime = variantDependencies("runtimeElements")
+		requireFixedReleaseDependencyVersions(moduleApi + moduleRuntime, "Gradle module metadata")
+		check(moduleApi.map { it.coordinate }.toSet() == expectedApiDependencies) {
+			"Gradle apiElements dependencies differ from the published API contract"
+		}
+		check(moduleRuntime.map { it.coordinate }.toSet() == expectedApiDependencies + expectedRuntimeDependencies) {
+			"Gradle runtimeElements dependencies differ from the published runtime contract"
+		}
+		requireJava17("apiElements")
+		requireJava17("runtimeElements")
+		variant("sourcesElements")
+	}
+}
+
+val verifyRuntimeSbom by tasks.registering {
+	group = LifecycleBasePlugin.VERIFICATION_GROUP
+	description = "Verifies the CycloneDX inventory for the resolved FIT4J runtime graph."
+	dependsOn(runtimeSbom)
+
+	val sbomFile = layout.buildDirectory.file("reports/sbom/bom.json")
+	inputs.file(sbomFile)
+
+	doLast {
+		@Suppress("UNCHECKED_CAST")
+		val sbom = JsonSlurper().parse(sbomFile.get().asFile) as Map<String, Any?>
+		check(sbom["bomFormat"] == "CycloneDX") { "Runtime inventory is not a CycloneDX SBOM" }
+		check(sbom["specVersion"] == "1.6") { "Unexpected CycloneDX version: ${sbom["specVersion"]}" }
+
+		val metadata = sbom["metadata"] as Map<*, *>
+		val component = metadata["component"] as Map<*, *>
+		check(component["group"] == project.group.toString()) { "Unexpected SBOM component group" }
+		check(component["name"] == project.name) { "Unexpected SBOM component name" }
+		check(component["version"] == project.version.toString()) { "Unexpected SBOM component version" }
+
+		val components = (sbom["components"] as? List<*>)?.map { it as Map<*, *> }.orEmpty()
+		check(components.isNotEmpty()) { "Runtime SBOM has no dependency components" }
+		val incomplete = components.filter { dependency ->
+			dependency["group"].toString().isBlank() || dependency["name"].toString().isBlank() ||
+				dependency["version"].toString().isBlank() || dependency["purl"].toString().isBlank() ||
+				(dependency["licenses"] as? List<*>)?.isEmpty() != false
+		}
+		check(incomplete.isEmpty()) {
+			"Runtime SBOM components lack coordinates, purls, or license metadata: " +
+				incomplete.joinToString { "${it["group"]}:${it["name"]}:${it["version"]}" }
+		}
+		val nonReleaseVersions = components.filter { dependency ->
+			val version = dependency["version"].toString()
+			version.endsWith("-SNAPSHOT") || version.contains('+') ||
+				version.any { it == '[' || it == ']' || it == '(' || it == ')' }
+		}
+		check(nonReleaseVersions.isEmpty()) {
+			"Runtime SBOM contains snapshot, dynamic, or ranged dependency versions: " +
+				nonReleaseVersions.joinToString { "${it["group"]}:${it["name"]}:${it["version"]}" }
+		}
+		check(components.map { it["purl"] }.toSet().size == components.size) {
+			"Runtime SBOM contains duplicate package URLs"
+		}
+
+		val dependencyNodes = sbom["dependencies"] as? List<*> ?: emptyList<Any>()
+		check(dependencyNodes.size == components.size + 1) {
+			"Runtime SBOM dependency graph is incomplete: ${dependencyNodes.size} nodes for ${components.size} dependencies"
+		}
+	}
+}
+
+tasks.named("check") {
+	dependsOn(verifyArtifactContents, verifyPublicationMetadata, verifyRuntimeSbom)
 }
 
 apply(from = "gradle/sync-docs-version.gradle.kts")

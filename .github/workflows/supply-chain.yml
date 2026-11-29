@@ -1,0 +1,55 @@
+name: Supply chain
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "30 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  runtime-sbom:
+    name: Generate runtime SBOM
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Generate and verify resolved runtime inventory
+        run: ./gradlew verifyRuntimeSbom --no-daemon
+
+      - name: Upload runtime inventory and exception policy
+        uses: actions/upload-artifact@v4
+        with:
+          name: fit4j-runtime-sbom
+          path: |
+            build/reports/sbom/bom.json
+            verification/supply-chain/osv-scanner.toml
+          if-no-files-found: error
+          retention-days: 30
+
+  vulnerability-scan:
+    name: Scan resolved runtime graph
+    needs: runtime-sbom
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+    uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable.yml@v2.7.1
+    with:
+      download-artifact: fit4j-runtime-sbom
+      scan-args: |-
+        --config=verification/supply-chain/osv-scanner.toml
+        build/reports/sbom/bom.json
+      fail-on-vuln: false

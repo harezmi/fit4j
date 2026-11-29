@@ -1,0 +1,11 @@
+# OSV-Scanner exceptions belong here only after a maintainer reviews the finding.
+#
+# Each exception must include the advisory ID, a reachability/exposure rationale,
+# the responsible maintainer, and an expiry date. Keep the owner in the reason
+# because OSV's native exception schema has no separate owner field.
+#
+# Example (do not copy without a real review):
+# [[IgnoredVulns]]
+# id = "GHSA-xxxx-yyyy-zzzz"
+# effectiveUntil = 2027-01-31
+# reason = "Not reachable: affected API is not invoked. Owner: @maintainer."

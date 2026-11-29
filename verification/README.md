@@ -22,3 +22,12 @@ does not use project sources, the candidate repository, or `mavenLocal()`.
 ```bash
 ./gradlew -p verification/published-snapshot verifySnapshot --refresh-dependencies
 ```
+
+## `supply-chain/`
+
+Documents vulnerability triage and contains the time-bounded OSV-Scanner exception policy. The SBOM itself is
+generated from the resolved runtime graph and verified with:
+
+```bash
+./gradlew verifyRuntimeSbom
+```
