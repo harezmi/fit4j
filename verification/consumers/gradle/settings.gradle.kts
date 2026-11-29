@@ -23,4 +23,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "fit4j-gradle-consumer-fixtures"
-include("docker-unavailable-consumer", "java-consumer", "kotlin-consumer")
+include("java-consumer", "kotlin-consumer", "unselected-integrations-consumer")

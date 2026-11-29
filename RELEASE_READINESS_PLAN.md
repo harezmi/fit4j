@@ -508,7 +508,18 @@ Acceptance criteria:
   `io.grpc` modules, while a FIT4J Spring Boot context must still start successfully.
 - Added a Gradle consumer that starts a FIT4J Spring Boot context with no container feature selected while its
   `DOCKER_HOST` points to a verified unreachable endpoint. This keeps the check deterministic even when Docker is
-  installed and running on the host.
+  installed and running on the host. The same fixture verifies that Testcontainers, Kafka, embedded Redis,
+  embedded PostgreSQL, and embedded DynamoDB infrastructure beans are absent when their features are not selected.
+- Confirmed that the candidate-backed examples already exercise the supported optional integrations individually.
+  Separate Kafka, Redis, Elasticsearch, database, and embedded-service consumer fixtures would duplicate those
+  scenarios. Dependency-scope verification remains with the Phase 3 POM and Gradle metadata checks; because FIT4J
+  1.x is intentionally a single batteries-included artifact, these integration libraries are expected on the
+  runtime graph. The examples verify selected integrations; factory-level tests and the external consumer verify
+  that unselected integrations remain inactive.
+- Removed Kafka, protobuf, gRPC, Jackson, and web test stacks from the examples parent configuration. Kafka
+  dependencies now belong to the Kafka examples, gRPC code generation and its proto source belong to the gRPC
+  example, and web dependencies belong to the REST/Cucumber examples. The parent now supplies only the shared
+  Spring Boot application bootstrap, making each example's additional consumer dependencies explicit.
 
 ### Publish to an isolated local test repository
 
@@ -533,8 +544,14 @@ In addition to the feature examples, add small isolated builds for:
 - Maven consumer using only POM metadata;
 - non-gRPC application;
 - application without an available Docker runtime and without selecting Testcontainers features;
-- application using one optional integration at a time;
+- candidate-backed examples proving that each selected optional integration operates correctly;
 - Spring Boot context with FIT4J present but no FIT4J test active.
+
+Do not duplicate the optional-integration examples as minimal consumer fixtures merely to assert dependency
+absence. FIT4J 1.x deliberately publishes one batteries-included artifact, so Kafka, Redis, Elasticsearch,
+Testcontainers, and embedded-service libraries are expected on its runtime graph. Phase 3 verifies their published
+scopes and metadata. Phase 7 uses the examples for positive integration coverage and a plain external consumer for
+negative conditional-activation coverage.
 
 Acceptance criteria:
 

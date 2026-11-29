@@ -1,7 +1,7 @@
 package org.fit4j.examples.kafkatestcontainers
 
-import com.example.fit4j.grpc.FooGrpcService
 import com.google.protobuf.Message
+import com.google.protobuf.StringValue
 import org.apache.kafka.common.serialization.Deserializer
 import org.apache.kafka.common.serialization.Serializer
 import org.fit4j.annotation.FIT
@@ -35,7 +35,7 @@ class KafkaTestcontainersExampleFIT {
 
     @Test
     fun `it should work`() {
-        val message = FooGrpcService.Foo.newBuilder().setId(123).setName("Foo").build()
+        val message = StringValue.of("Foo")
         kafkaTemplate.send("sample-topic-1", message).get()
 
         val messageReceived = kafkaMessageTracker.waitForReceiving(message)
@@ -47,7 +47,7 @@ class KafkaTestcontainersExampleFIT {
 
 class MessageDeserializer : Deserializer<Any> {
     override fun deserialize(topic: String, data: ByteArray?): Any {
-        return FooGrpcService.Foo.parseFrom(data)
+        return StringValue.parseFrom(data)
     }
 }
 
