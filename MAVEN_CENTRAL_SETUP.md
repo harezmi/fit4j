@@ -127,7 +127,7 @@ Avoid `--debug` when working with publishing secrets because debug logs can expo
 Set a version ending in `-SNAPSHOT` in `gradle.properties`, sync the documentation, and publish:
 
 ```properties
-version=0.1.8-SNAPSHOT
+version=1.0.0-SNAPSHOT
 ```
 
 ```bash

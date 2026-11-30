@@ -669,7 +669,10 @@ Acceptance criteria:
 
 ## Phase 9: Complete documentation, support policy, and release notes
 
-**Status:** Not started
+**Status:** In progress (2026-11-30)
+
+The installation documentation and examples were synchronized for `1.0.0-SNAPSHOT` using the existing
+`syncDocsVersion` task. The release workflow repeats synchronization after switching to `1.0.0`.
 
 ### Synchronize versioned documentation
 

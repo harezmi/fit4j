@@ -1082,19 +1082,20 @@ class RedisDataPopulatorFIT {
 <hr />
 <h2>Getting Fit4J into Your Project</h2>
 <h3>1. Add the Dependency</h3>
+<p>FIT4J 1.0 targets Spring Boot 4.1.x and requires Java 17 or newer. For a version ending in <code>-SNAPSHOT</code>, configure the snapshot repository below. Add gRPC starters only for gRPC tests, as described in the <a href="https://github.com/harezmi/fit4j/blob/main/BOOT4_MIGRATION.md">migration guide</a>.</p>
 <p>From <a href="https://github.com/harezmi/fit4j/blob/main/README.md"><code>README.md</code></a>:</p>
 <p><strong>Gradle (Kotlin DSL):</strong></p>
 <!--fit4jVersion-->
 <pre><code class="language-kotlin">// See README.md (Add the Library Dependency)
 dependencies {
-    testImplementation(&quot;io.github.harezmi:fit4j:0.1.9&quot;)
+    testImplementation(&quot;io.github.harezmi:fit4j:1.0.0-SNAPSHOT&quot;)
 }
 </code></pre>
 <!--/fit4jVersion-->
 <p><strong>Gradle (Groovy DSL):</strong></p>
 <!--fit4jVersion-->
 <pre><code class="language-groovy">dependencies {
-    testImplementation &quot;io.github.harezmi:fit4j:0.1.9&quot;
+    testImplementation &quot;io.github.harezmi:fit4j:1.0.0-SNAPSHOT&quot;
 }
 </code></pre>
 <!--/fit4jVersion-->
@@ -8899,14 +8900,11 @@ spring.datasource.password=postgres
 </ul>
 <p>Example scenarios: <code>fit4j-examples/example-dynamodb-testcontainers/</code> (see <a href="https://github.com/harezmi/fit4j/blob/main/fit4j-examples/README.md#L25-L40"><code>fit4j-examples/README.md:25-40</code></a>).</p>
 <h3>Embedded DynamoDB</h3>
-<p>From <a href="https://github.com/harezmi/fit4j/blob/main/README.md#L275-L310"><code>README.md:275-310</code></a>:</p>
-<blockquote>
-<p>“In order to enable this feature, all you need to add <code>@EmbeddedDynamoDB</code> annotation on top of your test class. That way the test library will start an embedded DynamoDB instance and override the AWS DynamoDB client bean definition in your service with the embedded DynamoDB client.”</p>
-</blockquote>
+<p>Review the <a href="https://aws.amazon.com/dynamodb/dynamodblocallicense/">DynamoDB Local License Agreement</a> and add <code>com.amazonaws:DynamoDBLocal:2.6.1</code> to your test dependencies before using <code>@EmbeddedDynamoDB</code>.</p>
 <p>Flow:</p>
 <ol>
 <li>Test class is annotated with <code>@EmbeddedDynamoDB</code>.</li>
-<li>Fit4J starts an embedded DynamoDB instance (version controlled via <code>dynamoDBLocalVersion</code> in <a href="https://github.com/harezmi/fit4j/blob/main/gradle.properties#L10-L20"><code>gradle.properties:10-20</code></a>).</li>
+<li>FIT4J starts the embedded DynamoDB instance using the dependency on your test classpath.</li>
 <li>The AWS DynamoDB client bean in your service context is replaced with a client pointing at the embedded DB.</li>
 <li>Your service uses DynamoDB as normal; tests see real persistence semantics.</li>
 </ol>
@@ -9468,7 +9466,7 @@ sequenceDiagram
 <p>Before you start:</p>
 <ul>
 <li><strong>JDK</strong>: Java 17+ to consume FIT4J; <strong>JDK 25</strong> for building FIT4J itself (Gradle toolchain auto-provisions via Foojay).</li>
-<li><strong>Build tool</strong>: Gradle <strong>8.14+</strong> (Kotlin or Groovy DSL) or Maven.</li>
+<li><strong>Build tool</strong>: Gradle (Kotlin or Groovy DSL) or Maven. The FIT4J repository uses the Gradle <strong>9.1.0</strong> wrapper.</li>
 <li><strong>Git</strong>: To clone the repository.</li>
 <li><strong>Docker</strong>: Required only for Testcontainers-based examples (Kafka, DBs, Redis, etc.).</li>
 </ul>
@@ -9513,14 +9511,14 @@ See <a href="https://github.com/harezmi/fit4j/blob/main//tmp/repo_fun8n87l/READM
 <p><strong>Gradle (Kotlin DSL):</strong></p>
 <!--fit4jVersion-->
 <pre><code class="language-kotlin">dependencies {
-    testImplementation(&quot;io.github.harezmi:fit4j:0.1.9&quot;)
+    testImplementation(&quot;io.github.harezmi:fit4j:1.0.0-SNAPSHOT&quot;)
 }
 </code></pre>
 <!--/fit4jVersion-->
 <p><strong>Gradle (Groovy DSL):</strong></p>
 <!--fit4jVersion-->
 <pre><code class="language-groovy">dependencies {
-    testImplementation &quot;io.github.harezmi:fit4j:0.1.9&quot;
+    testImplementation &quot;io.github.harezmi:fit4j:1.0.0-SNAPSHOT&quot;
 }
 </code></pre>
 <!--/fit4jVersion-->
@@ -9909,7 +9907,7 @@ graph TD
  step4 --> step5["Inspect context and side effects"]
 </div></div>
 <ol>
-<li>Add <code><!--fit4jGroup-->io.github.harezmi<!--/fit4jGroup-->:fit4j:<!--fit4jVersion-->0.1.9<!--/fit4jVersion--></code> to your <code>testImplementation</code> / <code>test</code> scope.</li>
+<li>Add <code><!--fit4jGroup-->io.github.harezmi<!--/fit4jGroup-->:fit4j:<!--fit4jVersion-->1.0.0-SNAPSHOT<!--/fit4jVersion--></code> to your <code>testImplementation</code> / <code>test</code> scope.</li>
 <li>Disable test parallelism in Gradle/Maven for FIT tests.</li>
 <li>Start with a minimal <code>@FIT</code> class (e.g., REST or Kafka sample).</li>
 <li>Run <code>./gradlew test</code> or <code>mvn test</code> and verify context and basic assertions.</li>
@@ -9949,7 +9947,7 @@ graph TD
 <p>From <a href="https://github.com/harezmi/fit4j/blob/main//CONTRIBUTING.md"><code>/CONTRIBUTING.md</code></a>:</p>
 <ul>
 <li>JDK <strong>25</strong> for building FIT4J (auto-provisioned by Gradle if missing)</li>
-<li>Gradle <strong>8.14+</strong></li>
+<li>Gradle <strong>9.1.0</strong> via the repository wrapper</li>
 <li>Git</li>
 </ul>
 <p>For additional environment details and library usage, see <a href="https://github.com/harezmi/fit4j/blob/main//README.md"><code>/README.md</code></a>.</p>
@@ -12024,7 +12022,7 @@ graph TD
 <!--fit4jVersion-->
 <pre><code class="language-kotlin">// build.gradle.kts
 dependencies {
-    testImplementation(&quot;io.github.harezmi:fit4j:0.1.9&quot;)
+    testImplementation(&quot;io.github.harezmi:fit4j:1.0.0-SNAPSHOT&quot;)
 }
 </code></pre>
 <!--/fit4jVersion-->
@@ -12062,7 +12060,7 @@ dependencies {
 <li>Add dependency:
 <!--fit4jVersion-->
 <pre><code class="language-kotlin">dependencies {
-    testImplementation(&quot;io.github.harezmi:fit4j:0.1.9&quot;)
+    testImplementation(&quot;io.github.harezmi:fit4j:1.0.0-SNAPSHOT&quot;)
 }
 </code></pre>
 <!--/fit4jVersion-->
@@ -12832,7 +12830,7 @@ sequenceDiagram
 <li><code>co.elastic.clients:elasticsearch-java</code> (9.x, HTTPS via <code>ElasticsearchConnectionProperties.fromElasticsearchContainer</code>)</li>
 <li><code>com.github.codemonstur:embedded-redis</code></li>
 <li><code>io.github.resilience4j:resilience4j-*</code></li>
-<li><code>com.amazonaws:DynamoDBLocal</code></li>
+<li><code>com.amazonaws:DynamoDBLocal</code> (explicit test dependency when using embedded DynamoDB)</li>
 </ul>
 <p><strong>MIT License</strong></p>
 <p>From <a href="https://github.com/harezmi/fit4j/blob/main//LICENSE-THIRD-PARTY.md#L81-L90"><code>/LICENSE-THIRD-PARTY.md:81-90</code></a> and <a href="https://github.com/harezmi/fit4j/blob/main//LICENSE_COMPATIBILITY_ANALYSIS.md#L143-L199"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md:143-199</code></a>:</p>

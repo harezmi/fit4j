@@ -241,14 +241,14 @@ write functional integration tests for your service.
 
 ### From Maven Central
 
-FIT4J is published to Maven Central. Use the **same Spring Boot BOM** as your application (FIT4J targets **Boot 4.1.x**):
+Use Maven Central for released versions and add the snapshot repository below for the version shown here if it ends in `-SNAPSHOT`. FIT4J 1.0 targets **Spring Boot 4.1.x** and requires **Java 17 or newer**. The repository uses the Gradle 9.1.0 wrapper.
 
 **Gradle (Kotlin DSL):**
 <!--fit4jVersion-->
 ```kotlin
 dependencies {
     testImplementation(platform("org.springframework.boot:spring-boot-dependencies:4.1.0"))
-    testImplementation("io.github.harezmi:fit4j:0.1.9")
+    testImplementation("io.github.harezmi:fit4j:1.0.0-SNAPSHOT")
 }
 ```
 <!--/fit4jVersion-->
@@ -260,7 +260,7 @@ dependencies {
 ```groovy
 dependencies {
     testImplementation platform('org.springframework.boot:spring-boot-dependencies:4.1.0')
-    testImplementation 'io.github.harezmi:fit4j:0.1.9'
+    testImplementation 'io.github.harezmi:fit4j:1.0.0-SNAPSHOT'
 }
 ```
 <!--/fit4jVersion-->
@@ -275,7 +275,7 @@ dependencies {
 <dependency>
     <groupId>io.github.harezmi</groupId>
     <artifactId>fit4j</artifactId>
-    <version>0.1.9</version>
+    <version>1.0.0-SNAPSHOT</version>
     <scope>test</scope>
 </dependency>
 ```

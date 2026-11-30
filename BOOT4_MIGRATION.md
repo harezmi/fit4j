@@ -1,6 +1,8 @@
 # Spring Boot 4.1 migration guide (FIT4J consumers)
 
-FIT4J **0.1.0+** targets **Spring Boot 4.1.x**. It is **not** compatible with Spring Boot 3.x in the same artifact — stay on an earlier FIT4J release if your service is still on Boot 3.5.
+FIT4J **1.0** targets **Spring Boot 4.1.x** and requires **Java 17 or newer**. For Spring Boot 3.5, use a FIT4J release that supports that Boot line.
+
+For FIT4J 1.0 installation and optional dependencies, see the [installation guide](README.md#add-the-library-dependency) and [feature classpath guide](DEPENDENCY_SURFACE.md#feature-classpath-guide). Embedded DynamoDB requires an explicit DynamoDB Local test dependency.
 
 This guide summarizes what you need to change in **your service tests** when upgrading from FIT4J on Boot 3.5 to FIT4J on Boot 4.
 

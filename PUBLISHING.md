@@ -140,7 +140,7 @@ them in the repository's `gradle.properties` file.
 Use a version ending in `-SNAPSHOT`:
 
 ```properties
-version=0.1.8-SNAPSHOT
+version=1.0.0-SNAPSHOT
 ```
 
 Synchronize the versioned documentation and publish:
