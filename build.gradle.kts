@@ -23,6 +23,7 @@ plugins {
 }
 
 apiValidation {
+	apiDumpDirectory = "verification/api"
 	// Public for Spring discovery, but explicitly outside the supported consumer API.
 	ignoredPackages.add("org.fit4j.autoconfigure")
 	ignoredPackages.add("org.fit4j.context")
@@ -514,7 +515,7 @@ val verifyArtifactContents by tasks.registering {
 				entry.startsWith("com/example/fit4j/grpc/") ||
 				entry.startsWith("org/fit4j/examples/") ||
 				entry.endsWith(".kt") || entry.endsWith(".java") ||
-				entry.endsWith(".proto") || entry.endsWith(".log")
+				entry.endsWith(".proto") || entry.endsWith(".log") || entry.endsWith(".api")
 		}
 		check(forbiddenMainEntries.isEmpty()) {
 			"${mainArchive.name} contains development-only entries: ${forbiddenMainEntries.sorted().joinToString()}"

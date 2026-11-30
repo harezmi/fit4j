@@ -1,6 +1,6 @@
 # FIT4J 1.x Public API Surface
 
-This classification is the review boundary for `api/fit4j.api`. JVM `public` visibility is not by itself a
+This classification is the review boundary for `verification/api/fit4j.api`. JVM `public` visibility is not by itself a
 support promise; the compatibility baseline intentionally records only the API and SPI categories below.
 
 ## Stable application API

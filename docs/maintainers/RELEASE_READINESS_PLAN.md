@@ -278,7 +278,7 @@ Acceptance criteria:
 
 - Added `API_SURFACE.md`, classifying supported application API, extension SPI, and framework-visible internal
   infrastructure. FIT4J 1.0 has no experimental API category.
-- Added Kotlin Binary Compatibility Validator 0.18.2 and the reviewed `api/fit4j.api` baseline.
+- Added Kotlin Binary Compatibility Validator 0.18.2 and the reviewed baseline now stored at `verification/api/fit4j.api`.
   Spring discovery packages and explicitly listed implementation helpers are excluded; generated test protobuf
   types never enter the main-source baseline.
 - Wired `apiCheck` into `check`, so the existing CI `check` job and later release verification cannot silently
