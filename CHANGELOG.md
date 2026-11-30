@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.0 (unreleased)
+## 1.0.0 (2026-11-30)
 
 First stable release of FIT4J, a functional integration testing library for Spring Boot services.
 
