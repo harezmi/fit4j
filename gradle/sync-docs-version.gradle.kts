@@ -102,7 +102,6 @@ fun Task.configureDocsVersionCheck(rewrite: Boolean) {
         val root = rootProject.projectDir
         val files = listOf(
             File(root, "README.md"),
-            File(root, "index.html"),
             File(root, "fit4j-examples/gradle.properties"),
             File(root, "fit4j-examples/README.md"),
         )

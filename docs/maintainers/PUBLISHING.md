@@ -208,7 +208,7 @@ https://central.sonatype.com/repository/maven-snapshots/io/github/harezmi/fit4j/
 ## Publish a release
 
 1. Set a non-snapshot `version` in `gradle.properties`.
-2. Run `./gradlew syncDocsVersion` and review changes to the README, website, and examples.
+2. Run `./gradlew syncDocsVersion` and review changes to the README and examples.
 3. Run the build and local signing check.
 4. Commit the version and synchronized documentation together.
 5. Publish to Maven Central.

@@ -250,4 +250,4 @@ cd fit4j-examples
 
 - [README.md](../README.md) — user guide (updated for Boot 4)
 - [fit4j-examples/README.md](../fit4j-examples/README.md) — runnable samples
-- [index.html](../index.html) — Fit4j Wiki (design companion)
+- [Architecture](ARCHITECTURE.md) — FIT4J internals

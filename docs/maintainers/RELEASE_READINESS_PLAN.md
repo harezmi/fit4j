@@ -690,7 +690,7 @@ Run the existing `syncDocsVersion` workflow for `1.0.0-SNAPSHOT`, then for the f
 change. Fix stale claims rather than only replacing version strings, including the README's Gradle 8.14.4 text
 when the wrapper is 9.1.0.
 
-Ensure README, `index.html`, example properties, example README, publishing guides, and migration guide agree
+Ensure README, the user guide, example properties, example README, publishing guides, and migration guide agree
 on coordinates, Spring Boot support, Java requirements, optional gRPC dependencies, and snapshot resolution.
 
 ### Add release-governance documents
