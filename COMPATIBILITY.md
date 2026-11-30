@@ -20,10 +20,10 @@ is supported only after it appears in this table and CI.
 | gRPC and protobuf | Spring Boot gRPC starters 4.1.0, Spring gRPC 1.1.0, grpc-java 1.81.0, grpc-kotlin 1.5.0, and protobuf-java 4.34.2. gRPC remains optional at runtime. |
 | Testcontainers | Testcontainers 2.0.5. A Docker-compatible runtime is required only for container-backed features. |
 | Kafka | Spring Kafka 4.1.0 and Kafka clients 4.2.1. Embedded Kafka and Testcontainers Kafka are tested; the container fixture uses `confluentinc/cp-kafka:7.6.1`. |
-| Databases | H2 2.4.240; MySQL Connector/J 9.7.0 with `mysql:8.0.37`; PostgreSQL JDBC 42.7.11 with `postgres:16.1`; embedded PostgreSQL 2.2.2. Database cleanup is tested for H2, MySQL, and PostgreSQL. |
-| Redis | Jedis 7.4.1, `redis:6.2.1`, and embedded-redis 1.4.3. Embedded Redis depends on platform-native binaries supplied by that project. |
-| Elasticsearch | Elasticsearch Java client 9.4.2 and the tested container image `elasticsearch:9.0.4`. |
-| DynamoDB Local | DynamoDB Local 2.6.1. It includes native SQLite libraries; supported host architectures are limited to those for which the upstream artifact supplies a working native library. A Docker-backed DynamoDB definition remains available as an alternative. |
+| Databases | H2 2.4.240; MySQL Connector/J 9.7.0 with `mysql:8.0.37`; PostgreSQL JDBC 42.7.15 with `postgres:16.1`; embedded PostgreSQL 2.2.3. Database cleanup is tested for H2, MySQL, and PostgreSQL. |
+| Redis | Jedis 8.1.0, `redis:6.2.1`, and embedded-redis 1.4.3. Embedded Redis depends on platform-native binaries supplied by that project. |
+| Elasticsearch | Elasticsearch Java client 9.5.7 and the tested container image `elasticsearch:9.0.4`. |
+| DynamoDB Local | DynamoDB Local 2.6.1 is consumer opt-in and governed by its upstream license. It includes native SQLite libraries; supported host architectures are limited to those for which the upstream artifact supplies a working native library. A Docker-backed DynamoDB definition remains available as an alternative. |
 
 ### Host operating systems
 

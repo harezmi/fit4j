@@ -51,7 +51,6 @@ ordinary calls to the stable API.
 | `kotlin-reflect` | `implementation` | Runtime implementation support, not part of stable signatures. |
 | `testcontainers-kafka`, `testcontainers-mysql`, `testcontainers-postgresql` | `implementation` | Runtime definitions selected from YAML/class aliases; types are not stable signatures. |
 | `embedded-redis` | `implementation` | Implementation behind `@EnableEmbeddedRedis`. |
-| `DynamoDBLocal` | `implementation` | Implementation behind `@EmbeddedDynamoDB`; SLF4J is excluded to avoid overriding the application's logging API. |
 | `jakarta.annotation-api` | `implementation` | Internal lifecycle annotations such as `@PostConstruct`. |
 
 MockK is test-only. The three previously declared Resilience4j artifacts had no production or test source use
@@ -59,9 +58,11 @@ and were removed.
 
 ## Non-published compile-only integrations
 
-The Spring Boot 4.1 BOM, Boot gRPC server/client starters, grpc-java API/stub/in-process artifacts, and their
+The Spring Boot 4.1 BOM, Boot gRPC server/client starters, grpc-java API/stub/in-process artifacts, DynamoDB Local, and their
 version alignment are used to compile FIT4J but are not published as transitive dependencies. A gRPC consumer
-must add the Boot gRPC server/client starter appropriate to its application. Test compilation additionally uses
+must add the Boot gRPC server/client starter appropriate to its application. An embedded DynamoDB consumer must
+review the upstream DynamoDB Local License Agreement and explicitly add `com.amazonaws:DynamoDBLocal`; FIT4J does
+not bundle or grant redistribution rights for it. Test compilation additionally uses
 the Boot starter test modules, database drivers, grpc-kotlin stubs, and coroutines; none are published.
 
 ## Feature classpath guide
@@ -77,7 +78,8 @@ transitives.
 | MySQL/PostgreSQL cleanup | Add the application's JDBC driver; use an application datasource or the documented Testcontainers definition. |
 | Declarative Testcontainers and network faults | Provide a Docker-compatible runtime and user-selected container images. |
 | Redis and Elasticsearch population | No extra client library; configure embedded/container endpoints as documented. |
-| Embedded Redis/PostgreSQL/DynamoDB | No extra Maven dependency; the host must support the upstream native binary. Docker definitions are the portable alternative. |
+| Embedded Redis/PostgreSQL | No extra Maven dependency; the host must support the upstream native binary. Docker definitions are the portable alternative. |
+| Embedded DynamoDB | Review the upstream license and add `com.amazonaws:DynamoDBLocal:2.6.1` explicitly to the test classpath; the host must support its native binary. |
 
 Isolated-classloader tests verify that core annotations and HTTP/database configuration load without gRPC or
 container/client stacks, that gRPC absence is detected using the active context classloader, and that embedded

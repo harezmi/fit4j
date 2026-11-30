@@ -20,9 +20,12 @@ a new transitive version. Review the generated SBOM for the exact release commit
 evidence.
 
 Notable non-Apache license families currently present in the resolved runtime graph include BSD, MIT, EPL, MPL,
-LGPL, public-domain components and the DynamoDB Local License Agreement. Their presence is not by itself a legal
+LGPL and public-domain components. Their presence is not by itself a legal
 compatibility conclusion; release approval requires reviewing the exact generated inventory and the applicable
 license terms.
+
+DynamoDB Local is compile-only and is not part of FIT4J's published runtime graph or artifacts. Consumers choosing
+embedded DynamoDB must obtain it separately and accept its upstream license; FIT4J grants no rights to that software.
 
 Build plugins and test-only dependencies are outside this runtime inventory because they are not exposed to FIT4J
 consumers. They may be audited separately from their own resolved configurations when needed.

@@ -567,7 +567,7 @@ Acceptance criteria:
 
 ## Phase 8: Verify artifact contents, metadata, and supply-chain inputs
 
-**Status:** In progress (2026-11-29)
+**Status:** Complete (2026-11-30)
 
 ### Execution record
 
@@ -580,7 +580,7 @@ Acceptance criteria:
   project identity, release-only dependency versions, exact compile/runtime scopes, Gradle variants, and the Java 17
   target.
 - Added CycloneDX 3.6.1 generation for the resolved `runtimeClasspath` and wired `verifyRuntimeSbom` into `check`.
-  The current graph contains 226 dependency components and 227 relationship nodes; every component has an exact
+  The current graph contains 154 dependency components and 155 relationship nodes; every component has an exact
   version, package URL, and license declaration.
 - Replaced the stale manually maintained license lists with an exact-SBOM review procedure. License automation
   verifies inventory completeness but intentionally does not claim to make a legal compatibility decision.
@@ -594,10 +594,28 @@ Acceptance criteria:
 - The 1.0.0 Javadoc JAR intentionally contains only its manifest and legal material. Comprehensive KDoc/Dokka output
   remains deferred to 1.0.1, as decided in Phase 4; the 1.0.0 release gate verifies the Central-required Javadoc JAR
   structurally rather than treating deferred documentation as complete.
-- Remaining release-time evidence: run the OSV workflow and triage its current findings, review the generated SBOM's
-  non-standard/copyleft licenses, and rerun `verifyReleaseArtifacts` on the final non-SNAPSHOT release commit.
+- Ran `./gradlew clean verifyReleaseArtifacts -Pversion=1.0.0 --no-configuration-cache` against the completed Phase 8
+  working tree. All five detached publication signatures were verified with signing key fingerprint
+  `DCAB572D9316D1A28A47E4A0614075C9FB82B85D`, and SHA-256/SHA-512 checksums were generated and independently
+  verified for the five artifacts and their signatures. The command did not publish the candidate; the repository
+  remains on `1.0.0-SNAPSHOT` until the release workflow deliberately changes the version.
 - Ran `./gradlew clean check --no-configuration-cache` after wiring all deterministic Phase 8 checks into the
   lifecycle; the complete unit/integration suite and artifact, metadata, API, and SBOM verification passed.
+- The first OSV 2.7.1 scan of the exact 226-component runtime graph reported 90 advisories concentrated in 21
+  transitive artifacts. Upgraded Jackson, Elasticsearch, Jedis, and embedded PostgreSQL, then added published
+  security floors for the codec/server libraries pinned by Kafka and DynamoDB Local. The remediated 227-component
+  graph reports zero OSV advisories and uses no vulnerability exceptions.
+- Verified the remediated graph with `clean check verifyExternalConsumers`; the complete integration suite and both
+  Gradle-module-metadata and Maven-POM consumer fixtures passed.
+- Reviewed the generated license declarations and recorded the intended choices for dual-licensed dependencies in
+  `LICENSE_COMPATIBILITY_ANALYSIS.md`. DynamoDB Local's non-standard terms do not grant FIT4J redistribution or
+  sublicensing rights, so it is compile-only and absent from the published runtime graph. Embedded DynamoDB is now an
+  explicit consumer opt-in that requires adding the upstream artifact after reviewing and accepting its terms.
+- Regenerated the runtime SBOM after removing DynamoDB Local and its transitives; the published graph decreased from
+  227 to 154 third-party components. Publication metadata verification and an isolated consumer assertion prevent
+  DynamoDB Local from being reintroduced as a transitive dependency. A fresh OSV 2.7.1 scan found one remaining
+  Log4j API advisory inherited through Elasticsearch; publishing the fixed 2.25.5 floor returned the final graph to
+  zero known advisories without exceptions.
 
 ### Add artifact-content verification
 

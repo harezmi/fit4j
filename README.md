@@ -119,9 +119,9 @@ and the [FIT4J 1.x compatibility contract](COMPATIBILITY.md).
 | **Testcontainers** | 2.0.5 | Docker-compatible runtime required for container-backed features. |
 | **Kafka** | Spring Kafka 4.1.0, Kafka clients 4.2.1 | Embedded and Testcontainers-backed Kafka are tested. |
 | **Databases** | H2 2.4.240; MySQL driver 9.7.0/image 8.0.37; PostgreSQL driver 42.7.11/image 16.1 | Cleanup behavior is supported for H2, MySQL, and PostgreSQL. |
-| **Redis** | Jedis 7.4.1; Redis image 6.2.1; embedded-redis 1.4.3 | Container and embedded modes are tested; embedded mode is subject to upstream native-binary support. |
-| **Elasticsearch** | Client 9.4.2; image 9.0.4 | Testcontainers-backed integration is tested. |
-| **DynamoDB Local** | 2.6.1 | Embedded mode is subject to upstream native SQLite support; container mode is the portable alternative. |
+| **Redis** | Jedis 8.1.0; Redis image 6.2.1; embedded-redis 1.4.3 | Container and embedded modes are tested; embedded mode is subject to upstream native-binary support. |
+| **Elasticsearch** | Client 9.5.7; image 9.0.4 | Testcontainers-backed integration is tested. |
+| **DynamoDB Local** | 2.6.1 | Consumer opt-in dependency governed by its upstream license; embedded mode is subject to native SQLite support. |
 | **Build tools** | Gradle wrapper 9.1.0; Maven Central metadata | Consumers may use Gradle or Maven. FIT4J development uses the checked-in wrapper. |
 
 The release suite is continuously verified on Linux CI and has also passed locally on Apple-silicon macOS with
@@ -1615,7 +1615,19 @@ structure of each data type.
 
 Aside from utilizing declarative Testcontainers support to test against dynamoDB usage, the test library also 
 provides you with the ability to run your service against a local embedded DynamoDB instance independent of Testcontainers.
-In order to enable this feature, all you need to add `@EmbeddedDynamoDB` annotation on top of your test class. That way
+Because DynamoDB Local is governed by the non-standard
+[DynamoDB Local License Agreement](https://aws.amazon.com/dynamodb/dynamodblocallicense/), FIT4J does not publish it
+as a transitive dependency. Review and accept those terms, then add DynamoDB Local explicitly to the test classpath:
+
+```kotlin
+dependencies {
+    testImplementation("com.amazonaws:DynamoDBLocal:2.6.1")
+}
+```
+
+FIT4J does not copy or bundle DynamoDB Local into its artifacts. Applications must not assume FIT4J's Apache-2.0
+license grants any right to use or redistribute DynamoDB Local. After adding the dependency, place
+`@EmbeddedDynamoDB` on the test class. That way
 the test library will start an embedded DynamoDB instance and override the AWS DynamoDB client bean definition
 in your service with the embedded DynamoDB client.
 

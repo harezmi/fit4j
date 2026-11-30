@@ -143,6 +143,9 @@ dependencies {
 	val embeddedPostgresVersion: String by project
 	val jakartaAnnotationVersion: String by project
 	val cucumberVersion: String by project
+	val lz4Version: String by project
+	val log4jVersion: String by project
+	val snappyVersion: String by project
 
 	compileOnly(platform("org.springframework.boot:spring-boot-dependencies:$springBootVersion"))
 	testImplementation(platform("org.springframework.boot:spring-boot-dependencies:$springBootVersion"))
@@ -188,7 +191,21 @@ dependencies {
 	api("redis.clients:jedis:$redisVersion")
 	implementation("com.github.codemonstur:embedded-redis:$embeddedRedisVersion")
 
-	implementation("com.amazonaws:DynamoDBLocal:$dynamoDBLocalVersion") {
+	// Security floors for transitive libraries pinned by Kafka and Elasticsearch.
+	// Keep these direct so both Gradle module metadata and the Maven POM protect consumers.
+	implementation("at.yawk.lz4:lz4-java:$lz4Version")
+	implementation("org.apache.logging.log4j:log4j-api:$log4jVersion")
+	implementation("org.apache.logging.log4j:log4j-core:$log4jVersion")
+	implementation("org.xerial.snappy:snappy-java:$snappyVersion")
+
+	// DynamoDB Local has a non-standard, non-redistributable license. Compile against it without
+	// publishing it; consumers explicitly add and accept the dependency when using @EmbeddedDynamoDB.
+	compileOnly("com.amazonaws:DynamoDBLocal:$dynamoDBLocalVersion") {
+		exclude(group = "org.slf4j", module = "slf4j-api")
+		exclude(group = "org.apache.logging.log4j", module = "log4j-api")
+		exclude(group = "org.apache.logging.log4j", module = "log4j-core")
+	}
+	testImplementation("com.amazonaws:DynamoDBLocal:$dynamoDBLocalVersion") {
 		exclude(group = "org.slf4j", module = "slf4j-api")
 		exclude(group = "org.apache.logging.log4j", module = "log4j-api")
 		exclude(group = "org.apache.logging.log4j", module = "log4j-core")
@@ -599,7 +616,10 @@ val verifyPublicationMetadata by tasks.registering {
 			"org.testcontainers:testcontainers-mysql",
 			"org.testcontainers:testcontainers-postgresql",
 			"com.github.codemonstur:embedded-redis",
-			"com.amazonaws:DynamoDBLocal",
+			"at.yawk.lz4:lz4-java",
+			"org.apache.logging.log4j:log4j-api",
+			"org.apache.logging.log4j:log4j-core",
+			"org.xerial.snappy:snappy-java",
 			"jakarta.annotation:jakarta.annotation-api",
 		)
 
