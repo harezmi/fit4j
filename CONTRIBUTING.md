@@ -70,7 +70,7 @@ We welcome suggestions for improvements! Please create an issue with:
 - **Git**
 - **Docker** (for Testcontainers-based tests)
 
-FIT4J 1.x consumers need **JDK 17+** and **Spring Boot 4.1.x**. See the [requirements](README.md#compatibility--requirements) and [migration guide](BOOT4_MIGRATION.md).
+FIT4J 1.x consumers need **JDK 17+** and **Spring Boot 4.1.x**. See the [requirements](README.md#compatibility--requirements) and [migration guide](docs/BOOT4_MIGRATION.md).
 
 ### Building the Project
 
@@ -95,6 +95,8 @@ The full test suite and container-backed examples require a Docker-compatible ru
 
 ### Checking a release candidate
 
+See the [release readiness plan](docs/maintainers/RELEASE_READINESS_PLAN.md) for the release checklist.
+
 Run these commands from the repository root:
 
 ```bash
@@ -107,7 +109,7 @@ Run these commands from the repository root:
 
 Maintainers can verify the candidate signatures and checksums locally with
 `./gradlew verifyReleaseArtifacts --no-configuration-cache`. Configure the signing key first using the
-[publishing guide](PUBLISHING.md).
+[publishing guide](docs/maintainers/PUBLISHING.md).
 
 Review OSV findings for the candidate using the [supply-chain verification procedure](verification/supply-chain/README.md).
 

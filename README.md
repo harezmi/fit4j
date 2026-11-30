@@ -136,19 +136,19 @@ support is not claimed for 1.0. See the
 FIT4J uses the Spring Boot 4.1 BOM internally but does not export it. Your application retains control of its
 own Boot BOM and unrelated dependency versions. Feature stability, extension SPI, dependency scopes,
 deprecation rules, configuration-format guarantees, and concurrency limitations are defined in
-[COMPATIBILITY.md](COMPATIBILITY.md) and [DEPENDENCY_SURFACE.md](DEPENDENCY_SURFACE.md).
+[COMPATIBILITY.md](COMPATIBILITY.md) and [DEPENDENCY_SURFACE.md](docs/DEPENDENCY_SURFACE.md).
 
 ### Version alignment with your service
 
 - **Java:** Run your tests on JDK 17 or newer. FIT4J is compiled with **JDK 25**, emits **Java 17** bytecode, and is tested at runtime on **JDK 17 and 25**.
-- **Spring Boot:** Use **4.1.x** with the FIT4J 1.x line. Migrating from Boot 3.5? See **[BOOT4_MIGRATION.md](BOOT4_MIGRATION.md)** (gRPC, HTTP, Jackson, Testcontainers 2.0).
+- **Spring Boot:** Use **4.1.x** with the FIT4J 1.x line. Migrating from Boot 3.5? See **[BOOT4_MIGRATION.md](docs/BOOT4_MIGRATION.md)** (gRPC, HTTP, Jackson, Testcontainers 2.0).
 - **Kotlin:** If you use Kotlin, use the supported **2.3.x** line and target JVM 17 (`jvmTarget = "17"`). FIT4J itself is built with Kotlin Gradle plugin **2.3.21**.
 
 Version pins for the FIT4J build itself live in [`gradle.properties`](gradle.properties) (`springBootVersion`, `springGrpcVersion`, `javaToolchainVersion`, `javaBytecodeVersion`, `kotlinPluginVersion`, etc.).
 
 ## Spring Boot 4 migration
 
-FIT4J on this branch requires **Spring Boot 4.1.x**. If you are upgrading from FIT4J on Boot 3.5, read **[BOOT4_MIGRATION.md](BOOT4_MIGRATION.md)** for dependency, gRPC (`@ImportGrpcClients`), automatic HTTP test client support, Jackson, and Testcontainers 2.0 changes.
+FIT4J on this branch requires **Spring Boot 4.1.x**. If you are upgrading from FIT4J on Boot 3.5, read **[BOOT4_MIGRATION.md](docs/BOOT4_MIGRATION.md)** for dependency, gRPC (`@ImportGrpcClients`), automatic HTTP test client support, Jackson, and Testcontainers 2.0 changes.
 
 
 
@@ -159,7 +159,7 @@ FIT4J on this branch requires **Spring Boot 4.1.x**. If you are upgrading from F
 - **Test scheduling and context reuse.** Run `@FIT` and `@IT` tests sequentially within each JVM. Tests that reuse a Spring context can share brokers, containers, and other infrastructure. Separate JVM forks can run in parallel if they use distinct fixed ports and avoid conflicting writes to shared services. Use dynamically assigned ports where supported. [Concurrency and process model](COMPATIBILITY.md#concurrency-and-process-model)
 - **Docker and native services.** Container-backed tests need a Docker-compatible runtime. Embedded Redis, PostgreSQL, and DynamoDB Local depend on upstream native binaries. Linux runs the full release suite in CI. Apple Silicon macOS has been verified locally with a Docker-compatible runtime. [Host operating system matrix](COMPATIBILITY.md#host-operating-systems)
 - **Database cleanup.** Automatic cleanup applies to H2, MySQL, and PostgreSQL. FIT4J uses a transaction manager tied to the selected data source. Keep the test database free of concurrent writes and set `fit4j.dbcleanup.exclude-tables` for tables you need to preserve. PostgreSQL exclusions must respect foreign key constraints. [Configuration properties](#configuration-properties-reference)
-- **Optional integrations and configuration.** Add the appropriate gRPC starters for gRPC tests and add DynamoDB Local explicitly for embedded DynamoDB. Use the documented YAML fields for fixtures, Kafka consumers, and Testcontainers definitions. [Feature classpath guide](DEPENDENCY_SURFACE.md#feature-classpath-guide), [Compatibility contract](COMPATIBILITY.md#semantic-versioning-promise)
+- **Optional integrations and configuration.** Add the appropriate gRPC starters for gRPC tests and add DynamoDB Local explicitly for embedded DynamoDB. Use the documented YAML fields for fixtures, Kafka consumers, and Testcontainers definitions. [Feature classpath guide](docs/DEPENDENCY_SURFACE.md#feature-classpath-guide), [Compatibility contract](COMPATIBILITY.md#semantic-versioning-promise)
 
 ### Parallel test execution (same JVM vs. multiple JVMs)
 
@@ -263,7 +263,7 @@ dependencies {
 ```
 <!--/fit4jVersion-->
 
-**gRPC is optional.** Add `spring-boot-starter-grpc-server` + `spring-boot-starter-grpc-client` + `io.grpc:grpc-inprocess` on the test classpath only when you write gRPC FITs (see [BOOT4_MIGRATION.md](BOOT4_MIGRATION.md#gRPC-optional--only-for-grpc-fit-tests)).
+**gRPC is optional.** Add `spring-boot-starter-grpc-server` + `spring-boot-starter-grpc-client` + `io.grpc:grpc-inprocess` on the test classpath only when you write gRPC FITs (see [BOOT4_MIGRATION.md](docs/BOOT4_MIGRATION.md#gRPC-optional--only-for-grpc-fit-tests)).
 
 **Gradle (Groovy DSL):**
 <!--fit4jVersion-->
@@ -526,7 +526,7 @@ service call.
 
 ### How the gRPC Communication is Redirected to the Mock gRPC Server?
 
-Use **spring-grpc** client stubs in FIT tests (see [BOOT4_MIGRATION.md](BOOT4_MIGRATION.md)). Annotate your test with `@ImportGrpcClients` and point the channel at the in-process mock server — FIT4J sets this up automatically via `GrpcContextCustomizer` (`spring.grpc.client.channel.testGrpcService.target=in-process:<random-name>`).
+Use **spring-grpc** client stubs in FIT tests (see [BOOT4_MIGRATION.md](docs/BOOT4_MIGRATION.md)). Annotate your test with `@ImportGrpcClients` and point the channel at the in-process mock server — FIT4J sets this up automatically via `GrpcContextCustomizer` (`spring.grpc.client.channel.testGrpcService.target=in-process:<random-name>`).
 
 ```kotlin
 import org.springframework.beans.factory.annotation.Autowired
@@ -1051,14 +1051,14 @@ class SampleFIT {
 }
 ```
 
-FIT4J sets `spring.grpc.client.channel.testGrpcService.target` to the in-process mock server at runtime. See [BOOT4_MIGRATION.md](BOOT4_MIGRATION.md) for migrating from `@GrpcClient` / `grpc.*` properties.
+FIT4J sets `spring.grpc.client.channel.testGrpcService.target` to the in-process mock server at runtime. See [BOOT4_MIGRATION.md](docs/BOOT4_MIGRATION.md) for migrating from `@GrpcClient` / `grpc.*` properties.
 
 ## Calling REST Endpoints of Your Service
 
 `@SpringBootTest` (via `@FIT`) defaults to `webEnvironment = RANDOM_PORT`, which starts a real embedded web server at a 
 random port. You can test REST endpoints with a `RestTemplate`/`RestClient` you configure yourself, or with Spring's
 `TestRestTemplate`, which `@FIT` automatically configures when a local test web server is available. Ensure
-`spring-boot-starter-webmvc` + `spring-boot-resttestclient` are on the test classpath. See [BOOT4_MIGRATION.md](BOOT4_MIGRATION.md).
+`spring-boot-starter-webmvc` + `spring-boot-resttestclient` are on the test classpath. See [BOOT4_MIGRATION.md](docs/BOOT4_MIGRATION.md).
 
 ```kotlin
 import org.springframework.boot.resttestclient.TestRestTemplate
@@ -1939,9 +1939,7 @@ limitations under the License.
 
 ## Third-Party Licenses
 
-This project includes third-party software with their respective licenses. See [LICENSE-THIRD-PARTY.md](LICENSE-THIRD-PARTY.md) for a complete list of dependencies and their licenses.
-
-All dependencies are compatible with Apache License 2.0. For detailed license compatibility analysis, see [LICENSE_COMPATIBILITY_ANALYSIS.md](LICENSE_COMPATIBILITY_ANALYSIS.md).
+See the [third-party license notice](LICENSE-THIRD-PARTY.md) for the runtime dependency inventory procedure. The generated CycloneDX SBOM lists the resolved components and their declared licenses. See the [license review record](docs/maintainers/LICENSE_COMPATIBILITY_ANALYSIS.md) for release-specific findings.
 
 # Contributing
 

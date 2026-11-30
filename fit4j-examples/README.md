@@ -13,7 +13,7 @@ published Gradle module metadata without relying on a composite build or `mavenL
 ./gradlew verifyExamples
 ```
 
-Migrating from Boot 3.5? See [BOOT4_MIGRATION.md](../BOOT4_MIGRATION.md) in the repo root.
+Migrating from Boot 3.5? See the [Spring Boot migration guide](../docs/BOOT4_MIGRATION.md).
 
 ## HTTP Test Client
 

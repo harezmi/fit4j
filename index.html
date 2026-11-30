@@ -1082,7 +1082,7 @@ class RedisDataPopulatorFIT {
 <hr />
 <h2>Getting Fit4J into Your Project</h2>
 <h3>1. Add the Dependency</h3>
-<p>FIT4J 1.0 targets Spring Boot 4.1.x and requires Java 17 or newer. For a version ending in <code>-SNAPSHOT</code>, configure the snapshot repository below. Add gRPC starters only for gRPC tests, as described in the <a href="https://github.com/harezmi/fit4j/blob/main/BOOT4_MIGRATION.md">migration guide</a>.</p>
+<p>FIT4J 1.0 targets Spring Boot 4.1.x and requires Java 17 or newer. For a version ending in <code>-SNAPSHOT</code>, configure the snapshot repository below. Add gRPC starters only for gRPC tests, as described in the <a href="https://github.com/harezmi/fit4j/blob/main/docs/BOOT4_MIGRATION.md">migration guide</a>.</p>
 <p>From <a href="https://github.com/harezmi/fit4j/blob/main/README.md"><code>README.md</code></a>:</p>
 <p><strong>Gradle (Kotlin DSL):</strong></p>
 <!--fit4jVersion-->
@@ -1963,7 +1963,7 @@ graph TD
 </div></div>
 <hr />
 <h2>Technology Stack</h2>
-<p>Key external dependencies (see <a href="https://github.com/harezmi/fit4j/blob/main/LICENSE-THIRD-PARTY.md"><code>LICENSE-THIRD-PARTY.md</code></a> and <a href="https://github.com/harezmi/fit4j/blob/main/LICENSE_COMPATIBILITY_ANALYSIS.md"><code>LICENSE_COMPATIBILITY_ANALYSIS.md</code></a>):</p>
+<p>Key external dependencies (see <a href="https://github.com/harezmi/fit4j/blob/main/LICENSE-THIRD-PARTY.md"><code>LICENSE-THIRD-PARTY.md</code></a> and <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/LICENSE_COMPATIBILITY_ANALYSIS.md"><code>LICENSE_COMPATIBILITY_ANALYSIS.md</code></a>):</p>
 <ul>
 <li><strong>Spring Boot 4.0.x</strong>: core app &amp; test context (<a href="https://github.com/harezmi/fit4j/blob/main/gradle.properties#L4-L7"><code>gradle.properties:4-7</code></a>)</li>
 <li><strong>Kotlin</strong>: implementation language (<a href="https://github.com/harezmi/fit4j/blob/main/gradle.properties#L3-L4"><code>gradle.properties:3-4</code></a>)</li>
@@ -1972,7 +1972,7 @@ graph TD
 <li><strong>Testcontainers</strong>: spinning up real infrastructure (MySQL, Kafka, Redis, Elasticsearch, etc.) in Docker (<a href="https://github.com/harezmi/fit4j/blob/main/gradle.properties#L5-L7"><code>gradle.properties:5-7</code></a>)</li>
 <li><strong>Embedded Redis</strong> (<code>com.github.codemonstur:embedded-redis</code>), <strong>Embedded Postgres</strong> (<code>io.zonky.test:embedded-postgres</code>), and <strong>DynamoDB Local</strong> (<code>com.amazonaws:DynamoDBLocal</code>): in-process / local infrastructure (no Docker)</li>
 <li><strong>Elasticsearch REST &amp; Java clients</strong></li>
-<li><strong>Jackson</strong> &amp; <strong>Protobuf JsonFormat</strong>: JSON and Protobuf serialization (<a href="https://github.com/harezmi/fit4j/blob/main/LICENSE_COMPATIBILITY_ANALYSIS.md"><code>LICENSE_COMPATIBILITY_ANALYSIS.md</code></a>)</li>
+<li><strong>Jackson</strong> &amp; <strong>Protobuf JsonFormat</strong>: JSON and Protobuf serialization (<a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/LICENSE_COMPATIBILITY_ANALYSIS.md"><code>LICENSE_COMPATIBILITY_ANALYSIS.md</code></a>)</li>
 </ul>
 <p>Version examples:</p>
 <pre><code class="language-properties"># Root project
@@ -2243,7 +2243,7 @@ spring.kafka.template.default-topic=fit4j-test-topic
 <p>Fit4J exposes <code>fit4j.redisContainerDefinition.host</code> and <code>fit4j.redisContainerDefinition.port</code> (see usage in <a href="https://github.com/harezmi/fit4j/blob/main/application-test.properties#L1-L3"><code>application-test.properties:1-3</code></a>).</p>
 <ol>
 <li><strong>Embedded Redis</strong>:</li>
-<li>Uses <code>embedded-redis</code> library (<a href="https://github.com/harezmi/fit4j/blob/main/LICENSE_COMPATIBILITY_ANALYSIS.md#L15-L18"><code>LICENSE_COMPATIBILITY_ANALYSIS.md:15-18</code></a>).</li>
+<li>Uses <code>embedded-redis</code> library (<a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/LICENSE_COMPATIBILITY_ANALYSIS.md#L15-L18"><code>LICENSE_COMPATIBILITY_ANALYSIS.md:15-18</code></a>).</li>
 <li>Enabled via annotation (described in README: “Embedded Redis support with configurable ports” <a href="https://github.com/harezmi/fit4j/blob/main/README.md#L90-L104"><code>README.md:90-104</code></a>).</li>
 <li>Likely implemented via another <code>ContextCustomizer</code> similar to DynamoDB, starting/stopping embedded Redis and injecting host/port properties.</li>
 </ol>
@@ -2413,7 +2413,7 @@ logging.level.org.springframework.boot=debug
 <ul>
 <li>Kotlin Standard Library  </li>
 <li>Artifact: <code>org.jetbrains.kotlin:kotlin-stdlib</code>  </li>
-<li>Declared in: <a href="https://github.com/harezmi/fit4j/blob/main/LICENSE-THIRD-PARTY.md#L1-L4"><code>LICENSE-THIRD-PARTY.md:1-4</code></a>, <a href="https://github.com/harezmi/fit4j/blob/main/LICENSE_COMPATIBILITY_ANALYSIS.md#L1-L7"><code>LICENSE_COMPATIBILITY_ANALYSIS.md:1-7</code></a>  </li>
+<li>Declared in: <a href="https://github.com/harezmi/fit4j/blob/main/LICENSE-THIRD-PARTY.md#L1-L4"><code>LICENSE-THIRD-PARTY.md:1-4</code></a>, <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/LICENSE_COMPATIBILITY_ANALYSIS.md#L1-L7"><code>LICENSE_COMPATIBILITY_ANALYSIS.md:1-7</code></a>  </li>
 <li>Kotlin Coroutines  </li>
 <li>Artifact: <code>org.jetbrains.kotlinx:kotlinx-coroutines-core</code>  </li>
 <li>Declared in: <a href="https://github.com/harezmi/fit4j/blob/main/LICENSE-THIRD-PARTY.md#L1-L4"><code>LICENSE-THIRD-PARTY.md:1-4</code></a></li>
@@ -2450,9 +2450,9 @@ logging.level.org.springframework.boot=debug
 <p><strong>Typical Components</strong></p>
 <ul>
 <li>Spring Boot Test (<code>spring-boot-starter-test</code>)</li>
-<li>Spring Kafka (<code>spring-kafka</code>) – listed in <a href="https://github.com/harezmi/fit4j/blob/main/LICENSE_COMPATIBILITY_ANALYSIS.md#L15-L18"><code>LICENSE_COMPATIBILITY_ANALYSIS.md:15-18</code></a></li>
-<li>Jackson Kotlin module (<code>tools.jackson.module:jackson-module-kotlin</code>) – <a href="https://github.com/harezmi/fit4j/blob/main/LICENSE_COMPATIBILITY_ANALYSIS.md#L15-L18"><code>LICENSE_COMPATIBILITY_ANALYSIS.md:15-18</code></a></li>
-<li>Jakarta annotation API (<code>jakarta.annotation:jakarta.annotation-api</code>) – <a href="https://github.com/harezmi/fit4j/blob/main/LICENSE_COMPATIBILITY_ANALYSIS.md#L31-L35"><code>LICENSE_COMPATIBILITY_ANALYSIS.md:31-35</code></a></li>
+<li>Spring Kafka (<code>spring-kafka</code>) – listed in <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/LICENSE_COMPATIBILITY_ANALYSIS.md#L15-L18"><code>LICENSE_COMPATIBILITY_ANALYSIS.md:15-18</code></a></li>
+<li>Jackson Kotlin module (<code>tools.jackson.module:jackson-module-kotlin</code>) – <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/LICENSE_COMPATIBILITY_ANALYSIS.md#L15-L18"><code>LICENSE_COMPATIBILITY_ANALYSIS.md:15-18</code></a></li>
+<li>Jakarta annotation API (<code>jakarta.annotation:jakarta.annotation-api</code>) – <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/LICENSE_COMPATIBILITY_ANALYSIS.md#L31-L35"><code>LICENSE_COMPATIBILITY_ANALYSIS.md:31-35</code></a></li>
 </ul>
 <p><strong>Usage</strong></p>
 <p>Tests are organized as Spring Boot test contexts, enabling:</p>
@@ -2526,7 +2526,7 @@ every { service.call() } returns &quot;OK&quot;
 </ul>
 <p><strong>Dependency</strong></p>
 <ul>
-<li><code>org.testcontainers:testcontainers</code> – MIT, see <a href="https://github.com/harezmi/fit4j/blob/main/LICENSE-THIRD-PARTY.md#L23-L28"><code>LICENSE-THIRD-PARTY.md:23-28</code></a> and <a href="https://github.com/harezmi/fit4j/blob/main/LICENSE_COMPATIBILITY_ANALYSIS.md#L7-L13"><code>LICENSE_COMPATIBILITY_ANALYSIS.md:7-13</code></a></li>
+<li><code>org.testcontainers:testcontainers</code> – MIT, see <a href="https://github.com/harezmi/fit4j/blob/main/LICENSE-THIRD-PARTY.md#L23-L28"><code>LICENSE-THIRD-PARTY.md:23-28</code></a> and <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/LICENSE_COMPATIBILITY_ANALYSIS.md#L7-L13"><code>LICENSE_COMPATIBILITY_ANALYSIS.md:7-13</code></a></li>
 </ul>
 <p><strong>Usage</strong></p>
 <p>The library uses <strong>declarative container definitions</strong> through YAML files in <code>src/test/resources</code> that are interpreted by FIT4J:</p>
@@ -2624,7 +2624,7 @@ every { service.call() } returns &quot;OK&quot;
 </li>
 </ol>
 <p>Use this when you need a broker setup closer to production (e.g. Confluent images).</p>
-<p>Spring Kafka core library (<code>org.springframework.kafka:spring-kafka</code>) is referenced in <a href="https://github.com/harezmi/fit4j/blob/main/LICENSE_COMPATIBILITY_ANALYSIS.md#L15-L19"><code>LICENSE_COMPATIBILITY_ANALYSIS.md:15-19</code></a>.</p>
+<p>Spring Kafka core library (<code>org.springframework.kafka:spring-kafka</code>) is referenced in <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/LICENSE_COMPATIBILITY_ANALYSIS.md#L15-L19"><code>LICENSE_COMPATIBILITY_ANALYSIS.md:15-19</code></a>.</p>
 <hr />
 <h2>Data Stores</h2>
 <h3>Relational Databases (MySQL, Postgres, H2)</h3>
@@ -2705,12 +2705,12 @@ every { service.call() } returns &quot;OK&quot;
 <li>Explained in README: <a href="https://github.com/harezmi/fit4j/blob/main/README.md#L260-L280"><code>README.md:260-280</code></a></li>
 <li>Suitable when Docker is unavailable or when you need fast in-memory tests.</li>
 </ol>
-<p>Jedis (<code>redis.clients:jedis</code>) is the primary Redis client library (<a href="https://github.com/harezmi/fit4j/blob/main/LICENSE_COMPATIBILITY_ANALYSIS.md#L23-L27"><code>LICENSE_COMPATIBILITY_ANALYSIS.md:23-27</code></a>).</p>
+<p>Jedis (<code>redis.clients:jedis</code>) is the primary Redis client library (<a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/LICENSE_COMPATIBILITY_ANALYSIS.md#L23-L27"><code>LICENSE_COMPATIBILITY_ANALYSIS.md:23-27</code></a>).</p>
 <h3>Elasticsearch</h3>
 <p><strong>Dependencies</strong></p>
 <ul>
 <li>Java Client: <code>co.elastic.clients:elasticsearch-java</code> (Spring Boot BOM, 9.x)</li>
-  Both listed in <a href="https://github.com/harezmi/fit4j/blob/main/LICENSE-THIRD-PARTY.md#L6-L10"><code>LICENSE-THIRD-PARTY.md:6-10</code></a> and <a href="https://github.com/harezmi/fit4j/blob/main/LICENSE_COMPATIBILITY_ANALYSIS.md#L19-L23"><code>LICENSE_COMPATIBILITY_ANALYSIS.md:19-23</code></a>.</li>
+  Both listed in <a href="https://github.com/harezmi/fit4j/blob/main/LICENSE-THIRD-PARTY.md#L6-L10"><code>LICENSE-THIRD-PARTY.md:6-10</code></a> and <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/LICENSE_COMPATIBILITY_ANALYSIS.md#L19-L23"><code>LICENSE_COMPATIBILITY_ANALYSIS.md:19-23</code></a>.</li>
 </ul>
 <p><strong>Testcontainers</strong></p>
 <ul>
@@ -2736,7 +2736,7 @@ every { service.call() } returns &quot;OK&quot;
 <ul>
 <li>AWS SDK v1 for DynamoDB:</li>
 <li><code>com.amazonaws:aws-java-sdk-dynamodb</code> (implied from imports in tests)</li>
-<li><code>com.amazonaws:DynamoDBLocal</code> for local engine – <a href="https://github.com/harezmi/fit4j/blob/main/LICENSE-THIRD-PARTY.md#L11-L15"><code>LICENSE-THIRD-PARTY.md:11-15</code></a>, <a href="https://github.com/harezmi/fit4j/blob/main/LICENSE_COMPATIBILITY_ANALYSIS.md#L27-L31"><code>LICENSE_COMPATIBILITY_ANALYSIS.md:27-31</code></a></li>
+<li><code>com.amazonaws:DynamoDBLocal</code> for local engine – <a href="https://github.com/harezmi/fit4j/blob/main/LICENSE-THIRD-PARTY.md#L11-L15"><code>LICENSE-THIRD-PARTY.md:11-15</code></a>, <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/LICENSE_COMPATIBILITY_ANALYSIS.md#L27-L31"><code>LICENSE_COMPATIBILITY_ANALYSIS.md:27-31</code></a></li>
 </ul>
 <p><strong>Usage</strong></p>
 <ul>
@@ -2779,7 +2779,7 @@ every { service.call() } returns &quot;OK&quot;
 <p><strong>Dependencies</strong></p>
 <ul>
 <li>gRPC core: <code>io.grpc:grpc-*</code> – <a href="https://github.com/harezmi/fit4j/blob/main/LICENSE-THIRD-PARTY.md#L4-L8"><code>LICENSE-THIRD-PARTY.md:4-8</code></a></li>
-<li>Spring Boot gRPC starter: <code>org.springframework.grpc:spring-grpc-spring-boot-starter</code> – <a href="https://github.com/harezmi/fit4j/blob/main/LICENSE-THIRD-PARTY.md#L4-L8"><code>LICENSE-THIRD-PARTY.md:4-8</code></a>, <a href="https://github.com/harezmi/fit4j/blob/main/LICENSE_COMPATIBILITY_ANALYSIS.md#L7-L13"><code>LICENSE_COMPATIBILITY_ANALYSIS.md:7-13</code></a></li>
+<li>Spring Boot gRPC starter: <code>org.springframework.grpc:spring-grpc-spring-boot-starter</code> – <a href="https://github.com/harezmi/fit4j/blob/main/LICENSE-THIRD-PARTY.md#L4-L8"><code>LICENSE-THIRD-PARTY.md:4-8</code></a>, <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/LICENSE_COMPATIBILITY_ANALYSIS.md#L7-L13"><code>LICENSE_COMPATIBILITY_ANALYSIS.md:7-13</code></a></li>
 </ul>
 <p><strong>Usage</strong></p>
 <p>The project supports FITs against gRPC endpoints:</p>
@@ -2797,7 +2797,7 @@ every { service.call() } returns &quot;OK&quot;
 <ul>
 <li><code>com.google.protobuf:protobuf-java</code></li>
 <li><code>com.google.protobuf:protobuf-java-util</code><br />
-  Listed in <a href="https://github.com/harezmi/fit4j/blob/main/LICENSE-THIRD-PARTY.md#L29-L37"><code>LICENSE-THIRD-PARTY.md:29-37</code></a> and <a href="https://github.com/harezmi/fit4j/blob/main/LICENSE_COMPATIBILITY_ANALYSIS.md#L11-L15"><code>LICENSE_COMPATIBILITY_ANALYSIS.md:11-15</code></a>.</li>
+  Listed in <a href="https://github.com/harezmi/fit4j/blob/main/LICENSE-THIRD-PARTY.md#L29-L37"><code>LICENSE-THIRD-PARTY.md:29-37</code></a> and <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/LICENSE_COMPATIBILITY_ANALYSIS.md#L11-L15"><code>LICENSE_COMPATIBILITY_ANALYSIS.md:11-15</code></a>.</li>
 </ul>
 <p><strong>Version</strong></p>
 <ul>
@@ -2815,7 +2815,7 @@ every { service.call() } returns &quot;OK&quot;
 <h3>Resilience4j</h3>
 <p><strong>Dependency</strong></p>
 <ul>
-<li><code>io.github.resilience4j:resilience4j-*</code> – <a href="https://github.com/harezmi/fit4j/blob/main/LICENSE-THIRD-PARTY.md#L9-L13"><code>LICENSE-THIRD-PARTY.md:9-13</code></a>, <a href="https://github.com/harezmi/fit4j/blob/main/LICENSE_COMPATIBILITY_ANALYSIS.md#L23-L27"><code>LICENSE_COMPATIBILITY_ANALYSIS.md:23-27</code></a></li>
+<li><code>io.github.resilience4j:resilience4j-*</code> – <a href="https://github.com/harezmi/fit4j/blob/main/LICENSE-THIRD-PARTY.md#L9-L13"><code>LICENSE-THIRD-PARTY.md:9-13</code></a>, <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/LICENSE_COMPATIBILITY_ANALYSIS.md#L23-L27"><code>LICENSE_COMPATIBILITY_ANALYSIS.md:23-27</code></a></li>
 </ul>
 <p>Resilience4j is typically used to wrap external calls (e.g. Kafka, HTTP, or DB) with:</p>
 <ul>
@@ -2827,9 +2827,9 @@ every { service.call() } returns &quot;OK&quot;
 <h3>Common Utilities</h3>
 <p>The stack includes several standard utility libraries:</p>
 <ul>
-<li><strong>Apache Commons Lang</strong> (<code>org.apache.commons:commons-lang3</code>) – <a href="https://github.com/harezmi/fit4j/blob/main/LICENSE_COMPATIBILITY_ANALYSIS.md#L15-L19"><code>LICENSE_COMPATIBILITY_ANALYSIS.md:15-19</code></a></li>
-<li><strong>SnakeYAML</strong> (<code>org.yaml:snakeyaml</code>) – used for YAML-based container definitions and initial data files; see <a href="https://github.com/harezmi/fit4j/blob/main/LICENSE_COMPATIBILITY_ANALYSIS.md#L15-L19"><code>LICENSE_COMPATIBILITY_ANALYSIS.md:15-19</code></a>.</li>
-<li><strong>ByteBuddy</strong> (<code>net.bytebuddy:byte-buddy</code>) – instrumentation and proxying, required by mocking and Testcontainers; <a href="https://github.com/harezmi/fit4j/blob/main/LICENSE_COMPATIBILITY_ANALYSIS.md#L15-L19"><code>LICENSE_COMPATIBILITY_ANALYSIS.md:15-19</code></a>.</li>
+<li><strong>Apache Commons Lang</strong> (<code>org.apache.commons:commons-lang3</code>) – <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/LICENSE_COMPATIBILITY_ANALYSIS.md#L15-L19"><code>LICENSE_COMPATIBILITY_ANALYSIS.md:15-19</code></a></li>
+<li><strong>SnakeYAML</strong> (<code>org.yaml:snakeyaml</code>) – used for YAML-based container definitions and initial data files; see <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/LICENSE_COMPATIBILITY_ANALYSIS.md#L15-L19"><code>LICENSE_COMPATIBILITY_ANALYSIS.md:15-19</code></a>.</li>
+<li><strong>ByteBuddy</strong> (<code>net.bytebuddy:byte-buddy</code>) – instrumentation and proxying, required by mocking and Testcontainers; <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/LICENSE_COMPATIBILITY_ANALYSIS.md#L15-L19"><code>LICENSE_COMPATIBILITY_ANALYSIS.md:15-19</code></a>.</li>
 </ul>
 <p>These are usually transitive dependencies and rarely configured directly, but they are foundational to the behavior of MockK, Testcontainers, and Spring Test.</p>
 <hr />
@@ -8871,7 +8871,7 @@ spring.datasource.password=postgres
 <h3>Embedded Redis</h3>
 <p>From <a href="https://github.com/harezmi/fit4j/blob/main/README.md#L275-L310"><code>README.md:275-310</code></a>:</p>
 <ul>
-<li>Fit4J can start an embedded Redis (powered by <code>com.github.codemonstur:embedded-redis</code>, see <a href="https://github.com/harezmi/fit4j/blob/main/LICENSE_COMPATIBILITY_ANALYSIS.md#L20-L35"><code>LICENSE_COMPATIBILITY_ANALYSIS.md:20-35</code></a>).</li>
+<li>Fit4J can start an embedded Redis (powered by <code>com.github.codemonstur:embedded-redis</code>, see <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/LICENSE_COMPATIBILITY_ANALYSIS.md#L20-L35"><code>LICENSE_COMPATIBILITY_ANALYSIS.md:20-35</code></a>).</li>
 <li>Activation is typically annotation-driven (e.g., <code>@EnableEmbeddedRedis</code> on the test class) — see “[How to Work with Embedded Redis?]” section referenced in <a href="https://github.com/harezmi/fit4j/blob/main/README.md#L275-L310"><code>README.md:275-310</code></a>.</li>
 </ul>
 <p>Flow differences:</p>
@@ -8928,7 +8928,7 @@ spring.datasource.password=postgres
 <p>Features (from <a href="https://github.com/harezmi/fit4j/blob/main/README.md#L60-L100"><code>README.md:60-100</code></a>):</p>
 <ul>
 <li>“Initial data population for ElasticSearch containers”</li>
-<li>Elasticsearch Java / REST clients are used (see <a href="https://github.com/harezmi/fit4j/blob/main/LICENSE_COMPATIBILITY_ANALYSIS.md#L10-L25"><code>LICENSE_COMPATIBILITY_ANALYSIS.md:10-25</code></a>).</li>
+<li>Elasticsearch Java / REST clients are used (see <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/LICENSE_COMPATIBILITY_ANALYSIS.md#L10-L25"><code>LICENSE_COMPATIBILITY_ANALYSIS.md:10-25</code></a>).</li>
 </ul>
 <p>Data flow:</p>
 <ol>
@@ -9047,7 +9047,7 @@ spring.datasource.password=postgres
 <li>Elasticsearch: <code></code></li>
 <li>Redis (Jedis): <code>redisVersion=5.2.0</code></li>
 </ul>
-<p>Third-party clients and infrastructure libraries are licence-checked in <a href="https://github.com/harezmi/fit4j/blob/main/LICENSE_COMPATIBILITY_ANALYSIS.md#L1-L40"><code>LICENSE_COMPATIBILITY_ANALYSIS.md:1-40</code></a>.</p>
+<p>Third-party clients and infrastructure libraries are licence-checked in <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/LICENSE_COMPATIBILITY_ANALYSIS.md#L1-L40"><code>LICENSE_COMPATIBILITY_ANALYSIS.md:1-40</code></a>.</p>
 <hr />
 <h2>Configuration Impact Summary</h2>
 <ul>
@@ -10053,8 +10053,8 @@ fun `should execute scenario when request is valid`() {
 <ul>
 <li>Library overview and usage examples: <a href="https://github.com/harezmi/fit4j/blob/main//README.md"><code>/README.md</code></a></li>
 <li>Contribution process: <a href="https://github.com/harezmi/fit4j/blob/main//CONTRIBUTING.md"><code>/CONTRIBUTING.md</code></a></li>
-<li>License details: <code>/LICENSE</code>, <a href="https://github.com/harezmi/fit4j/blob/main//LICENSE-THIRD-PARTY.md"><code>/LICENSE-THIRD-PARTY.md</code></a>, <a href="https://github.com/harezmi/fit4j/blob/main//LICENSE_COMPATIBILITY_ANALYSIS.md"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md</code></a></li>
-<li>Publishing guidance: <a href="https://github.com/harezmi/fit4j/blob/main//PUBLISHING.md"><code>/PUBLISHING.md</code></a></li>
+<li>License details: <code>/LICENSE</code>, <a href="https://github.com/harezmi/fit4j/blob/main//LICENSE-THIRD-PARTY.md"><code>/LICENSE-THIRD-PARTY.md</code></a>, <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/LICENSE_COMPATIBILITY_ANALYSIS.md"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md</code></a></li>
+<li>Publishing guidance: <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/PUBLISHING.md"><code>/PUBLISHING.md</code></a></li>
 </ul>
 <p>When adding a new public API, consider:</p>
 <ol>
@@ -10165,13 +10165,13 @@ fun `should execute scenario when request is valid`() {
 </ul>
 <hr />
 <h2>Licensing Considerations for Contributions</h2>
-<p>From <a href="https://github.com/harezmi/fit4j/blob/main//CONTRIBUTING.md"><code>/CONTRIBUTING.md</code></a>, <code>/LICENSE</code>, <a href="https://github.com/harezmi/fit4j/blob/main//LICENSE_COMPATIBILITY_ANALYSIS.md"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md</code></a>, and <a href="https://github.com/harezmi/fit4j/blob/main//LICENSE-THIRD-PARTY.md"><code>/LICENSE-THIRD-PARTY.md</code></a>:</p>
+<p>From <a href="https://github.com/harezmi/fit4j/blob/main//CONTRIBUTING.md"><code>/CONTRIBUTING.md</code></a>, <code>/LICENSE</code>, <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/LICENSE_COMPATIBILITY_ANALYSIS.md"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md</code></a>, and <a href="https://github.com/harezmi/fit4j/blob/main//LICENSE-THIRD-PARTY.md"><code>/LICENSE-THIRD-PARTY.md</code></a>:</p>
 <ul>
 <li>By contributing to FIT4J, you agree that your contributions will be licensed under the Apache License 2.0, the same license as the project.</li>
 <li>Ensure any dependencies you introduce are compatible with Apache 2.0.</li>
 <li>If you add new dependencies, they should be documented in:</li>
 <li><a href="https://github.com/harezmi/fit4j/blob/main//LICENSE-THIRD-PARTY.md"><code>/LICENSE-THIRD-PARTY.md</code></a></li>
-<li>And reflected in <a href="https://github.com/harezmi/fit4j/blob/main//LICENSE_COMPATIBILITY_ANALYSIS.md"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md</code></a> if necessary.</li>
+<li>And reflected in <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/LICENSE_COMPATIBILITY_ANALYSIS.md"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md</code></a> if necessary.</li>
 </ul>
 <p>Do not include any credentials or secrets in the code or documentation. If you need to demonstrate configuration, always mask sensitive fields:</p>
 <pre><code class="language-properties">spring.datasource.url=jdbc:postgresql://localhost:5432/fit4j
@@ -11784,13 +11784,13 @@ graph TD
 <section id="section-build-release-and-publishing" class="dw-section">
   <div class="dw-section-inner">
     <h1>Build, Release &amp; Publishing</h1>
-<p>This page describes how FIT4J is built, versioned, and published to Maven Central. It consolidates the quick checklist in <a href="https://github.com/harezmi/fit4j/blob/main/MAVEN_CENTRAL_SETUP.md"><code>MAVEN_CENTRAL_SETUP.md</code></a> and the Gradle configuration details in <a href="https://github.com/harezmi/fit4j/blob/main/PUBLISHING.md"><code>PUBLISHING.md</code></a>, and explains how local builds relate to the CI/CD pipeline and GitHub Releases.</p>
+<p>See the <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/PUBLISHING.md">maintainer publishing guide</a> for Central Portal setup, GPG signing, and release instructions.</p>
 <hr />
 <h2>Overview</h2>
 <p>FIT4J uses:</p>
 <ul>
 <li><strong>Gradle</strong> as the build tool.</li>
-<li><strong>Vanniktech Gradle Maven Publish Plugin</strong> for Maven Central publication (<a href="https://github.com/harezmi/fit4j/blob/main/PUBLISHING.md"><code>PUBLISHING.md</code></a>).</li>
+<li><strong>Vanniktech Gradle Maven Publish Plugin</strong> for Maven Central publication (<a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/PUBLISHING.md"><code>PUBLISHING.md</code></a>).</li>
 <li><strong>GPG signing</strong> for all artifacts.</li>
 <li><strong>Sonatype Central Portal</strong> for snapshot and release repositories.</li>
 </ul>
@@ -11807,9 +11807,9 @@ graph TD
 <p>This ensures the project compiles and tests pass before any publishing attempt.</p>
 <hr />
 <h2>Gradle Publishing Configuration</h2>
-<p>All Maven Central–specific configuration lives in <a href="https://github.com/harezmi/fit4j/blob/main/PUBLISHING.md"><code>PUBLISHING.md</code></a>. The actual Gradle snippets are intended to be placed in your <a href="https://github.com/harezmi/fit4j/blob/main/build.gradle.kts"><code>build.gradle.kts</code></a>.</p>
+<p>All Maven Central–specific configuration lives in <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/PUBLISHING.md"><code>PUBLISHING.md</code></a>. The actual Gradle snippets are intended to be placed in your <a href="https://github.com/harezmi/fit4j/blob/main/build.gradle.kts"><code>build.gradle.kts</code></a>.</p>
 <h3>Required Plugins</h3>
-<p>FIT4J uses the following plugins for publishing (see <a href="https://github.com/harezmi/fit4j/blob/main/PUBLISHING.md#L7-L17"><code>PUBLISHING.md:7-17</code></a>):</p>
+<p>FIT4J uses the following plugins for publishing (see <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/PUBLISHING.md"><code>PUBLISHING.md</code></a>):</p>
 <pre><code class="language-kotlin">// build.gradle.kts
 plugins {
     id(&quot;signing&quot;)
@@ -11821,7 +11821,7 @@ plugins {
 <li><code>com.vanniktech.maven.publish</code>: encapsulates Maven Central conventions and tasks.</li>
 </ul>
 <h3>Enabling Maven Central and Signing</h3>
-<p>Core publishing configuration (see <a href="https://github.com/harezmi/fit4j/blob/main/PUBLISHING.md#L19-L28"><code>PUBLISHING.md:19-28</code></a>):</p>
+<p>Core publishing configuration (see <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/PUBLISHING.md"><code>PUBLISHING.md</code></a>):</p>
 <pre><code class="language-kotlin">// build.gradle.kts
 mavenPublishing {
     publishToMavenCentral(true)
@@ -11834,7 +11834,7 @@ mavenPublishing {
 <li>Ensure all Maven publications are signed with your GPG key (configured separately).</li>
 </ul>
 <h3>Coordinates &amp; POM Metadata</h3>
-<p>FIT4J sets full Maven coordinates and rich POM metadata (see <a href="https://github.com/harezmi/fit4j/blob/main/PUBLISHING.md#L30-L72"><code>PUBLISHING.md:30-72</code></a>):</p>
+<p>FIT4J sets full Maven coordinates and rich POM metadata (see <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/PUBLISHING.md"><code>PUBLISHING.md</code></a>):</p>
 <pre><code class="language-kotlin">// build.gradle.kts
 mavenPublishing {
     coordinates(&quot;${'$'}{project.group}&quot;, &quot;${'$'}{project.name}&quot;, &quot;${'$'}{project.version}&quot;)
@@ -11870,12 +11870,12 @@ mavenPublishing {
 <ul>
 <li><strong>Maven Central compliance</strong>: requires license, SCM, and developer information.</li>
 <li><strong>Searchability</strong>: metadata appears in search.maven.org.</li>
-<li><strong>License compatibility</strong>: coordinated with <a href="https://github.com/harezmi/fit4j/blob/main/LICENSE-THIRD-PARTY.md"><code>LICENSE-THIRD-PARTY.md</code></a> and <a href="https://github.com/harezmi/fit4j/blob/main/LICENSE_COMPATIBILITY_ANALYSIS.md#L1-L80"><code>LICENSE_COMPATIBILITY_ANALYSIS.md:1-80</code></a>.</li>
+<li><strong>License compatibility</strong>: coordinated with <a href="https://github.com/harezmi/fit4j/blob/main/LICENSE-THIRD-PARTY.md"><code>LICENSE-THIRD-PARTY.md</code></a> and <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/LICENSE_COMPATIBILITY_ANALYSIS.md#L1-L80"><code>LICENSE_COMPATIBILITY_ANALYSIS.md:1-80</code></a>.</li>
 </ul>
 <hr />
 <h2>GPG Signing Setup</h2>
 <h3>Gradle Signing Configuration</h3>
-<p>Signing is configured as (see <a href="https://github.com/harezmi/fit4j/blob/main/PUBLISHING.md#L74-L104"><code>PUBLISHING.md:74-104</code></a>):</p>
+<p>Signing is configured as (see <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/PUBLISHING.md"><code>PUBLISHING.md</code></a>):</p>
 <pre><code class="language-kotlin">// build.gradle.kts
 signing {
     useGpgCmd()
@@ -11892,7 +11892,7 @@ tasks.withType&lt;PublishToMavenRepository&gt;().configureEach {
 <li><code>gpg</code> CLI is used to sign artifacts.</li>
 <li>All publishing tasks run only after signing tasks have completed, avoiding unsigned uploads.</li>
 </ul>
-<p>Additional GPG configuration is set via Gradle properties (see below) or via the <code>signing.gnupg</code> block in the same file (<a href="https://github.com/harezmi/fit4j/blob/main/PUBLISHING.md#L106-L118"><code>PUBLISHING.md:106-118</code></a>):</p>
+<p>Additional GPG configuration is set via Gradle properties (see below) or via the <code>signing.gnupg</code> block in the same file (<a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/PUBLISHING.md"><code>PUBLISHING.md</code></a>):</p>
 <pre><code class="language-kotlin">signing.gnupg.executable = &quot;gpg&quot;
 signing.gnupg.keyName = &quot;&lt;key id&gt;&quot;
 signing.gnupg.passphrase = &quot;&lt;pgp keystore pass&gt;&quot;
@@ -11902,7 +11902,7 @@ signing.secretKeyRingFile = &quot;/Users/&lt;username&gt;/.gnupg/secring.gpg&quo
 <p>Replace placeholders with real values locally, but <strong>never commit secrets</strong>.</p>
 </blockquote>
 <h3>Generating &amp; Exporting GPG Key</h3>
-<p>One-time GPG setup (see <a href="https://github.com/harezmi/fit4j/blob/main/MAVEN_CENTRAL_SETUP.md#L40-L75"><code>MAVEN_CENTRAL_SETUP.md:40-75</code></a>):</p>
+<p>One-time GPG setup (see <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/PUBLISHING.md"><code>PUBLISHING.md</code></a>):</p>
 <pre><code class="language-bash"># Install GPG
 brew install gnupg  # macOS
 # or
@@ -11926,7 +11926,7 @@ gpg --export-secret-keys &gt; ~/.gnupg/secring.gpg
 <hr />
 <h2>Sonatype / Maven Central Credentials</h2>
 <h3>Local Gradle Properties</h3>
-<p>Configure Central Portal credentials and signing properties in <code>~/.gradle/gradle.properties</code> (see <a href="https://github.com/harezmi/fit4j/blob/main/MAVEN_CENTRAL_SETUP.md#L77-L98"><code>MAVEN_CENTRAL_SETUP.md:77-98</code></a>):</p>
+<p>Configure Central Portal credentials and signing properties in <code>~/.gradle/gradle.properties</code> (see <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/PUBLISHING.md"><code>PUBLISHING.md</code></a>):</p>
 <pre><code class="language-properties"># Maven Central Portal token credentials
 mavenCentralUsername=your-token-username
 mavenCentralPassword=your-token-password
@@ -11937,7 +11937,7 @@ signing.gnupg.keyName=your-full-primary-key-fingerprint
 </code></pre>
 <p>These values are used by the Vanniktech plugin and the Gradle <code>signing</code> plugin during publication. They must <strong>not</strong> be checked into version control.</p>
 <h3>Token-based Credentials (Plugin Level)</h3>
-<p>The plugin also supports token-based credentials (see <a href="https://github.com/harezmi/fit4j/blob/main/PUBLISHING.md#L120-L130"><code>PUBLISHING.md:120-130</code></a>):</p>
+<p>The plugin also supports token-based credentials (see <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/PUBLISHING.md"><code>PUBLISHING.md</code></a>):</p>
 <pre><code class="language-kotlin">// build.gradle.kts
 mavenCentralUsername = &quot;&lt;token username&gt;&quot;
 mavenCentralPassword = &quot;********&quot;
@@ -11951,7 +11951,7 @@ mavenCentralPassword = &quot;********&quot;
 <li><code>org.fit4j</code>, tied to a custom domain, or</li>
 <li><code>io.github.ksevindik</code> for GitHub-based ownership (recommended if you don’t control <code>fit4j.org</code>).</li>
 </ul>
-<p>From <a href="https://github.com/harezmi/fit4j/blob/main/MAVEN_CENTRAL_SETUP.md#L14-L28"><code>MAVEN_CENTRAL_SETUP.md:14-28</code></a>:</p>
+<p>From <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/PUBLISHING.md"><code>PUBLISHING.md</code></a>:</p>
 <ul>
 <li>Update <a href="https://github.com/harezmi/fit4j/blob/main/gradle.properties"><code>gradle.properties</code></a>: <code>group = io.github.ksevindik</code></li>
 <li>Users will depend on:<br />
@@ -11960,17 +11960,17 @@ mavenCentralPassword = &quot;********&quot;
 <p>Group ID choice affects:</p>
 <ul>
 <li>The <strong>coordinates</strong> in published POM metadata.</li>
-<li>Namespace verification in the <a href="https://central.sonatype.com/">Central Portal</a> (<a href="https://github.com/harezmi/fit4j/blob/main/MAVEN_CENTRAL_SETUP.md#L4-L13"><code>MAVEN_CENTRAL_SETUP.md:4-13</code></a>).</li>
+<li>Namespace verification in the <a href="https://central.sonatype.com/">Central Portal</a> (<a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/PUBLISHING.md"><code>PUBLISHING.md</code></a>).</li>
 </ul>
 <hr />
 <h2>Publishing Tasks &amp; Commands</h2>
 <h3>Standard Publishing Task</h3>
-<p>The canonical publish task for Maven Central is (see <a href="https://github.com/harezmi/fit4j/blob/main/PUBLISHING.md#L132-L138"><code>PUBLISHING.md:132-138</code></a>):</p>
+<p>The canonical publish task for Maven Central is (see <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/PUBLISHING.md"><code>PUBLISHING.md</code></a>):</p>
 <pre><code class="language-bash">./gradlew publishToMavenCentral --no-configuration-cache
 </code></pre>
 <p>This leverages the Vanniktech plugin’s <code>publishToMavenCentral</code> lifecycle shortcut.</p>
 <h3>Snapshot Publication (Local or CI)</h3>
-<p>For snapshot builds (from <a href="https://github.com/harezmi/fit4j/blob/main/MAVEN_CENTRAL_SETUP.md#L130-L139"><code>MAVEN_CENTRAL_SETUP.md:130-139</code></a>):</p>
+<p>For snapshot builds (from <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/PUBLISHING.md"><code>PUBLISHING.md</code></a>):</p>
 <pre><code class="language-bash"># Ensure version in gradle.properties ends with -SNAPSHOT
 version=1.0.1-SNAPSHOT
 
@@ -11981,9 +11981,9 @@ version=1.0.1-SNAPSHOT
 <li><code>https://central.sonatype.com/repository/maven-snapshots/</code></li>
 </ul>
 <p>Snapshots do not appear on the Maven Central artifact <strong>Versions</strong> tab; browse them in the <code>maven-snapshots</code> repository or check deployment status in the <a href="https://central.sonatype.com/publishing/deployments">Central Portal</a>.</p>
-<p>Consumers must configure the snapshot repository accordingly (see <a href="https://github.com/harezmi/fit4j/blob/main/README.md#L80-L101"><code>README.md:80-101</code></a> and <a href="https://github.com/harezmi/fit4j/blob/main/PUBLISHING.md#L140-L155"><code>PUBLISHING.md:140-155</code></a>).</p>
+<p>Consumers must configure the snapshot repository accordingly (see <a href="https://github.com/harezmi/fit4j/blob/main/README.md#L80-L101"><code>README.md:80-101</code></a> and <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/PUBLISHING.md"><code>PUBLISHING.md</code></a>).</p>
 <h3>Release Publication</h3>
-<p>From <a href="https://github.com/harezmi/fit4j/blob/main/PUBLISHING.md#L170-L189"><code>PUBLISHING.md:170-189</code></a> and <a href="https://github.com/harezmi/fit4j/blob/main/MAVEN_CENTRAL_SETUP.md#L146-L164"><code>MAVEN_CENTRAL_SETUP.md:146-164</code></a>:</p>
+<p>From <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/PUBLISHING.md"><code>PUBLISHING.md</code></a>:</p>
 <ol>
 <li>Set a non-snapshot <code>version</code> in <a href="https://github.com/harezmi/fit4j/blob/main/gradle.properties"><code>gradle.properties</code></a>.</li>
 <li>Run <code>./gradlew syncDocsVersion</code> and review documentation changes.</li>
@@ -12019,7 +12019,7 @@ graph TD
 <h2>Using FIT4J from Maven Central or Snapshots</h2>
 <h3>FIT4J dependency coordinates</h3>
 <p>Resolve released versions from Maven Central. If the version shown here ends in <code>-SNAPSHOT</code>, configure the snapshot repository below.</p>
-<p>Example dependency after a release (from <a href="https://github.com/harezmi/fit4j/blob/main/MAVEN_CENTRAL_SETUP.md#L191-L205"><code>MAVEN_CENTRAL_SETUP.md:191-205</code></a>):</p>
+<p>Example dependency after a release (from <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/PUBLISHING.md"><code>PUBLISHING.md</code></a>):</p>
 <!--fit4jVersion-->
 <pre><code class="language-kotlin">// build.gradle.kts
 dependencies {
@@ -12030,7 +12030,7 @@ dependencies {
 <p>Update <code>group</code> and version to match whichever group ID is used (<code>org.fit4j</code> or <code>io.github.ksevindik</code>).</p>
 <h3>Snapshots</h3>
 <p>To consume snapshot versions:</p>
-<p><strong>Gradle (Kotlin DSL)</strong> (<a href="https://github.com/harezmi/fit4j/blob/main/README.md#L80-L101"><code>README.md:80-101</code></a> + <a href="https://github.com/harezmi/fit4j/blob/main/PUBLISHING.md#L140-L155"><code>PUBLISHING.md:140-155</code></a>):</p>
+<p><strong>Gradle (Kotlin DSL)</strong> (<a href="https://github.com/harezmi/fit4j/blob/main/README.md#L80-L101"><code>README.md:80-101</code></a> + <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/PUBLISHING.md"><code>PUBLISHING.md</code></a>):</p>
 <pre><code class="language-kotlin">repositories {
     mavenCentral()
     maven {
@@ -12044,10 +12044,10 @@ dependencies {
     testImplementation(&quot;io.github.harezmi:fit4j:1.0.0-SNAPSHOT&quot;)
 }
 </code></pre>
-<p>(see <a href="https://github.com/harezmi/fit4j/blob/main/PUBLISHING.md#L140-L155"><code>PUBLISHING.md:140-155</code></a>).</p>
+<p>(see <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/PUBLISHING.md"><code>PUBLISHING.md</code></a>).</p>
 <hr />
 <h2>Verification After Release</h2>
-<p>From <a href="https://github.com/harezmi/fit4j/blob/main/MAVEN_CENTRAL_SETUP.md#L191-L205"><code>MAVEN_CENTRAL_SETUP.md:191-205</code></a>:</p>
+<p>From <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/PUBLISHING.md"><code>PUBLISHING.md</code></a>:</p>
 <ol>
 <li><strong>Check search.maven.org</strong>  </li>
 <li>Wait up to ~2 hours after release.</li>
@@ -12072,11 +12072,11 @@ dependencies {
 <li>
 <p><strong>Check POM license metadata</strong>  </p>
 </li>
-<li>Should match the Apache 2.0 configuration described in <a href="https://github.com/harezmi/fit4j/blob/main/LICENSE-THIRD-PARTY.md#L1-L40"><code>LICENSE-THIRD-PARTY.md:1-40</code></a> and <a href="https://github.com/harezmi/fit4j/blob/main/LICENSE_COMPATIBILITY_ANALYSIS.md#L81-L120"><code>LICENSE_COMPATIBILITY_ANALYSIS.md:81-120</code></a>.</li>
+<li>Should match the Apache 2.0 configuration described in <a href="https://github.com/harezmi/fit4j/blob/main/LICENSE-THIRD-PARTY.md#L1-L40"><code>LICENSE-THIRD-PARTY.md:1-40</code></a> and <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/LICENSE_COMPATIBILITY_ANALYSIS.md#L81-L120"><code>LICENSE_COMPATIBILITY_ANALYSIS.md:81-120</code></a>.</li>
 </ol>
 <hr />
 <h2>Common Publishing Issues &amp; Troubleshooting</h2>
-<p>From <a href="https://github.com/harezmi/fit4j/blob/main/MAVEN_CENTRAL_SETUP.md#L207-L246"><code>MAVEN_CENTRAL_SETUP.md:207-246</code></a>:</p>
+<p>From <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/PUBLISHING.md"><code>PUBLISHING.md</code></a>:</p>
 <h3>401 Unauthorized</h3>
 <ul>
 <li>Ensure <code>mavenCentralUsername</code> / <code>mavenCentralPassword</code> in <code>~/.gradle/gradle.properties</code> match the token from the <a href="https://central.sonatype.com/usertoken">Central Portal</a>, not your login password.</li>
@@ -12097,7 +12097,7 @@ dependencies {
 <ul>
 <li>Open the deployment in the <a href="https://central.sonatype.com/publishing/deployments">Central Portal</a> and inspect validation messages.</li>
 <li>Common causes:</li>
-<li>Missing POM metadata (already handled by POM config in <a href="https://github.com/harezmi/fit4j/blob/main/PUBLISHING.md#L30-L72"><code>PUBLISHING.md:30-72</code></a>).</li>
+<li>Missing POM metadata (already handled by POM config in <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/PUBLISHING.md"><code>PUBLISHING.md</code></a>).</li>
 <li>Missing signatures (handled by signing config).</li>
 <li>Wrong group ID or lack of permission for that group ID.</li>
 <li>Unavailable public GPG key.</li>
@@ -12116,13 +12116,12 @@ dependencies {
 <li><strong>Post-release</strong>:</li>
 <li>Bump the version to the next <code>-SNAPSHOT</code> and run <code>./gradlew syncDocsVersion</code>.</li>
 </ul>
-<p>Publishing credentials and GPG configuration live in local <code>~/.gradle/gradle.properties</code> (see <a href="https://github.com/harezmi/fit4j/blob/main/PUBLISHING.md"><code>PUBLISHING.md</code></a> and <a href="https://github.com/harezmi/fit4j/blob/main/MAVEN_CENTRAL_SETUP.md"><code>MAVEN_CENTRAL_SETUP.md</code></a>).</p>
+<p>Publishing credentials and GPG configuration live in local <code>~/.gradle/gradle.properties</code> (see <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/PUBLISHING.md"><code>PUBLISHING.md</code></a>).</p>
 <hr />
 <h2>Further References</h2>
 <ul>
-<li>Detailed Gradle config: <a href="https://github.com/harezmi/fit4j/blob/main/PUBLISHING.md"><code>PUBLISHING.md</code></a></li>
-<li>Quick Sonatype checklist &amp; credentials: <a href="https://github.com/harezmi/fit4j/blob/main/MAVEN_CENTRAL_SETUP.md"><code>MAVEN_CENTRAL_SETUP.md</code></a></li>
-<li>License and third-party dependencies: <a href="https://github.com/harezmi/fit4j/blob/main/LICENSE-THIRD-PARTY.md"><code>LICENSE-THIRD-PARTY.md</code></a>, <a href="https://github.com/harezmi/fit4j/blob/main/LICENSE_COMPATIBILITY_ANALYSIS.md"><code>LICENSE_COMPATIBILITY_ANALYSIS.md</code></a></li>
+<li>Detailed Gradle config: <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/PUBLISHING.md"><code>PUBLISHING.md</code></a></li>
+<li>License and third-party dependencies: <a href="https://github.com/harezmi/fit4j/blob/main/LICENSE-THIRD-PARTY.md"><code>LICENSE-THIRD-PARTY.md</code></a>, <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/LICENSE_COMPATIBILITY_ANALYSIS.md"><code>LICENSE_COMPATIBILITY_ANALYSIS.md</code></a></li>
 <li>Sonatype official guide: https://central.sonatype.org/publish/publish-guide/</li>
 <li>Contribution and general build info: <a href="https://github.com/harezmi/fit4j/blob/main/CONTRIBUTING.md"><code>CONTRIBUTING.md</code></a></li>
 </ul>
@@ -12743,16 +12742,16 @@ sequenceDiagram
 <section id="section-licensing-and-third-party-dependencies" class="dw-section">
   <div class="dw-section-inner">
     <h1>Licensing &amp; Third-Party Dependencies</h1>
-<p>This page summarizes the licensing model of the FIT4J project, how third‑party dependencies are licensed, and why the current dependency set is compatible with Apache License 2.0. It consolidates the information scattered across <a href="https://github.com/harezmi/fit4j/blob/main/README.md"><code>README.md</code></a>, <a href="https://github.com/harezmi/fit4j/blob/main/LICENSE-THIRD-PARTY.md"><code>LICENSE-THIRD-PARTY.md</code></a>, and <a href="https://github.com/harezmi/fit4j/blob/main/LICENSE_COMPATIBILITY_ANALYSIS.md"><code>LICENSE_COMPATIBILITY_ANALYSIS.md</code></a>.</p>
+<p>This page summarizes the licensing model of the FIT4J project, how third‑party dependencies are licensed, and why the current dependency set is compatible with Apache License 2.0. It consolidates the information scattered across <a href="https://github.com/harezmi/fit4j/blob/main/README.md"><code>README.md</code></a>, <a href="https://github.com/harezmi/fit4j/blob/main/LICENSE-THIRD-PARTY.md"><code>LICENSE-THIRD-PARTY.md</code></a>, and <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/LICENSE_COMPATIBILITY_ANALYSIS.md"><code>LICENSE_COMPATIBILITY_ANALYSIS.md</code></a>.</p>
 <p>All concrete dependency and license data below are derived from:</p>
 <ul>
 <li><a href="https://github.com/harezmi/fit4j/blob/main//README.md"><code>/README.md</code></a></li>
 <li><a href="https://github.com/harezmi/fit4j/blob/main//LICENSE-THIRD-PARTY.md"><code>/LICENSE-THIRD-PARTY.md</code></a></li>
-<li><a href="https://github.com/harezmi/fit4j/blob/main//LICENSE_COMPATIBILITY_ANALYSIS.md"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md</code></a></li>
+<li><a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/LICENSE_COMPATIBILITY_ANALYSIS.md"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md</code></a></li>
 </ul>
 <h2>Project License</h2>
 <p>FIT4J is licensed under <strong>Apache License 2.0</strong>.</p>
-<p>You will find the canonical license text in the root <code>LICENSE</code> file (referenced from <a href="https://github.com/harezmi/fit4j/blob/main//README.md#L1-L20"><code>/README.md:1-20</code></a> and <a href="https://github.com/harezmi/fit4j/blob/main//LICENSE_COMPATIBILITY_ANALYSIS.md#L1-L20"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md:1-20</code></a>). All source files are expected to include an Apache 2.0 header, as recommended in <a href="https://github.com/harezmi/fit4j/blob/main//LICENSE_COMPATIBILITY_ANALYSIS.md#L58-L76"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md:58-76</code></a>:</p>
+<p>You will find the canonical license text in the root <code>LICENSE</code> file (referenced from <a href="https://github.com/harezmi/fit4j/blob/main//README.md#L1-L20"><code>/README.md:1-20</code></a> and <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/LICENSE_COMPATIBILITY_ANALYSIS.md#L1-L20"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md:1-20</code></a>). All source files are expected to include an Apache 2.0 header, as recommended in <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/LICENSE_COMPATIBILITY_ANALYSIS.md#L58-L76"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md:58-76</code></a>:</p>
 <pre><code class="language-kotlin">/*
  * Copyright [YEAR] [Your Name/Organization]
  *
@@ -12769,7 +12768,7 @@ sequenceDiagram
  * limitations under the License.
  */
 </code></pre>
-<p>See <a href="https://github.com/harezmi/fit4j/blob/main//LICENSE_COMPATIBILITY_ANALYSIS.md#L58-L76"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md:58-76</code></a> for the authoritative header template.</p>
+<p>See <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/LICENSE_COMPATIBILITY_ANALYSIS.md#L58-L76"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md:58-76</code></a> for the authoritative header template.</p>
 <p>Key implications:</p>
 <ul>
 <li>You may use, modify, and distribute FIT4J, including in commercial settings, under the terms of Apache 2.0.</li>
@@ -12786,7 +12785,7 @@ sequenceDiagram
 <ul>
 <li>States that FIT4J is under Apache License 2.0.</li>
 <li>Points to <a href="https://github.com/harezmi/fit4j/blob/main//LICENSE-THIRD-PARTY.md"><code>/LICENSE-THIRD-PARTY.md</code></a> for dependency license details.</li>
-<li>Points to <a href="https://github.com/harezmi/fit4j/blob/main//LICENSE_COMPATIBILITY_ANALYSIS.md"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md</code></a> for a detailed compatibility analysis.</li>
+<li>Points to <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/LICENSE_COMPATIBILITY_ANALYSIS.md"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md</code></a> for a detailed compatibility analysis.</li>
 <li>Notes that all dependencies used are compatible with Apache 2.0.</li>
 </ul>
 <h3>Third-Party License Inventory</h3>
@@ -12798,23 +12797,23 @@ sequenceDiagram
 <li>Build tool dependencies: <a href="https://github.com/harezmi/fit4j/blob/main//LICENSE-THIRD-PARTY.md#L97-L110"><code>/LICENSE-THIRD-PARTY.md:97-110</code></a></li>
 </ul>
 <h3>License Compatibility Analysis</h3>
-<p><a href="https://github.com/harezmi/fit4j/blob/main//LICENSE_COMPATIBILITY_ANALYSIS.md"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md</code></a> explains <strong>why</strong> the dependency set is compatible with Apache 2.0. It provides:</p>
+<p><a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/LICENSE_COMPATIBILITY_ANALYSIS.md"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md</code></a> explains <strong>why</strong> the dependency set is compatible with Apache 2.0. It provides:</p>
 <ul>
-<li>Executive summary and project fit: <a href="https://github.com/harezmi/fit4j/blob/main//LICENSE_COMPATIBILITY_ANALYSIS.md#L120-L142"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md:120-142</code></a></li>
+<li>Executive summary and project fit: <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/LICENSE_COMPATIBILITY_ANALYSIS.md#L120-L142"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md:120-142</code></a></li>
 <li>Per-dependency analysis, including special cases:</li>
-<li>MySQL Connector/J: <a href="https://github.com/harezmi/fit4j/blob/main//LICENSE_COMPATIBILITY_ANALYSIS.md#L200-L243"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md:200-243</code></a></li>
-<li>H2 Database: <a href="https://github.com/harezmi/fit4j/blob/main//LICENSE_COMPATIBILITY_ANALYSIS.md#L244-L261"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md:244-261</code></a></li>
-<li>Jakarta Annotation API: <a href="https://github.com/harezmi/fit4j/blob/main//LICENSE_COMPATIBILITY_ANALYSIS.md#L262-L279"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md:262-279</code></a></li>
-<li>Protobuf: <a href="https://github.com/harezmi/fit4j/blob/main//LICENSE_COMPATIBILITY_ANALYSIS.md#L280-L297"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md:280-297</code></a></li>
-<li>Build tool impact: <a href="https://github.com/harezmi/fit4j/blob/main//LICENSE_COMPATIBILITY_ANALYSIS.md#L298-L317"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md:298-317</code></a></li>
-<li>License compatibility matrices: <a href="https://github.com/harezmi/fit4j/blob/main//LICENSE_COMPATIBILITY_ANALYSIS.md#L318-L343"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md:318-343</code></a></li>
-<li>Action items and verification checklist: <a href="https://github.com/harezmi/fit4j/blob/main//LICENSE_COMPATIBILITY_ANALYSIS.md#L344-L381"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md:344-381</code></a></li>
-<li>References to upstream legal resources: <a href="https://github.com/harezmi/fit4j/blob/main//LICENSE_COMPATIBILITY_ANALYSIS.md#L382-L404"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md:382-404</code></a></li>
+<li>MySQL Connector/J: <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/LICENSE_COMPATIBILITY_ANALYSIS.md#L200-L243"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md:200-243</code></a></li>
+<li>H2 Database: <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/LICENSE_COMPATIBILITY_ANALYSIS.md#L244-L261"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md:244-261</code></a></li>
+<li>Jakarta Annotation API: <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/LICENSE_COMPATIBILITY_ANALYSIS.md#L262-L279"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md:262-279</code></a></li>
+<li>Protobuf: <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/LICENSE_COMPATIBILITY_ANALYSIS.md#L280-L297"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md:280-297</code></a></li>
+<li>Build tool impact: <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/LICENSE_COMPATIBILITY_ANALYSIS.md#L298-L317"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md:298-317</code></a></li>
+<li>License compatibility matrices: <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/LICENSE_COMPATIBILITY_ANALYSIS.md#L318-L343"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md:318-343</code></a></li>
+<li>Action items and verification checklist: <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/LICENSE_COMPATIBILITY_ANALYSIS.md#L344-L381"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md:344-381</code></a></li>
+<li>References to upstream legal resources: <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/LICENSE_COMPATIBILITY_ANALYSIS.md#L382-L404"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md:382-404</code></a></li>
 </ul>
 <p>When in doubt about whether a new dependency is acceptable, follow the patterns and matrices in this file.</p>
 <h2>Third-Party Dependencies Overview</h2>
 <h3>Runtime Dependencies and Licenses</h3>
-<p>From <a href="https://github.com/harezmi/fit4j/blob/main//LICENSE-THIRD-PARTY.md#L1-L80"><code>/LICENSE-THIRD-PARTY.md:1-80</code></a> and <a href="https://github.com/harezmi/fit4j/blob/main//LICENSE_COMPATIBILITY_ANALYSIS.md#L143-L199"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md:143-199</code></a>:</p>
+<p>From <a href="https://github.com/harezmi/fit4j/blob/main//LICENSE-THIRD-PARTY.md#L1-L80"><code>/LICENSE-THIRD-PARTY.md:1-80</code></a> and <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/LICENSE_COMPATIBILITY_ANALYSIS.md#L143-L199"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md:143-199</code></a>:</p>
 <p><strong>Apache License 2.0</strong></p>
 <ul>
 <li><code>org.springframework.boot:spring-boot-starter-*</code></li>
@@ -12834,46 +12833,46 @@ sequenceDiagram
 <li><code>com.amazonaws:DynamoDBLocal</code> (explicit test dependency when using embedded DynamoDB)</li>
 </ul>
 <p><strong>MIT License</strong></p>
-<p>From <a href="https://github.com/harezmi/fit4j/blob/main//LICENSE-THIRD-PARTY.md#L81-L90"><code>/LICENSE-THIRD-PARTY.md:81-90</code></a> and <a href="https://github.com/harezmi/fit4j/blob/main//LICENSE_COMPATIBILITY_ANALYSIS.md#L143-L199"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md:143-199</code></a>:</p>
+<p>From <a href="https://github.com/harezmi/fit4j/blob/main//LICENSE-THIRD-PARTY.md#L81-L90"><code>/LICENSE-THIRD-PARTY.md:81-90</code></a> and <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/LICENSE_COMPATIBILITY_ANALYSIS.md#L143-L199"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md:143-199</code></a>:</p>
 <ul>
 <li><code>org.testcontainers:testcontainers</code></li>
 <li><code>redis.clients:jedis</code></li>
 </ul>
 <p><strong>BSD-3-Clause</strong></p>
-<p>From <a href="https://github.com/harezmi/fit4j/blob/main//LICENSE-THIRD-PARTY.md#L91-L96"><code>/LICENSE-THIRD-PARTY.md:91-96</code></a> and <a href="https://github.com/harezmi/fit4j/blob/main//LICENSE_COMPATIBILITY_ANALYSIS.md#L262-L297"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md:262-297</code></a>:</p>
+<p>From <a href="https://github.com/harezmi/fit4j/blob/main//LICENSE-THIRD-PARTY.md#L91-L96"><code>/LICENSE-THIRD-PARTY.md:91-96</code></a> and <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/LICENSE_COMPATIBILITY_ANALYSIS.md#L262-L297"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md:262-297</code></a>:</p>
 <ul>
 <li><code>com.google.protobuf:protobuf-java</code></li>
 <li><code>com.google.protobuf:protobuf-java-util</code></li>
 </ul>
 <p><strong>Eclipse Public License 2.0</strong></p>
-<p>From <a href="https://github.com/harezmi/fit4j/blob/main//LICENSE-THIRD-PARTY.md#L97-L100"><code>/LICENSE-THIRD-PARTY.md:97-100</code></a> and <a href="https://github.com/harezmi/fit4j/blob/main//LICENSE_COMPATIBILITY_ANALYSIS.md#L262-L279"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md:262-279</code></a>:</p>
+<p>From <a href="https://github.com/harezmi/fit4j/blob/main//LICENSE-THIRD-PARTY.md#L97-L100"><code>/LICENSE-THIRD-PARTY.md:97-100</code></a> and <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/LICENSE_COMPATIBILITY_ANALYSIS.md#L262-L279"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md:262-279</code></a>:</p>
 <ul>
 <li><code>jakarta.annotation:jakarta.annotation-api</code></li>
 </ul>
 <p><strong>Dual License MPL 2.0 / EPL 1.0</strong></p>
-<p>From <a href="https://github.com/harezmi/fit4j/blob/main//LICENSE-THIRD-PARTY.md#L101-L104"><code>/LICENSE-THIRD-PARTY.md:101-104</code></a> and <a href="https://github.com/harezmi/fit4j/blob/main//LICENSE_COMPATIBILITY_ANALYSIS.md#L244-L261"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md:244-261</code></a>:</p>
+<p>From <a href="https://github.com/harezmi/fit4j/blob/main//LICENSE-THIRD-PARTY.md#L101-L104"><code>/LICENSE-THIRD-PARTY.md:101-104</code></a> and <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/LICENSE_COMPATIBILITY_ANALYSIS.md#L244-L261"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md:244-261</code></a>:</p>
 <ul>
 <li><code>com.h2database:h2</code></li>
 </ul>
 <h3>Test-Only Dependencies</h3>
-<p>From <a href="https://github.com/harezmi/fit4j/blob/main//LICENSE-THIRD-PARTY.md#L105-L116"><code>/LICENSE-THIRD-PARTY.md:105-116</code></a> and <a href="https://github.com/harezmi/fit4j/blob/main//LICENSE_COMPATIBILITY_ANALYSIS.md#L200-L243"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md:200-243</code></a>:</p>
+<p>From <a href="https://github.com/harezmi/fit4j/blob/main//LICENSE-THIRD-PARTY.md#L105-L116"><code>/LICENSE-THIRD-PARTY.md:105-116</code></a> and <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/LICENSE_COMPATIBILITY_ANALYSIS.md#L200-L243"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md:200-243</code></a>:</p>
 <p><strong>GPL 2.0 with FOSS (Classpath) Exception</strong></p>
 <ul>
 <li><code>com.mysql:mysql-connector-j</code> (MySQL Connector/J), used <strong>only in test scope</strong></li>
 </ul>
 <p>The FOSS/Classpath exception is critical: it allows linking MySQL Connector/J with projects under other licenses (including Apache 2.0) as long as the connector itself remains GPL‑licensed. FIT4J additionally limits this to test scope and does not ship the connector in its runtime artifacts.</p>
 <h3>Build Tool Dependencies</h3>
-<p>From <a href="https://github.com/harezmi/fit4j/blob/main//LICENSE-THIRD-PARTY.md#L97-L110"><code>/LICENSE-THIRD-PARTY.md:97-110</code></a> and <a href="https://github.com/harezmi/fit4j/blob/main//LICENSE_COMPATIBILITY_ANALYSIS.md#L298-L317"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md:298-317</code></a>:</p>
+<p>From <a href="https://github.com/harezmi/fit4j/blob/main//LICENSE-THIRD-PARTY.md#L97-L110"><code>/LICENSE-THIRD-PARTY.md:97-110</code></a> and <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/LICENSE_COMPATIBILITY_ANALYSIS.md#L298-L317"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md:298-317</code></a>:</p>
 <p><strong>Apache License 2.0</strong></p>
 <ul>
 <li>Kotlin Gradle Plugin</li>
 <li>Google Protobuf Gradle Plugin</li>
 <li>Maven Publish Plugin</li>
 </ul>
-<p>Per <a href="https://github.com/harezmi/fit4j/blob/main//LICENSE_COMPATIBILITY_ANALYSIS.md#L298-L317"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md:298-317</code></a>, build tools and plugins are considered <strong>non‑runtime</strong> and do not affect the license of the resulting artifacts.</p>
+<p>Per <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/LICENSE_COMPATIBILITY_ANALYSIS.md#L298-L317"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md:298-317</code></a>, build tools and plugins are considered <strong>non‑runtime</strong> and do not affect the license of the resulting artifacts.</p>
 <h2>License Compatibility Analysis</h2>
 <h3>License Types and Compatibility Matrix</h3>
-<p>FIT4J explicitly documents compatibility with Apache 2.0 in <a href="https://github.com/harezmi/fit4j/blob/main//LICENSE_COMPATIBILITY_ANALYSIS.md#L318-L343"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md:318-343</code></a>:</p>
+<p>FIT4J explicitly documents compatibility with Apache 2.0 in <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/LICENSE_COMPATIBILITY_ANALYSIS.md#L318-L343"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md:318-343</code></a>:</p>
 <table>
 <thead>
 <tr>
@@ -12933,14 +12932,14 @@ sequenceDiagram
 </ul>
 <h3>Special Cases</h3>
 <h4>MySQL Connector/J (test scope, GPL 2.0 with Classpath Exception)</h4>
-<p>Analysis summarized from <a href="https://github.com/harezmi/fit4j/blob/main//LICENSE_COMPATIBILITY_ANALYSIS.md#L200-L243"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md:200-243</code></a>:</p>
+<p>Analysis summarized from <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/LICENSE_COMPATIBILITY_ANALYSIS.md#L200-L243"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md:200-243</code></a>:</p>
 <ul>
 <li>License: GPL 2.0 with Classpath/FOSS Exception.</li>
 <li>Status: ✅ Compatible <strong>under specific conditions</strong>.</li>
 <li>Usage: Only as <code>testImplementation</code>; not packaged with FIT4J’s deployable artifacts.</li>
 <li>The Classpath Exception allows derivative works to be licensed under other terms while keeping the connector under GPL 2.0.</li>
 </ul>
-<p>Recommendations (from <a href="https://github.com/harezmi/fit4j/blob/main//LICENSE_COMPATIBILITY_ANALYSIS.md#L200-L243"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md:200-243</code></a>):</p>
+<p>Recommendations (from <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/LICENSE_COMPATIBILITY_ANALYSIS.md#L200-L243"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md:200-243</code></a>):</p>
 <ul>
 <li>No changes required to FIT4J’s license.</li>
 <li>Document clearly that:</li>
@@ -12949,27 +12948,27 @@ sequenceDiagram
 </ul>
 <p>This is already reflected in <a href="https://github.com/harezmi/fit4j/blob/main//LICENSE-THIRD-PARTY.md#L105-L116"><code>/LICENSE-THIRD-PARTY.md:105-116</code></a>.</p>
 <h4>H2 Database (Dual Licensed MPL 2.0 / EPL 1.0)</h4>
-<p>From <a href="https://github.com/harezmi/fit4j/blob/main//LICENSE_COMPATIBILITY_ANALYSIS.md#L244-L261"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md:244-261</code></a>:</p>
+<p>From <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/LICENSE_COMPATIBILITY_ANALYSIS.md#L244-L261"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md:244-261</code></a>:</p>
 <ul>
 <li>H2 is dual‑licensed under MPL 2.0 and EPL 1.0.</li>
 <li>Both MPL 2.0 and EPL 1.0 are compatible with Apache 2.0 for the usage pattern here.</li>
 <li>No additional obligations beyond normal attribution.</li>
 </ul>
 <h4>Jakarta Annotation API (EPL 2.0)</h4>
-<p>From <a href="https://github.com/harezmi/fit4j/blob/main//LICENSE_COMPATIBILITY_ANALYSIS.md#L262-L279"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md:262-279</code></a>:</p>
+<p>From <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/LICENSE_COMPATIBILITY_ANALYSIS.md#L262-L279"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md:262-279</code></a>:</p>
 <ul>
 <li>License: EPL 2.0.</li>
 <li>Considered fully compatible with Apache 2.0 for dependency usage.</li>
 <li>No special actions required beyond documentation.</li>
 </ul>
 <h4>Protobuf (BSD-3-Clause)</h4>
-<p>From <a href="https://github.com/harezmi/fit4j/blob/main//LICENSE_COMPATIBILITY_ANALYSIS.md#L280-L297"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md:280-297</code></a>:</p>
+<p>From <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/LICENSE_COMPATIBILITY_ANALYSIS.md#L280-L297"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md:280-297</code></a>:</p>
 <ul>
 <li>BSD-3-Clause is a permissive license compatible with Apache 2.0.</li>
 <li>No special obligations beyond attribution and license preservation.</li>
 </ul>
 <h2>Required and Recommended Documentation Artifacts</h2>
-<p>From <a href="https://github.com/harezmi/fit4j/blob/main//LICENSE_COMPATIBILITY_ANALYSIS.md#L344-L381"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md:344-381</code></a>:</p>
+<p>From <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/LICENSE_COMPATIBILITY_ANALYSIS.md#L344-L381"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md:344-381</code></a>:</p>
 <h3>Required</h3>
 <p>You should expect these files to exist and keep them updated:</p>
 <ol>
@@ -12990,22 +12989,22 @@ sequenceDiagram
 </li>
 <li>Apache 2.0 header added to all source files.  </li>
 <li>
-<p>Template at <a href="https://github.com/harezmi/fit4j/blob/main//LICENSE_COMPATIBILITY_ANALYSIS.md#L58-L76"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md:58-76</code></a>.</p>
+<p>Template at <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/LICENSE_COMPATIBILITY_ANALYSIS.md#L58-L76"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md:58-76</code></a>.</p>
 </li>
 <li>
 <p>README License Section  </p>
 </li>
 <li>
-<p><a href="https://github.com/harezmi/fit4j/blob/main//README.md#L21-L32"><code>/README.md:21-32</code></a> must continue to reference both <a href="https://github.com/harezmi/fit4j/blob/main/LICENSE-THIRD-PARTY.md"><code>LICENSE-THIRD-PARTY.md</code></a> and <a href="https://github.com/harezmi/fit4j/blob/main/LICENSE_COMPATIBILITY_ANALYSIS.md"><code>LICENSE_COMPATIBILITY_ANALYSIS.md</code></a>.</p>
+<p><a href="https://github.com/harezmi/fit4j/blob/main//README.md#L21-L32"><code>/README.md:21-32</code></a> must continue to reference both <a href="https://github.com/harezmi/fit4j/blob/main/LICENSE-THIRD-PARTY.md"><code>LICENSE-THIRD-PARTY.md</code></a> and <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/LICENSE_COMPATIBILITY_ANALYSIS.md"><code>LICENSE_COMPATIBILITY_ANALYSIS.md</code></a>.</p>
 </li>
 <li>
 <p>POM/Gradle Metadata  </p>
 </li>
 <li>Published artifacts must correctly declare the project license (<code>Apache-2.0</code>) and, when necessary, reference third‑party licenses in generated POMs.  </li>
-<li>See <a href="https://github.com/harezmi/fit4j/blob/main//LICENSE_COMPATIBILITY_ANALYSIS.md#L298-L317"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md:298-317</code></a> for guidance.</li>
+<li>See <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/LICENSE_COMPATIBILITY_ANALYSIS.md#L298-L317"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md:298-317</code></a> for guidance.</li>
 </ol>
 <h3>Recommended</h3>
-<p>Also recommended by <a href="https://github.com/harezmi/fit4j/blob/main//LICENSE_COMPATIBILITY_ANALYSIS.md#L344-L381"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md:344-381</code></a>:</p>
+<p>Also recommended by <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/LICENSE_COMPATIBILITY_ANALYSIS.md#L344-L381"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md:344-381</code></a>:</p>
 <ul>
 <li><code>NOTICE</code> file  </li>
 <li>
@@ -13033,12 +13032,12 @@ sequenceDiagram
 <li>[ ] Build output and POMs list correct license metadata  </li>
 </ul>
 <h2>Practical Guidelines for Adding or Updating Dependencies</h2>
-<p>When you modify dependencies, follow these steps (based on <a href="https://github.com/harezmi/fit4j/blob/main//LICENSE_COMPATIBILITY_ANALYSIS.md#L120-L199"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md:120-199</code></a>, <code>318-343</code>):</p>
+<p>When you modify dependencies, follow these steps (based on <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/LICENSE_COMPATIBILITY_ANALYSIS.md#L120-L199"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md:120-199</code></a>, <code>318-343</code>):</p>
 <ol>
 <li><strong>Identify License Type</strong>  </li>
 <li>Check the library’s <code>LICENSE</code> file or Maven Central metadata.</li>
 <li>
-<p>Map it against the compatibility matrix in <a href="https://github.com/harezmi/fit4j/blob/main//LICENSE_COMPATIBILITY_ANALYSIS.md#L318-L343"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md:318-343</code></a>.</p>
+<p>Map it against the compatibility matrix in <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/LICENSE_COMPATIBILITY_ANALYSIS.md#L318-L343"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md:318-343</code></a>.</p>
 </li>
 <li>
 <p><strong>Check Scope of Usage</strong>  </p>
@@ -13056,7 +13055,7 @@ sequenceDiagram
 </li>
 <li>Add or adjust entries in <a href="https://github.com/harezmi/fit4j/blob/main//LICENSE-THIRD-PARTY.md"><code>/LICENSE-THIRD-PARTY.md</code></a>.  </li>
 <li>
-<p>If you introduce a more complex license (e.g., new copyleft with exception), add a short analysis entry to <a href="https://github.com/harezmi/fit4j/blob/main//LICENSE_COMPATIBILITY_ANALYSIS.md"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md</code></a>.</p>
+<p>If you introduce a more complex license (e.g., new copyleft with exception), add a short analysis entry to <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/LICENSE_COMPATIBILITY_ANALYSIS.md"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md</code></a>.</p>
 </li>
 <li>
 <p><strong>Avoid Incompatible Licenses</strong>  </p>
@@ -13069,10 +13068,10 @@ sequenceDiagram
 <li>FIT4J itself is Apache 2.0 licensed; you can integrate it into Apache 2.0, MIT, BSD, proprietary, or similar projects.</li>
 <li>Using FIT4J does <strong>not</strong> require your project to adopt the GPL or any copyleft license.</li>
 <li>If your project <strong>independently</strong> adds dependencies like MySQL Connector/J, you must observe that dependency’s license:</li>
-<li>For MySQL Connector/J, that is GPL 2.0 with Classpath/FOSS exception; see the upstream MySQL documentation referenced in <a href="https://github.com/harezmi/fit4j/blob/main//LICENSE_COMPATIBILITY_ANALYSIS.md#L382-L404"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md:382-404</code></a>.</li>
+<li>For MySQL Connector/J, that is GPL 2.0 with Classpath/FOSS exception; see the upstream MySQL documentation referenced in <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/LICENSE_COMPATIBILITY_ANALYSIS.md#L382-L404"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md:382-404</code></a>.</li>
 </ul>
 <h2>References</h2>
-<p>Primary references documented in <a href="https://github.com/harezmi/fit4j/blob/main//LICENSE_COMPATIBILITY_ANALYSIS.md#L382-L404"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md:382-404</code></a>:</p>
+<p>Primary references documented in <a href="https://github.com/harezmi/fit4j/blob/main/docs/maintainers/LICENSE_COMPATIBILITY_ANALYSIS.md#L382-L404"><code>/LICENSE_COMPATIBILITY_ANALYSIS.md:382-404</code></a>:</p>
 <ul>
 <li><a href="https://www.apache.org/licenses/LICENSE-2.0">Apache License 2.0</a></li>
 <li><a href="https://www.apache.org/legal/resolved.html">Apache License Compatibility</a></li>

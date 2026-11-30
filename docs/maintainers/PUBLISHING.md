@@ -3,7 +3,13 @@
 FIT4J publishes through the [Sonatype Central Portal](https://central.sonatype.com/) using the
 [Vanniktech Gradle Maven Publish Plugin](https://vanniktech.github.io/gradle-maven-publish-plugin/central/).
 For account, namespace, token, and GPG key setup, follow
-[MAVEN_CENTRAL_SETUP.md](MAVEN_CENTRAL_SETUP.md).
+[Central Portal setup](#central-portal-setup).
+
+## Central Portal setup
+
+1. Sign in to the [Central Portal](https://central.sonatype.com/).
+2. Register and verify the `io.github.harezmi` namespace under **Namespaces**.
+3. Generate a [publishing token](#maven-central-credentials) and [configure GPG](#artifact-signing).
 
 ## Publishing configuration
 
@@ -69,6 +75,16 @@ mavenPublishing {
 ```
 
 ## Artifact signing
+
+Install GnuPG 2.x (for example, `brew install gnupg` on macOS or `sudo apt-get install gnupg` on Debian/Ubuntu).
+Create a key with a strong passphrase and list your keys:
+
+```bash
+gpg --full-generate-key
+gpg --list-secret-keys --fingerprint --keyid-format LONG
+```
+
+Use the full fingerprint of the primary key listed under `sec` for `signing.gnupg.keyName`.
 
 FIT4J uses the installed GPG 2.x command and its normal key store:
 
@@ -224,9 +240,16 @@ dependencies {
 }
 ```
 
+## Troubleshooting
+
+- **GPG cannot start.** Use the absolute path from `command -v gpg` for `signing.gnupg.executable` and restart the Gradle daemon.
+- **GPG reports a missing secret key.** Check the primary fingerprint and confirm that your terminal and Gradle use the same GPG home.
+- **GPG cannot read the passphrase.** Test with `printf 'test\n' | gpg --clearsign` and check `gpg-agent` and pinentry.
+- **Central returns 401.** Verify the token credentials and namespace ownership. Replace expired or revoked tokens.
+- **Central validation fails.** Inspect the [deployment](https://central.sonatype.com/publishing/deployments) for missing signatures, unavailable public keys, incomplete POM metadata, or invalid coordinates.
+
 ## References
 
-- [FIT4J Maven Central setup](MAVEN_CENTRAL_SETUP.md)
 - [Vanniktech plugin: Maven Central](https://vanniktech.github.io/gradle-maven-publish-plugin/central/)
 - [Maven Central publishing requirements](https://central.sonatype.org/publish/requirements/)
 - [Maven Central GPG signing guide](https://central.sonatype.org/publish/requirements/gpg/)

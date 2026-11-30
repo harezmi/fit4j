@@ -2,7 +2,7 @@
 
 FIT4J **1.0** targets **Spring Boot 4.1.x** and requires **Java 17 or newer**. For Spring Boot 3.5, use a FIT4J release that supports that Boot line.
 
-For FIT4J 1.0 installation and optional dependencies, see the [installation guide](README.md#add-the-library-dependency) and [feature classpath guide](DEPENDENCY_SURFACE.md#feature-classpath-guide). Embedded DynamoDB requires an explicit DynamoDB Local test dependency.
+For FIT4J 1.0 installation and optional dependencies, see the [installation guide](../README.md#add-the-library-dependency) and [feature classpath guide](DEPENDENCY_SURFACE.md#feature-classpath-guide). Embedded DynamoDB requires an explicit DynamoDB Local test dependency.
 
 This guide summarizes what you need to change in **your service tests** when upgrading from FIT4J on Boot 3.5 to FIT4J on Boot 4.
 
@@ -17,7 +17,7 @@ This guide summarizes what you need to change in **your service tests** when upg
 | Jackson (default HTTP) | Jackson 2 | **Jackson 3** (`tools.jackson.*`) |
 | Testcontainers (BOM) | 1.x | **2.0.5** (via Boot 4.1 BOM — no pin required) |
 
-Pins for the FIT4J build: [`gradle.properties`](gradle.properties).
+Pins for the FIT4J build: [`gradle.properties`](../gradle.properties).
 
 ## Gradle / Maven dependencies
 
@@ -235,7 +235,7 @@ If deserialization still fails:
 2. Use **JavaBean-style** mutable classes (`var` properties + no-arg constructor), or
 3. Set `spring.jackson.use-jackson2-defaults=true` to align Jackson 3 serialization defaults with Boot 3 behavior.
 
-See [`fit4j-examples/example-rest`](fit4j-examples/example-rest/) for a working Boot 4 example.
+See [`fit4j-examples/example-rest`](../fit4j-examples/example-rest/) for a working Boot 4 example.
 
 ## Running `fit4j-examples` locally
 
@@ -248,6 +248,6 @@ cd fit4j-examples
 
 ## Further reading
 
-- [README.md](README.md) — user guide (updated for Boot 4)
-- [fit4j-examples/README.md](fit4j-examples/README.md) — runnable samples
-- [index.html](index.html) — Fit4j Wiki (design companion)
+- [README.md](../README.md) — user guide (updated for Boot 4)
+- [fit4j-examples/README.md](../fit4j-examples/README.md) — runnable samples
+- [index.html](../index.html) — Fit4j Wiki (design companion)

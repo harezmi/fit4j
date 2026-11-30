@@ -50,6 +50,8 @@ policy into a consumer project. Applications should continue to use their own su
 
 ## Feature and API stability
 
+See the [public API inventory](docs/API_SURFACE.md) and the [dependency scope guide](docs/DEPENDENCY_SURFACE.md) for details.
+
 The owner for every row is **FIT4J maintainers**. Ownership means reviewing compatibility, documentation,
 tests, and dependency upgrades for that feature.
 

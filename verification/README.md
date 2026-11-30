@@ -3,6 +3,8 @@
 This directory contains isolated builds that verify FIT4J as an external consumer would see it. They are kept
 outside the main build and the feature examples so they cannot accidentally resolve FIT4J from project sources.
 
+See the [integration test matrix](INTEGRATION_TEST_MATRIX.md) for feature and platform coverage.
+
 ## `consumers/`
 
 Verifies the current local candidate before it is published. The Gradle fixtures consume Gradle module metadata;
