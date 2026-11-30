@@ -790,14 +790,14 @@ Acceptance criteria:
 
 ## Phase 11: Publish FIT4J 1.0.0
 
-**Status:** Ready to start (2026-11-30)
+**Status:** In progress (2026-11-30)
 
 ### Release sequence
 
-1. **Prepare the gate.** Pass the root project's candidate version to the Maven and Gradle fixtures. Both currently
-   pin their FIT4J dependency to `1.0.0-SNAPSHOT`. Verify that all consumers resolve the coordinates and artifact
-   from the isolated candidate repository. Confirm that `v1.0.0` is available and review the
-   [publishing prerequisites](PUBLISHING.md) for local signing and Central credentials.
+1. **Prepare the gate.** The root build now passes its candidate version to the examples and the Maven and Gradle
+   fixtures. `verifyExternalConsumers -Pversion=1.0.0` passed against the isolated candidate publication, and
+   `v1.0.0` was absent locally and on origin. Confirm the [publishing prerequisites](PUBLISHING.md) for local
+   signing and Central credentials before publishing.
 2. **Prepare the release commit.** Set `version=1.0.0`, run `./gradlew syncDocsVersion`, and date the changelog
    entry using the planned publication date. Review the release notes and commit the release changes on `main`.
 3. **Verify the exact commit.** Run `./gradlew clean releaseCheck` followed by

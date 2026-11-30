@@ -439,6 +439,7 @@ tasks.register<Exec>("verifyExamples") {
         "--no-daemon",
         "--max-workers=2",
         "-Pfit4jRepository=${candidateRepository.get().asFile.toURI()}",
+        "-Pfit4jVersion=${project.version}",
     )
 }
 
@@ -453,6 +454,7 @@ val verifyGradleConsumers by tasks.registering(Exec::class) {
         "test",
         "--no-daemon",
         "-Pfit4jRepository=${candidateRepository.get().asFile.toURI()}",
+        "-Pfit4jVersion=${project.version}",
     )
 }
 
@@ -467,6 +469,7 @@ val verifyMavenConsumer by tasks.registering(Exec::class) {
         "--file",
         "verification/consumers/maven/pom.xml",
         "-Dfit4j.repository=${candidateRepository.get().asFile.toURI()}",
+        "-Dfit4j.version=${project.version}",
         "test",
     )
 }
