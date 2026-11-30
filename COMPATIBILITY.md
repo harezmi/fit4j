@@ -93,6 +93,15 @@ For stable API and SPI, a FIT4J 1.x patch or minor release will preserve:
 Bug fixes may reject input that was never valid according to the documentation, close accidental loopholes,
 or change logging without being considered breaking.
 
+## Support policy
+
+FIT4J 1.0.x receives bug and security fixes while it is the current maintained release line. Fixes are
+delivered in patch releases. Support covers the platforms and dependency versions listed in
+[Supported platform](#supported-platform). When a newer release line supersedes 1.0.x, its release notes
+will communicate the support transition. The 0.1.x previews and development snapshots are outside this policy.
+
+Report vulnerabilities using the [security policy](SECURITY.md).
+
 ## Deprecation and removal policy
 
 Stable API/SPI is not removed or incompatibly changed within 1.x without first being deprecated in a minor

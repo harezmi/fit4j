@@ -685,6 +685,9 @@ on coordinates, Spring Boot support, Java requirements, optional gRPC dependenci
 
 ### Add release-governance documents
 
+Updated contribution and release verification instructions, added private vulnerability reporting, and
+documented the 1.0.x maintenance policy alongside the existing SemVer and deprecation rules.
+
 Create or update:
 
 - `CHANGELOG.md`, including all user-visible changes since `0.1.9`;
@@ -692,9 +695,14 @@ Create or update:
 - `CONTRIBUTING.md`, with the real build, Docker, examples, and release-check commands;
 - semantic-versioning and deprecation policy;
 - support policy for the 1.0.x line;
-- 1.0.0 release notes and upgrade notes from 0.1.x.
+- 1.0.0 release notes. Dedicated 0.1.x upgrade notes are outside the scope of this release.
+
+Drafted `CHANGELOG.md` and `RELEASE_NOTES_1.0.0.md` for review before the release commit.
 
 ### Document operational limitations
+
+The README now links to the runtime and platform limits from its table of contents, with pointers to the
+compatibility contract, dependency guide, and configuration reference.
 
 Confirm and document:
 

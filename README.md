@@ -7,6 +7,9 @@
 - [Why Should You Use This Library in Your Service?](#why-should-you-use-this-library-in-your-service)
 - [Examples](#-examples)
 - [Compatibility & Requirements](#compatibility--requirements)
+- [1.0.x support policy](COMPATIBILITY.md#support-policy)
+- [Security policy](SECURITY.md)
+- [Operational limits](#operational-limits)
 - [Spring Boot 4 migration](#spring-boot-4-migration)
 - [How to Start Working with This Library?](#how-to-start-working-with-this-library)
     * [Add the Library Dependency](#add-the-library-dependency)
@@ -150,6 +153,13 @@ FIT4J on this branch requires **Spring Boot 4.1.x**. If you are upgrading from F
 
 
 ## ⚠️ Important Limitations
+
+<a id="operational-limits"></a>
+
+- **Test scheduling and context reuse.** Run `@FIT` and `@IT` tests sequentially within each JVM. Tests that reuse a Spring context can share brokers, containers, and other infrastructure. Separate JVM forks can run in parallel if they use distinct fixed ports and avoid conflicting writes to shared services. Use dynamically assigned ports where supported. [Concurrency and process model](COMPATIBILITY.md#concurrency-and-process-model)
+- **Docker and native services.** Container-backed tests need a Docker-compatible runtime. Embedded Redis, PostgreSQL, and DynamoDB Local depend on upstream native binaries. Linux runs the full release suite in CI. Apple Silicon macOS has been verified locally with a Docker-compatible runtime. [Host operating system matrix](COMPATIBILITY.md#host-operating-systems)
+- **Database cleanup.** Automatic cleanup applies to H2, MySQL, and PostgreSQL. FIT4J uses a transaction manager tied to the selected data source. Keep the test database free of concurrent writes and set `fit4j.dbcleanup.exclude-tables` for tables you need to preserve. PostgreSQL exclusions must respect foreign key constraints. [Configuration properties](#configuration-properties-reference)
+- **Optional integrations and configuration.** Add the appropriate gRPC starters for gRPC tests and add DynamoDB Local explicitly for embedded DynamoDB. Use the documented YAML fields for fixtures, Kafka consumers, and Testcontainers definitions. [Feature classpath guide](DEPENDENCY_SURFACE.md#feature-classpath-guide), [Compatibility contract](COMPATIBILITY.md#semantic-versioning-promise)
 
 ### Parallel test execution (same JVM vs. multiple JVMs)
 

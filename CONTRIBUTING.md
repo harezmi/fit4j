@@ -10,6 +10,8 @@ By participating in this project, you agree to maintain a respectful and inclusi
 
 ### Reporting Bugs
 
+For suspected vulnerabilities, follow the private reporting instructions in [SECURITY.md](SECURITY.md).
+
 If you find a bug, please create an issue with:
 - A clear, descriptive title
 - Steps to reproduce the bug
@@ -68,7 +70,7 @@ We welcome suggestions for improvements! Please create an issue with:
 - **Git**
 - **Docker** (for Testcontainers-based tests)
 
-Consuming FIT4J in your own service requires **JDK 17+** and **Spring Boot 4.1.x** (FIT4J **0.1.0+**) — see [README.md](README.md#compatibility--requirements) and [BOOT4_MIGRATION.md](BOOT4_MIGRATION.md).
+FIT4J 1.x consumers need **JDK 17+** and **Spring Boot 4.1.x**. See the [requirements](README.md#compatibility--requirements) and [migration guide](BOOT4_MIGRATION.md).
 
 ### Building the Project
 
@@ -87,6 +89,25 @@ The default test runtime is JDK 25. To reproduce the minimum supported runtime u
 ```bash
 ./gradlew clean check -PtestJavaVersion=17
 ```
+
+The full test suite and container-backed examples require a Docker-compatible runtime. See the
+[host matrix and Docker resource requirements](COMPATIBILITY.md#host-operating-systems).
+
+### Checking a release candidate
+
+Run these commands from the repository root:
+
+```bash
+./gradlew clean check verifyExternalConsumers verifyExamples
+```
+
+`check` covers the tests, API compatibility, artifact contents, publication metadata, and runtime SBOM.
+`verifyExternalConsumers` uses Gradle and Maven to test the candidate from a local repository and requires
+`mvn` on the PATH. `verifyExamples` runs the feature examples against that candidate.
+
+Maintainers can verify the candidate signatures and checksums locally with
+`./gradlew verifyReleaseArtifacts --no-configuration-cache`. Configure the signing key first using the
+[publishing guide](PUBLISHING.md).
 
 ### Running Specific Tests
 
