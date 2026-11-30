@@ -17,7 +17,7 @@ Use Maven Central for released versions and add the snapshot repository below fo
 ```kotlin
 dependencies {
     testImplementation(platform("org.springframework.boot:spring-boot-dependencies:4.1.0"))
-    testImplementation("io.github.harezmi:fit4j:1.0.0")
+    testImplementation("io.github.harezmi:fit4j:1.1.0-SNAPSHOT")
 }
 ```
 <!--/fit4jVersion-->
@@ -29,7 +29,7 @@ dependencies {
 ```groovy
 dependencies {
     testImplementation platform('org.springframework.boot:spring-boot-dependencies:4.1.0')
-    testImplementation 'io.github.harezmi:fit4j:1.0.0'
+    testImplementation 'io.github.harezmi:fit4j:1.1.0-SNAPSHOT'
 }
 ```
 <!--/fit4jVersion-->
@@ -44,7 +44,7 @@ dependencies {
 <dependency>
     <groupId>io.github.harezmi</groupId>
     <artifactId>fit4j</artifactId>
-    <version>1.0.0</version>
+    <version>1.1.0-SNAPSHOT</version>
     <scope>test</scope>
 </dependency>
 ```

@@ -790,7 +790,13 @@ Acceptance criteria:
 
 ## Phase 11: Publish FIT4J 1.0.0
 
-**Status:** In progress (2026-11-30)
+**Status:** Complete (2026-11-30)
+
+FIT4J 1.0.0 was published from commit `373fe17`, tagged `v1.0.0`. Fresh Maven and Gradle consumers passed
+using Maven Central. All five published artifacts matched the local publication, and their detached signatures
+verified against the public key retrieved from keys.openpgp.org.
+[Maven Central](https://central.sonatype.com/artifact/io.github.harezmi/fit4j/1.0.0) ·
+[GitHub Release](https://github.com/harezmi/fit4j/releases/tag/v1.0.0)
 
 ### Release sequence
 
