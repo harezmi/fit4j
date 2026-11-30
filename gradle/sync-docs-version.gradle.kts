@@ -95,11 +95,7 @@ fun syncDocsVersionContent(content: String, version: String, group: String, file
     }
 }
 
-tasks.register("syncDocsVersion") {
-    group = "documentation"
-    description =
-        "Rewrite allowlisted docs/examples so <!--fit4jVersion--> / <!--fit4jGroup--> markers match gradle.properties"
-
+fun Task.configureDocsVersionCheck(rewrite: Boolean) {
     doLast {
         val version = project.version.toString()
         val group = project.group.toString()
@@ -110,6 +106,7 @@ tasks.register("syncDocsVersion") {
             File(root, "fit4j-examples/gradle.properties"),
             File(root, "fit4j-examples/README.md"),
         )
+        val staleFiles = mutableListOf<String>()
         files.forEach { file ->
             if (!file.isFile) {
                 error("Allowlisted file missing: ${file.path}")
@@ -117,11 +114,34 @@ tasks.register("syncDocsVersion") {
             val original = file.readText()
             val updated = syncDocsVersionContent(original, version, group, file.path)
             if (updated != original) {
-                file.writeText(updated)
-                logger.lifecycle("Updated ${file.relativeTo(root)}")
-            } else {
+                if (rewrite) {
+                    file.writeText(updated)
+                    logger.lifecycle("Updated ${file.relativeTo(root)}")
+                } else {
+                    staleFiles.add(file.relativeTo(root).path)
+                }
+            } else if (rewrite) {
                 logger.lifecycle("Unchanged ${file.relativeTo(root)}")
             }
         }
+        check(staleFiles.isEmpty()) {
+            "Stale FIT4J coordinates in ${staleFiles.joinToString()}. Run ./gradlew syncDocsVersion and review the changes."
+        }
     }
+}
+
+tasks.register("syncDocsVersion") {
+    group = "documentation"
+    description = "Synchronizes marked FIT4J coordinates in documentation and examples."
+    configureDocsVersionCheck(rewrite = true)
+}
+
+val verifyDocsVersion = tasks.register("verifyDocsVersion") {
+    group = "verification"
+    description = "Checks marked FIT4J coordinates in documentation and examples without editing files."
+    configureDocsVersionCheck(rewrite = false)
+}
+
+tasks.named("releaseCheck") {
+    dependsOn(verifyDocsVersion)
 }

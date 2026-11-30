@@ -109,6 +109,8 @@ Maintainers can verify the candidate signatures and checksums locally with
 `./gradlew verifyReleaseArtifacts --no-configuration-cache`. Configure the signing key first using the
 [publishing guide](PUBLISHING.md).
 
+Review OSV findings for the candidate using the [supply-chain verification procedure](verification/supply-chain/README.md).
+
 ### Running Specific Tests
 
 ```bash

@@ -738,7 +738,14 @@ Acceptance criteria:
 **Status:** In progress (2026-11-30)
 
 The local `releaseCheck` task runs `check`, the external consumer fixtures, and the candidate-based examples.
-The documentation checks, reviewed vulnerability evidence, and CI integration remain to be wired in.
+It also verifies documentation and example version markers without editing files. CI configuration runs
+`releaseCheck` on JDK 25 and keeps the library check on JDK 17. The Supply chain workflow provides the OSV
+report for maintainer review under the existing exception policy.
+
+Local verification passed on 2026-11-30. A mismatched documentation version failed with the list of stale files,
+and OSV-Scanner 2.7.1 reported no findings in the 154-component runtime SBOM. CI and Supply chain Actions
+references are pinned to upstream commit SHAs. GitHub execution of the updated workflows remains to be verified
+after push.
 
 ### Create `releaseCheck`
 
