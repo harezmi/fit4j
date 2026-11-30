@@ -669,10 +669,20 @@ Acceptance criteria:
 
 ## Phase 9: Complete documentation, support policy, and release notes
 
-**Status:** In progress (2026-11-30)
+**Status:** Complete (2026-11-30)
 
 The installation documentation and examples were synchronized for `1.0.0-SNAPSHOT` using the existing
 `syncDocsVersion` task. The release workflow repeats synchronization after switching to `1.0.0`.
+
+### Completion record
+
+- `syncDocsVersion` confirmed all marked versions and coordinates were already synchronized. The installation
+  guides contain no `0.1.9` dependency examples.
+- Published the snapshot candidate to the local candidate repository and ran `verifyExternalConsumers`.
+  Repeated the Gradle and Maven fixture tests from clean build directories against the same candidate.
+- Reviewed the changelog, release notes, security reporting instructions, support policy, and README links to
+  operational limits. Aligned the README PostgreSQL driver version with the compatibility matrix and clarified
+  snapshot repository use on the website.
 
 ### Synchronize versioned documentation
 

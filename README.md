@@ -121,7 +121,7 @@ and the [FIT4J 1.x compatibility contract](COMPATIBILITY.md).
 | **gRPC / protobuf** | Boot gRPC 4.1.0, Spring gRPC 1.1.0, grpc-java 1.81.0, grpc-kotlin 1.5.0, protobuf 4.34.2 | Optional; required only for gRPC features. |
 | **Testcontainers** | 2.0.5 | Docker-compatible runtime required for container-backed features. |
 | **Kafka** | Spring Kafka 4.1.0, Kafka clients 4.2.1 | Embedded and Testcontainers-backed Kafka are tested. |
-| **Databases** | H2 2.4.240; MySQL driver 9.7.0/image 8.0.37; PostgreSQL driver 42.7.11/image 16.1 | Cleanup behavior is supported for H2, MySQL, and PostgreSQL. |
+| **Databases** | H2 2.4.240; MySQL driver 9.7.0/image 8.0.37; PostgreSQL driver 42.7.15/image 16.1 | Cleanup behavior is supported for H2, MySQL, and PostgreSQL. |
 | **Redis** | Jedis 8.1.0; Redis image 6.2.1; embedded-redis 1.4.3 | Container and embedded modes are tested; embedded mode is subject to upstream native-binary support. |
 | **Elasticsearch** | Client 9.5.7; image 9.0.4 | Testcontainers-backed integration is tested. |
 | **DynamoDB Local** | 2.6.1 | Consumer opt-in dependency governed by its upstream license; embedded mode is subject to native SQLite support. |
