@@ -428,7 +428,7 @@ tasks.register<Exec>("verifyExamples") {
     group = LifecycleBasePlugin.VERIFICATION_GROUP
     description = "Publishes the candidate to an isolated repository and tests the examples against it."
     dependsOn("publishMavenPublicationToCandidateRepository")
-    workingDir("fit4j-examples")
+    workingDir("examples")
     commandLine(
         "./gradlew",
         "test",

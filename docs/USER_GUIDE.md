@@ -92,7 +92,7 @@ Here is a short list of the features provided by this library:
 
 ## 📚 Examples
 
-For comprehensive, self-contained examples demonstrating how to use FIT4J with various technologies and frameworks, please refer to the **[fit4j-examples](../fit4j-examples/)** directory.
+For comprehensive, self-contained examples demonstrating how to use FIT4J with various technologies and frameworks, please refer to the **[examples](../examples/)** directory.
 
 The examples cover:
 - **Basic** - Getting started with FIT4J
@@ -104,7 +104,7 @@ The examples cover:
 - **Search** - Elasticsearch
 - **AWS** - S3 using Localstack
 
-Each example project is completely self-contained and can be run independently. See the **[fit4j-examples/README.md](../fit4j-examples/README.md)** for the full list and descriptions.
+Each example project is completely self-contained and can be run independently. See the **[examples/README.md](../examples/README.md)** for the full list and descriptions.
 
 # Compatibility & Requirements
 
@@ -536,7 +536,7 @@ set `Content-Type` explicitly, FIT4J will now add a sensible default automatical
 
 #### Example 1: 1:1 YAML parity in Kotlin
 
-This is the direct DSL equivalent of the example REST YAML fixture used in `fit4j-examples/example-rest`:
+This is the direct DSL equivalent of the example REST YAML fixture used in `examples/example-rest`:
 
 ```kotlin
 @FIT

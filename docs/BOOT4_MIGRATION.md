@@ -235,19 +235,19 @@ If deserialization still fails:
 2. Use **JavaBean-style** mutable classes (`var` properties + no-arg constructor), or
 3. Set `spring.jackson.use-jackson2-defaults=true` to align Jackson 3 serialization defaults with Boot 3 behavior.
 
-See [`fit4j-examples/example-rest`](../fit4j-examples/example-rest/) for a working Boot 4 example.
+See [`examples/example-rest`](../examples/example-rest/) for a working Boot 4 example.
 
-## Running `fit4j-examples` locally
+## Running `examples` locally
 
 Examples use a **composite Gradle build** (`includeBuild("..")`) so they always resolve the local FIT4J sources. You do not need `publishToMavenLocal` for day-to-day example development:
 
 ```bash
-cd fit4j-examples
+cd examples
 ./gradlew test
 ```
 
 ## Further reading
 
 - [README.md](../README.md) — user guide (updated for Boot 4)
-- [fit4j-examples/README.md](../fit4j-examples/README.md) — runnable samples
+- [examples/README.md](../examples/README.md) — runnable samples
 - [Architecture](ARCHITECTURE.md) — FIT4J internals

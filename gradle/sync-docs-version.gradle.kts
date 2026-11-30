@@ -102,8 +102,8 @@ fun Task.configureDocsVersionCheck(rewrite: Boolean) {
         val root = rootProject.projectDir
         val files = listOf(
             File(root, "README.md"),
-            File(root, "fit4j-examples/gradle.properties"),
-            File(root, "fit4j-examples/README.md"),
+            File(root, "examples/gradle.properties"),
+            File(root, "examples/README.md"),
         )
         val staleFiles = mutableListOf<String>()
         files.forEach { file ->

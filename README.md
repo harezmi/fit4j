@@ -119,7 +119,7 @@ Run it with `./gradlew test` or `mvn test`.
 - [User guide](docs/USER_GUIDE.md) covers fixtures, mock APIs, embedded services, Testcontainers, and configuration properties.
 - [Operational limits](#operational-limits)
 - [Architecture](docs/ARCHITECTURE.md) describes context setup, execution state, and lifecycle.
-- [Examples](fit4j-examples/README.md) and [Spring Boot migration guide](docs/BOOT4_MIGRATION.md)
+- [Examples](examples/README.md) and [Spring Boot migration guide](docs/BOOT4_MIGRATION.md)
 - [Changelog](CHANGELOG.md), [support policy](COMPATIBILITY.md#support-policy), [security policy](SECURITY.md), and [contributing](CONTRIBUTING.md)
 
 ## Operational limits

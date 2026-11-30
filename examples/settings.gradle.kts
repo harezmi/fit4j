@@ -27,7 +27,7 @@ dependencyResolutionManagement {
 	}
 }
 
-rootProject.name = "fit4j-examples"
+rootProject.name = "examples"
 
 include("example-basic")
 include("example-kafka")
