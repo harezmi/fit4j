@@ -735,7 +735,7 @@ Acceptance criteria:
 
 ## Phase 10: Add a single release-verification gate
 
-**Status:** In progress (2026-11-30)
+**Status:** Complete (2026-11-30)
 
 The local `releaseCheck` task runs `check`, the external consumer fixtures, and the candidate-based examples.
 It also verifies documentation and example version markers without editing files. CI configuration runs
@@ -744,8 +744,9 @@ report for maintainer review under the existing exception policy.
 
 Local verification passed on 2026-11-30. A mismatched documentation version failed with the list of stale files,
 and OSV-Scanner 2.7.1 reported no findings in the 154-component runtime SBOM. CI and Supply chain Actions
-references are pinned to upstream commit SHAs. GitHub execution of the updated workflows remains to be verified
-after push.
+references are pinned to upstream commit SHAs. On commit `154281b`, the
+[CI run](https://github.com/harezmi/fit4j/actions/runs/46356696020) passed on JDK 17 and 25 and the
+[Supply chain run](https://github.com/harezmi/fit4j/actions/runs/46356696344) passed.
 
 ### Create `releaseCheck`
 
