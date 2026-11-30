@@ -700,7 +700,7 @@ documented the 1.0.x maintenance policy alongside the existing SemVer and deprec
 
 Create or update:
 
-- `CHANGELOG.md`, including all user-visible changes since `0.1.9`;
+- `CHANGELOG.md`, starting with `1.0.0` as the first stable release and summarizing its user-facing features and requirements;
 - `SECURITY.md`, with reporting instructions and supported release lines;
 - `CONTRIBUTING.md`, with the real build, Docker, examples, and release-check commands;
 - semantic-versioning and deprecation policy;
