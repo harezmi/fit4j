@@ -1,5 +1,9 @@
 package org.fit4j.http
 
+import feign.Feign
+import feign.RequestInterceptor
+import feign.RequestLine
+
 import jakarta.servlet.DispatcherType
 import jakarta.servlet.FilterChain
 import jakarta.servlet.http.HttpServletRequest
@@ -11,9 +15,13 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.beans.factory.annotation.Qualifier
+import org.springframework.boot.test.web.server.LocalServerPort
 import org.springframework.boot.resttestclient.TestRestTemplate
 import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.boot.web.servlet.FilterRegistrationBean
+import org.springframework.cloud.openfeign.EnableFeignClients
+import org.springframework.cloud.openfeign.FeignClient
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Import
 import org.springframework.context.annotation.Profile
@@ -22,6 +30,7 @@ import org.springframework.test.context.ActiveProfiles
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.filter.OncePerRequestFilter
+import java.net.URI
 import java.util.concurrent.Callable
 
 @FIT
@@ -38,6 +47,43 @@ class ExecutionIdEmbeddedServerPropagationFIT {
 
     @Autowired
     private lateinit var scopedProbe: EmbeddedServerScopedProbe
+
+    @LocalServerPort
+    private var serverPort: Int = 0
+
+    @Autowired
+    @Qualifier("fit4jExecutionIdFeignInterceptor")
+    private lateinit var feignInterceptor: RequestInterceptor
+
+    @Autowired
+    private lateinit var springFeignProbe: SpringFeignProbe
+
+    @FeignClient(name = "fit4j-execution-probe", url = "http://localhost")
+    interface SpringFeignProbe {
+        @GetMapping("/fit4j/scoped-message")
+        fun scopedMessage(server: URI): String
+    }
+
+    @Test
+    fun `Spring Cloud Feign client discovers the execution interceptor automatically`() {
+        scopedProbe.message = "from-spring-feign"
+        assertEquals("from-spring-feign", springFeignProbe.scopedMessage(URI.create("http://localhost:$serverPort")))
+    }
+
+    interface FeignProbe {
+        @RequestLine("GET /fit4j/scoped-message")
+        fun scopedMessage(): String
+    }
+
+    @Test
+    fun `Feign request resolves TestScoped beans on the server`() {
+        val client = Feign.builder()
+            .requestInterceptor(feignInterceptor)
+            .target(FeignProbe::class.java, "http://localhost:$serverPort")
+
+        scopedProbe.message = "from-feign"
+        assertEquals("from-feign", client.scopedMessage())
+    }
 
     @Test
     fun `embedded server resolves execution id and TestScoped beans on worker thread`() {
@@ -69,6 +115,7 @@ class ExecutionIdEmbeddedServerPropagationFIT {
     }
 
     @TestConfiguration
+    @EnableFeignClients(clients = [SpringFeignProbe::class])
     @Profile(PROFILE)
     class TestConfig {
 

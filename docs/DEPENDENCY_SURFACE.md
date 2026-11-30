@@ -67,6 +67,11 @@ the Boot starter test modules, database drivers, grpc-kotlin stubs, and coroutin
 
 ## Feature classpath guide
 
+Feign support is compile-only in FIT4J. Applications that use it supply their own OpenFeign dependency. In a
+`@FIT` context, FIT4J registers a Feign `RequestInterceptor` when Feign is present. Spring Cloud OpenFeign can
+discover that bean. Clients built with `Feign.builder()` must register the bean explicitly by its name,
+`fit4jExecutionIdFeignInterceptor`.
+
 Because 1.0 is a single artifact, the table lists additions a consumer needs beyond `fit4j` and its published
 transitives.
 

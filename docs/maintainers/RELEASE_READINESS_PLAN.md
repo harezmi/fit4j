@@ -488,7 +488,9 @@ Acceptance criteria:
 
 ## Phase 7: Make examples and external consumers test the candidate artifact
 
-**Status:** In progress (2026-11-19)
+**Status:** Complete (2026-11-30)
+
+The candidate-backed examples and external consumers passed the Phase 10 release gate on commit `154281b`.
 
 ### Execution record
 
@@ -788,24 +790,29 @@ Acceptance criteria:
 
 ## Phase 11: Publish FIT4J 1.0.0
 
-**Status:** Blocked by Phases 1-10
+**Status:** Ready to start (2026-11-30)
 
-Publish locally from the verified main-branch commit using the already documented GPG and Central Portal setup:
+### Release sequence
 
-1. Confirm all planned API and dependency decisions are complete.
-2. Set `version=1.0.0` in `gradle.properties`.
-3. Run `./gradlew syncDocsVersion` and review all generated documentation changes.
-4. Run `./gradlew releaseCheck` from a clean environment.
-5. Run `./gradlew signMavenPublication` and verify every expected signature with GPG.
-6. Inspect the final JARs, POM, Gradle metadata, dependency graph, sources, Javadoc, license, and notice files.
-7. Commit the release version and documentation on `main` and verify the working tree is clean.
-8. Create an annotated local `v1.0.0` tag on that exact commit, but do not push it yet.
-9. Publish with `./gradlew publishToMavenCentral --no-configuration-cache`.
-10. Confirm Central Portal validation and automatic publication complete successfully.
-11. Resolve `io.github.harezmi:fit4j:1.0.0` in fresh Maven and Gradle consumers without local repositories.
-12. Push the release commit and `v1.0.0` tag.
-13. Create the GitHub release from that tag using the reviewed 1.0.0 release notes.
-14. Set `version=1.1.0-SNAPSHOT`, run `syncDocsVersion`, and commit the next development version separately.
+1. **Prepare the gate.** Pass the root project's candidate version to the Maven and Gradle fixtures. Both currently
+   pin their FIT4J dependency to `1.0.0-SNAPSHOT`. Verify that all consumers resolve the coordinates and artifact
+   from the isolated candidate repository. Confirm that `v1.0.0` is available and review the
+   [publishing prerequisites](PUBLISHING.md) for local signing and Central credentials.
+2. **Prepare the release commit.** Set `version=1.0.0`, run `./gradlew syncDocsVersion`, and date the changelog
+   entry using the planned publication date. Review the release notes and commit the release changes on `main`.
+3. **Verify the exact commit.** Run `./gradlew clean releaseCheck` followed by
+   `./gradlew verifyReleaseArtifacts --no-configuration-cache` in a clean working tree. Review the final runtime
+   SBOM and OSV findings. Check the release coordinates, artifact contents, signatures, and checksums, then create
+   an annotated local `v1.0.0` tag on that commit.
+4. **Publish to Maven Central.** Run `./gradlew publishToMavenCentral --no-configuration-cache` from the verified
+   commit. Confirm the Central Portal deployment reaches Published. If publication is uncertain, check the existing
+   deployment before retrying.
+5. **Verify and announce.** Resolve `io.github.harezmi:fit4j:1.0.0` from Central in fresh Maven and Gradle consumers
+   using isolated dependency caches. Run representative tests and verify the published signatures. Push the release
+   commit and tag, then create the GitHub release from the reviewed
+   [1.0.0 release notes](../releases/RELEASE_NOTES_1.0.0.md).
+6. **Open the next development cycle.** Set `version=1.1.0-SNAPSHOT`, run `syncDocsVersion` and the release gate
+   against that candidate, and commit the development version separately.
 
 The tag must identify the exact source commit that produced the immutable Maven Central artifacts. No source,
 dependency, or build change may occur between final verification, tagging, signing, and publication.

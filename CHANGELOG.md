@@ -9,6 +9,7 @@ First stable release of FIT4J, a functional integration testing library for Spri
 - `@FIT` and `@IT` integrate with Spring Boot tests. `@FIT` automatically configures `TestRestTemplate` when a local HTTP test server is available.
 - HTTP and gRPC mocks support declarative YAML fixtures and request-response DSLs. The HTTP DSL supports request matching, typed response bodies, and request-aware templates.
 - Kafka message tracking supports verification of produced and consumed messages. FIT4J uses execution IDs to associate HTTP, gRPC, and Kafka activity with the corresponding test.
+- OpenFeign clients can propagate the FIT4J execution ID through the optional Feign request interceptor.
 - Embedded Kafka, Redis, PostgreSQL, and DynamoDB Local support integration tests. Testcontainers can provision services, and Toxiproxy can simulate network faults for selected containers.
 - Configurable database cleanup supports H2, MySQL, and PostgreSQL, including table exclusions. Automatic cleanup defaults to on for `@FIT` and off for `@IT`.
 
