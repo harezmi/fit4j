@@ -299,7 +299,9 @@ protobuf {
 }
 
 val candidatePublicationBuild = gradle.startParameter.taskNames.any {
-    it in setOf("verifyExamples", "verifyGradleConsumers", "verifyMavenConsumer", "verifyExternalConsumers") ||
+    it.substringAfterLast(':') in setOf(
+        "releaseCheck", "verifyExamples", "verifyGradleConsumers", "verifyMavenConsumer", "verifyExternalConsumers",
+    ) ||
         it.contains("CandidateRepository", ignoreCase = true)
 }
 
@@ -761,6 +763,12 @@ val verifyRuntimeSbom by tasks.registering {
 
 tasks.named("check") {
 	dependsOn(verifyArtifactContents, verifyPublicationMetadata, verifyRuntimeSbom)
+}
+
+tasks.register("releaseCheck") {
+    group = LifecycleBasePlugin.VERIFICATION_GROUP
+    description = "Checks the library and tests external consumers and examples against the local release candidate."
+    dependsOn("check", "verifyExternalConsumers", "verifyExamples")
 }
 
 apply(from = "gradle/sync-docs-version.gradle.kts")

@@ -98,10 +98,10 @@ The full test suite and container-backed examples require a Docker-compatible ru
 Run these commands from the repository root:
 
 ```bash
-./gradlew clean check verifyExternalConsumers verifyExamples
+./gradlew clean releaseCheck
 ```
 
-`check` covers the tests, API compatibility, artifact contents, publication metadata, and runtime SBOM.
+`releaseCheck` runs `check`, which covers the tests, API compatibility, artifact contents, publication metadata, and runtime SBOM.
 `verifyExternalConsumers` uses Gradle and Maven to test the candidate from a local repository and requires
 `mvn` on the PATH. `verifyExamples` runs the feature examples against that candidate.
 

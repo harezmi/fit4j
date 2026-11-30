@@ -735,14 +735,17 @@ Acceptance criteria:
 
 ## Phase 10: Add a single release-verification gate
 
-**Status:** Not started
+**Status:** In progress (2026-11-30)
+
+The local `releaseCheck` task runs `check`, the external consumer fixtures, and the candidate-based examples.
+The documentation checks, reviewed vulnerability evidence, and CI integration remain to be wired in.
 
 ### Create `releaseCheck`
 
 Add a non-publishing Gradle task:
 
 ```bash
-./gradlew releaseCheck
+./gradlew clean releaseCheck
 ```
 
 It should depend on or orchestrate:
