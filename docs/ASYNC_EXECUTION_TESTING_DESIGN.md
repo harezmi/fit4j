@@ -1,6 +1,6 @@
 # fit4j — Async Execution Testing Support
 
-**Status** — Design proposal. Step 1 supplies test fixtures only. The API and configuration below are planned.
+**Status** — Design proposal. Steps 1 and 2 provide test fixtures and an internal caller executor. The public API and opt-in settings below are planned.
 
 ## 1. Scope and architecture
 
@@ -212,7 +212,9 @@ fit4j.async.tracking.await-timeout=10s
 
 These values are illustrative. Tracking keys belong to phase 3. Disable the feature by default. Either the annotation or enabled property activates support. A nonempty annotation list wins over properties. An empty list falls back to properties. With neither list configured, enable only the probe. Fail startup for unknown selected executors. A per-probe timeout overrides the global timeout.
 
-A Spring-managed internal component owns, initializes and shuts down a dedicated `ThreadPoolTaskExecutor`. Keep the owner out of application executor resolution. Share it within the context, bound its capacity and test recovery after a stuck caller. Preserve default @Async selection, application queue settings, rejection policies and decorators. Never create a pool per test.
+A Spring-managed internal component owns, initializes and shuts down a dedicated `ThreadPoolTaskExecutor`. Keep the owner out of application executor resolution. Share it within the context and bound its capacity. Preserve default @Async selection, application queue settings, rejection policies and decorators. Never create a pool per test.
+
+The [caller executor](../src/main/kotlin/org/fit4j/async/internal/AsyncCallerExecutor.kt) uses one core thread and allows a second thread when a caller remains blocked. With no queue, excess submissions fail immediately instead of running on the submitting thread. The [integration tests](../src/test/kotlin/org/fit4j/async/AsyncCallerExecutorIT.kt) import only `Fit4jAsyncConfiguration` under `@IT`. They verify that the injected caller runs invocations on a separate thread and is absent from Spring’s application executor candidates. The shell integration tests will verify default `@Async` selection. Execution ID propagation is scheduled for step 10.
 
 ## 8. Task lifecycle and fire-and-forget
 
@@ -296,7 +298,7 @@ Planned tests follow. Link the user guide to actual test methods as they land.
 | AsyncProbeTest.shouldReportMissingInvocation | Core girişinin hiç gözlenmemesi açıkça raporlanır. |
 | AsyncServiceIT.shouldSupportAnnotatedService | Gerçek Spring proxy üzerinden kontrat geçer. |
 | AsyncServiceIT.shouldSupportExplicitExecutor | Aynı kontrat submitCompletable kullanan serviste geçer. |
-| AsyncServiceIT.shouldPreserveDefaultExecutor | Yardımcı executor eklendiğinde uygulamanın executor seçimi değişmez. |
+| AsyncServiceIT.shouldPreserveDefaultExecutor | The application retains its default executor when caller support is enabled. |
 | AsyncServiceIT.shouldPreserveDecorator | Uygulamanın MDC taşıma ve temizleme davranışı korunur. |
 | AsyncContextIT.shouldResolveHttpStub | Worker doğru execution ID ile kendi stub'ına ulaşır. |
 | AsyncContextIT.shouldRecordUnexpectedCall | Beklenmeyen HTTP çağrısı ilgili FIT testini başarısız kılar. |
@@ -314,7 +316,7 @@ Also cover repeated verification, duplicate entry, synchronous failure, cancella
 ### Phase 1 — Async execution verification
 
 - [x] 1. Prepare the processor interface, Spring worker configuration, annotated and programmatic shells, and three invalid shell fixtures.
-- [ ] 2. Add the independent Spring-managed caller executor. Verify lifecycle and default executor isolation. Allow for execution ID propagation.
+- [x] 2. Add the independent Spring-managed caller executor. Verify separate-thread execution and exclusion from application executor candidates. Allow for execution ID propagation.
 - [ ] 3. Implement a single-use probe with safe release from the start. Check Java/Kotlin call sites and review the API snapshot.
 - [ ] 4. Check caller and worker identity, including inline and caller-runs paths.
 - [ ] 5. Verify caller return and pending future state. Force both event orders.
