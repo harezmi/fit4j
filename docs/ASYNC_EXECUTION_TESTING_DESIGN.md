@@ -1,66 +1,52 @@
 # fit4j — Async Execution Testing Support
 
-**Durum** · Tasarım önerisi. Aşağıdaki API'ler, konfigürasyon anahtarları ve testler planlanan geliştirmeyi tarif eder. Mevcut sürümde kullanılabilir oldukları varsayılmamalıdır.
+**Status** — Design proposal. Step 1 supplies test fixtures only. The API and configuration below are planned.
 
-## 1. Amaç ve mimari sınır
+## 1. Scope and architecture
 
-Business Core bir ödeme tamamlandığında hangi bildirimin gönderileceğine ve sonucun nasıl yorumlanacağına karar verir. Execution Shell bu işin hangi executor üzerinde başlatılacağını ve sonucun çağırana nasıl iletileceğini belirler. Bu ayrım, aynı işlevi farklı yürütme politikaları altında test etmeyi mümkün kılar.
+The Business Core decides what to do and how to interpret the outcome. The Execution Shell selects an executor and delivers the result or failure. Keep orchestration out of the core and domain knowledge out of fit4j.
 
 ```mermaid
 flowchart LR
-    A[Çağıran] --> S[Async Execution Shell]
-    S --> E[Spring TaskExecutor]
-    E --> B[Business Core]
-    B --> H[HTTP Client]
-    H --> P[Bildirim sağlayıcısı]
+    Caller --> Shell[Execution Shell] --> Executor[Spring TaskExecutor]
+    Executor --> Core[Business Core] --> Client[HTTP client] --> Provider
 ```
 
-Örnek servis sınırı aşağıdaki gibidir.
-
-```kotlin
-@Service
-class AsyncPaymentNotificationService(
-    private val processor: PaymentNotificationProcessor
-) {
-    @Async("notificationExecutor")
-    fun notifyPaymentCompleted(paymentId: Long): CompletableFuture<NotificationResult> =
-        CompletableFuture.completedFuture(processor.process(paymentId))
-}
-```
-
-| Test düzeyi | Gerçek bileşenler | Kontrol edilen sınır | Testin yanıtladığı soru |
+| Test | Real components | Controlled boundary | What it establishes |
 |---|---|---|---|
-| Business Core | Processor | Dış servis | İş kuralları ve sonuç doğru mu? |
-| Shell kontratı | Spring proxy veya doğrudan executor kullanan servis, gerçek executor | Mock veya fake processor | İş başka bir thread'de çalışırken çağıran geri dönebiliyor mu? |
-| Uçtan uca | Shell, executor, processor ve HTTP client | fit4j HTTP mock | Worker doğru testin stub'ına erişiyor ve beklenen isteği gönderiyor mu? |
+| Core | Processor | External service | Business rules and result |
+| Shell contract | Spring proxy or programmatic service and executor | Fake or mocked processor | Thread isolation, caller return and future behavior |
+| End to end | Shell, executor, core and HTTP client | fit4j HTTP stub | Request identity, result and failed-call attribution |
 
-Referans POC olan `business-core-execution-shell-sample` içinde `AsyncPaymentNotificationContract` hem anotasyonlu hem programatik modeli kapsar. `PaymentNotificationExecutionModelsIT` yanlış implementasyonları ayırt etmek için, `AsyncPaymentNotificationE2EIT` ve `FireAndForgetPaymentNotificationIT` ise entegrasyon sınırlarını belirlemek için kullanılabilir.
+The reference project `business-core-execution-shell-sample` shares `AsyncPaymentNotificationContract` across both shells. Its annotated method returns `completedFuture(processor.process(id))` inside a Spring proxy. Its programmatic counterpart uses `submitCompletable(Callable { processor.process(id) })`. Test the proxy through Spring. Direct construction bypasses the async boundary.
 
-## 2. Problem ve başarı ölçütü
+`PaymentNotificationExecutionModelsIT` motivates the negative controls. `AsyncPaymentNotificationE2EIT` checks a database update through a logging notification client. A separate fit4j fixture must exercise real HTTP. `NotificationExecutorIT`, `AsyncTransactionIT` and `FireAndForgetPaymentNotificationIT` cover executor policies, transaction boundaries and error routing.
 
-Başarılı bir `future.get()` sonucu, işin nerede yürütüldüğünü göstermez. Thread kimliğini karşılaştırmak da çağıranın worker'ı bekleyip beklemediğini açıklamaz. Örneğin executor'a iş gönderip hemen `join()` çağıran bir servis ikinci kontrolü geçer.
+## 2. Observable contract
 
-| Model | Ayrı worker | Core bekletilirken çağıran döner | Karar |
-|---|---|---|---|
-| Satır içi çağrı ve completedFuture | Hayır | Hayır | Başarısız |
-| Executor ve ardından join | Evet | Hayır | Başarısız |
-| Erken tamamlanan bağımsız future | Evet | Evet | Future erken tamamlandığı için başarısız |
-| Doğru yapılandırılmış @Async | Evet | Evet | Başarılı |
-| Doğrudan submitCompletable | Evet | Evet | Başarılı |
+A successful result alone cannot establish asynchronous execution. A different thread alone cannot rule out a blocking caller.
 
-Bugünkü testlerde iki latch, bağımsız caller executor, iç içe future'lar, thread kaydı, süre sınırları ve finally bloğu her servis için tekrar kuruluyor. fit4j bu koordinasyonu üstlenmeli. Parametreler, iş sonucu ve çağrı sayısı test yazarının kontrolünde kalmalı.
+| Shell | Separate worker | Caller returns while core held | Future pending while held | Verdict |
+|---|---|---|---|---|
+| Inline + completed future | No | No | — | Fail |
+| Submit then join | Yes | No | — | Fail |
+| Independent completed future | Yes | Yes | No | Fail |
+| Spring @Async proxy | Yes | Yes | Yes | Pass |
+| Explicit submitCompletable | Yes | Yes | Yes | Pass |
 
-## 3. Önerilen yetenekler
+The pending check is a snapshot. It cannot prove a causal relationship between arbitrary futures and core completion. The test owns argument matching, result correctness, failure identity and invocation counts. Thread names aid diagnostics only.
 
-1. **AsyncProbe** kontrollü bir core çağrısı üzerinden shell kontratını doğrular.
-2. **Context propagation** seçili executor'larda fit4j test kimliğini taşır. Gerçek core ile yapılan testler probe olmadan bu özelliği kullanabilir.
-3. **Task lifecycle management** testin başlattığı işleri izler. Özellikle future döndürmeyen servisler için gereklidir.
+## 3. Delivery boundaries
 
-İlk teslimat probe ve context propagation yeteneklerini kapsar. Task takibi sonraki aşamadır. Reactive akışlar, coroutine, dağıtık mesajlaşma, scheduling, retry, transaction aktarımı ve yük testleri ilk kapsamın dışındadır.
+1. A single-use probe coordinates the caller and a controlled core invocation.
+2. Execution ID propagation lets real workers use fit4j without a probe.
+3. Optional task tracking supports completion checks for fire-and-forget work in a later delivery.
 
-## 4. Kullanıcı API'si
+Ship the first two capabilities together. Reactive streams, coroutines, scheduling, distributed messaging, retries, transaction propagation and load testing remain outside this scope. Preserve sequential FIT/IT execution within each JVM.
 
-### Başarılı çağrı
+## 4. Proposed API
+
+### Kotlin success
 
 ```kotlin
 @FIT
@@ -90,9 +76,9 @@ class AsyncPaymentNotificationServiceIT {
 }
 ```
 
-MockK yalnızca örnekte kullanılır. Bir fake implementasyon da aynı probe'u çağırabilir. fit4j çekirdeğine mocking kütüphanesi bağımlılığı eklenmez.
+MockK is illustrative. A hand-written fake or Mockito answer can invoke the same probe. No mocking framework is required by the library.
 
-### Hata aktarımı
+### Kotlin failure
 
 ```kotlin
 @Test
@@ -113,9 +99,16 @@ fun `should propagate notification failure`() {
 }
 ```
 
-`verifyFailure` worker'a girildiğini ve servis future'ının exceptional completion ile sonuçlandığını doğrular. Senkron exception, submission rejection, cancellation ve timeout ayrı raporlanır. Yalnızca future altyapısının eklediği sarmalayıcılar açılır. Domain exception zinciri korunur.
+### Java failure
 
-### Önerilen public tipler
+```java
+AsyncProbe<NotificationResult> probe = async.probe(Duration.ofSeconds(5));
+when(processor.process(123L)).thenAnswer(call -> probe.holdThrowing(failure));
+AsyncFailure execution = probe.verifyFailure(() -> service.notifyPaymentCompleted(123L));
+assertSame(failure, execution.getCause());
+```
+
+### Public types
 
 ```kotlin
 interface AsyncTestSupport {
@@ -125,114 +118,81 @@ interface AsyncTestSupport {
 
 interface AsyncProbe<T> {
     fun holdReturning(result: T): T
-    fun holdThrowing(exception: Throwable): Nothing
-    fun verifyFuture(invocation: () -> CompletableFuture<T>): AsyncExecution<T>
-    fun verifyFailure(invocation: () -> CompletableFuture<T>): AsyncFailure
+    fun holdThrowing(exception: Throwable): T
+    fun verifyFuture(invocation: Callable<CompletableFuture<T>>): AsyncExecution<T>
+    fun verifyFailure(invocation: Callable<CompletableFuture<T>>): AsyncFailure
 }
 
-data class ThreadInfo(val id: Long, val name: String)
-data class AsyncExecution<T>(
+class AsyncThreadInfo internal constructor(val id: Long, val name: String)
+class AsyncExecution<T> internal constructor(
     val result: T,
-    val caller: ThreadInfo,
-    val worker: ThreadInfo,
-    val invocationCount: Int
+    val caller: AsyncThreadInfo,
+    val worker: AsyncThreadInfo,
 )
-data class AsyncFailure(
+class AsyncFailure internal constructor(
     val cause: Throwable,
-    val caller: ThreadInfo,
-    val worker: ThreadInfo
+    val caller: AsyncThreadInfo,
+    val worker: AsyncThreadInfo,
 )
 ```
 
-Her probe tek senaryoda kullanılır. İkinci doğrulama girişimi açık bir kullanım hatası üretir. Thread bilgisi immutable snapshot olarak saklanır. Çağrı sayısı yalnızca probe'a ulaşan çağrıları kapsar. Beklenmeyen argümanlar için mock doğrulaması sürdürülür.
+Use `java.time.Duration` and `java.util.concurrent.Callable` for Java and Kotlin callers. `holdThrowing` always throws after release. Its declared return type fits typed Java answers. Immutable snapshots avoid exposing live threads, generated copy methods and destructuring contracts. Verify Java-visible signatures and Kotlin usage as soon as these types land.
 
-## 5. Koordinasyon algoritması
+Reject repeated verification. Preserve the first core entry when a second invocation arrives. A snapshot cannot count calls that occur later. Leave exact counts to the fake or mock.
+
+## 5. Coordination
 
 ```mermaid
 sequenceDiagram
-    participant T as Test ve probe
+    participant T as Test
     participant C as Caller
-    participant S as Async shell
-    participant W as Worker ve core
-    T->>C: submitCompletable(Callable)
-    C->>S: Servisi çağır
-    S->>W: Task gönder
-    par Bağımsız olaylar
-        S-->>C: Servis future'ı
-        C-->>T: Çağrı geri döndü
+    participant S as Shell
+    participant W as Worker
+    T->>C: Submit invocation
+    C->>S: Call service
+    S->>W: Submit core
+    par Either order
+        S-->>C: Return service future
+        C-->>T: Caller returned
     and
-        W->>T: Core girişini ve thread bilgisini kaydet
-        Note over W: Serbest bırakma sinyalini bekle
+        W-->>T: Record core entry and hold
     end
-    T->>T: Thread ve future durumunu doğrula
-    T->>W: Her çıkış yolunda serbest bırak
-    W-->>T: Sonuç veya hata
+    T->>T: Check thread identity and pending future
+    T->>W: Release in finally
+    W-->>T: Result or failure
 ```
 
-1. Test thread'i koordinasyonu yürütür. Spring managed bağımsız bir AsyncTaskExecutor üzerinde `submitCompletable(Callable { invocation() })` çağrılır. Caller kimliği lambda içinde servis çağrısından hemen önce kaydedilir.
-2. Dış future servis metodunun geri döndüğünü, iç future business işleminin sonucunu temsil eder. Bu iki sinyali doğrulamadan önce birleştirmek bloklanan caller'ı gizler.
-3. Core'a giren ilk thread kimliğini kaydeder ve bir başlangıç sinyali verir. Caller ile aynı thread tespit edilirse beklemeden hata bildirilir. İkinci giriş ilk kaydı ezmemelidir.
-4. Core girişi ve caller dönüşü herhangi bir sırada gerçekleşebilir. Koordinatör iki sinyali ortak bir monotonic deadline ile bekler. Senkron hata veya rejection görülürse erken sonlandırır.
-5. Core beklerken servis future'ının henüz tamamlanmadığı doğrulanır. Bu kontrol gözlem anındaki durumu gösterir. Sonucun doğruluğu ayrıca sınanır.
-6. Başarı, timeout, interruption veya assertion hatasında kapı finally içinde açılır. Worker için ayrı bir güvenlik süresi bulunur. Bu süre dolarsa test başarısız sayılır.
-7. Kalan süre içinde terminal sonuç alınır. Cleanup hataları asıl hataya suppressed olarak eklenir. Bekleme için Thread.sleep kullanılmaz.
+1. Validate a positive timeout and start one monotonic deadline using elapsed `System.nanoTime()`. Use the remaining budget for each wait, including terminal completion.
+2. Submit the invocation on an independent Spring-managed caller executor. Capture the caller thread immediately before invoking the service. Keep the outer invocation future separate from the returned service future.
+3. Record the first core thread and signal entry. Detect inline execution immediately, including caller-runs overflow. Never wait for the same thread to release itself.
+4. Observe both signals in either order. Stop early on synchronous failure or rejection. While the core is held, require a pending service future.
+5. Open the gate in `finally` on every path, including timeout, interruption and assertion failure. Preserve interrupt status. A worker safety timeout must exceed the effective probe budget even with a per-probe override. Record safety expiry as a verification failure.
+6. Await the terminal result with the remaining budget. Only exceptional service completion after verified entry qualifies for `verifyFailure`. Distinguish cancellation, synchronous exceptions, submission rejection and verification timeout. Unwrap only future infrastructure wrappers. Preserve domain causes and attach cleanup failures as suppressed.
 
-```mermaid
-stateDiagram-v2
-    [*] --> Invoking
-    Invoking --> CoreHeld: Core önce başladı
-    Invoking --> CallerReturned: Caller önce döndü
-    CoreHeld --> Ready: Caller döndü
-    CallerReturned --> Ready: Core başladı
-    Ready --> Released: Kontroller geçti
-    Released --> Completed: Sonuç alındı
-    Invoking --> Cleanup: Hata
-    CoreHeld --> Cleanup: Timeout
-    CallerReturned --> Cleanup: Timeout
-    Ready --> Cleanup: Assertion hatası
-    Released --> Cleanup: Beklenmeyen sonuç
-    Cleanup --> [*]
-    Completed --> [*]
-```
+Use explicit signals to force both event orders in tests. Avoid sleeps and timing-based guesses. A timeout establishes a missing event within the budget and can only suggest a blocking operation.
 
-## 6. Test kimliğinin taşınması
+## 6. Execution ID propagation
 
-[Fit4jTestExecutionRegistry](../src/main/kotlin/org/fit4j/context/Fit4jTestExecutionRegistry.kt) testin execution ID'sini ve bu kimlikle ilişkili state'i yönetir. Uygulamanın kendi executor'ına geçişte thread-bound kimlik kendiliğinden taşınmaz. Worker'dan yapılan HTTP çağrısı bu nedenle doğru stub ve failed call kaydıyla ilişkilendirilemeyebilir.
+Reuse [Fit4jTestExecutionRegistry](../src/main/kotlin/org/fit4j/context/Fit4jTestExecutionRegistry.kt) and its execution state. Capture the ID at submission on both test-to-caller and caller-to-worker hops.
 
 ```kotlin
 internal class Fit4jTaskDecorator : TaskDecorator {
     override fun decorate(task: Runnable): Runnable {
         val id = Fit4jTestExecutionRegistry.currentExecutionId()
         return Runnable {
-            Fit4jTestExecutionRegistry.runWithExecutionId(id) {
-                task.run()
-            }
+            Fit4jTestExecutionRegistry.runWithExecutionId(id) { task.run() }
         }
     }
 }
 ```
 
-Kimlik submission anında yakalanır. Registry önceki thread değerini finally içinde geri yükler. Probe kullanıldığında testten caller'a geçiş de aynı kurala tabidir. Aktif test kimliği bulunmayan görevler herhangi bir global testle eşlenmez.
+Restore the previous thread value in `finally`, including exceptions and caller-runs execution. Never infer a global active test or reactivate a closed scope. A stale ID must not resolve to the next test. Do not copy transactions, security state or application context data.
 
-```mermaid
-flowchart LR
-    T[Test ABC] --> C[Caller ABC]
-    C --> D[fit4j decorator]
-    D --> M[Uygulamanın MDC decorator'ı]
-    M --> W[Worker ABC]
-    W --> H[HTTP mock ABC]
-    W --> R[Önceki context'i geri yükle]
-```
+Prefer explicit composition with application decorators. Before step 10, define a supported way to obtain the fit4j decorator for composition while keeping its implementation internal. Preserve existing MDC capture and restoration. Restrict automatic integration to executor types with a verified composition path. Reject unsupported selections clearly. Avoid private-field reflection and silent replacement.
 
-POC'deki notificationExecutor mevcut bir MDC decorator kullanır. İlk sürümde açık composition tercih edilir. Mevcut decorator üzerine sessizce yazılmaz. Otomatik entegrasyon ancak mevcut davranışı koruduğu doğrulanan executor tiplerinde sunulur. Transaction ve güvenlik context'lerinin kopyalanması bu özelliğin sorumluluğuna girmez.
+For HTTP acceptance, train a response through the existing DSL, invoke the real shell and client, await the result and verify the request ID. Repeat without a stub and assert the originating FIT test reports the failed call. Reuse the worker across scopes and exercise a late task after closure.
 
-### Uçtan uca kabul senaryosu
-
-Gerçek processor ve HTTP client ile çalışan bir FIT testinde sağlayıcı yanıtını mevcut HTTP DSL üzerinden hazırla. Servisi çağır, future sonucunu sınırlı süre içinde bekle ve HTTP isteğinin beklenen ödeme kimliğiyle kaydedildiğini doğrula. Aynı senaryoyu stub olmadan çalıştır. Worker'daki beklenmeyen etkileşim aynı testin failed call raporuna girmeli. Sonraki test aynı worker'ı kullansa bile önceki stub'a erişememeli.
-
-## 7. Spring konfigürasyonu
-
-Özellik varsayılan olarak kapalıdır. Önerilen etkinleştirme biçimi aşağıdadır.
+## 7. Spring configuration
 
 ```kotlin
 @FIT
@@ -250,34 +210,32 @@ fit4j.async.tracking.enabled=false
 fit4j.async.tracking.await-timeout=10s
 ```
 
-Bu değerler örnektir. Probe'a verilen süre merkezi timeout'u geçersiz kılar. Executor seçiminde açık annotation listesi properties listesinden öncelikli olmalıdır. Boş listeyle yalnızca probe kullanılabilmeli. İsmi verilmiş ancak bulunamayan executor anlaşılır bir konfigürasyon hatası üretmelidir.
+These values are illustrative. Tracking keys belong to phase 3. Disable the feature by default. Either the annotation or enabled property activates support. A nonempty annotation list wins over properties. An empty list falls back to properties. With neither list configured, enable only the probe. Fail startup for unknown selected executors. A per-probe timeout overrides the global timeout.
 
-Caller executor Spring tarafından yönetilmeli, worker havuzundan bağımsız olmalı ve uygulamanın varsayılan @Async executor seçimini etkilememelidir. Önerilen çözüm executor'ı lifecycle'ı Spring tarafından yönetilen bir yardımcı bileşenin içinde tutmaktır. Test başına yeni thread pool açılmaz. Uygulamanın queue, rejection ve decorator ayarları korunur.
+A Spring-managed internal component owns, initializes and shuts down a dedicated `ThreadPoolTaskExecutor`. Keep the owner out of application executor resolution. Share it within the context, bound its capacity and test recovery after a stuck caller. Preserve default @Async selection, application queue settings, rejection policies and decorators. Never create a pool per test.
 
-## 8. Task lifecycle ve fire-and-forget
+## 8. Task lifecycle and fire-and-forget
 
-[Fit4JTestExtension](../src/main/kotlin/org/fit4j/context/Fit4JTestExtension.kt) normal ve hatalı test çıkışlarında failed call kontrolü yapar. Future döndürmeyen işlemlerde test metodu bu kontrolden önce sona erebilir. İzleme açıkken her iki çıkış yolu tek sefer çalışan bir sonlandırma mekanizmasını paylaşmalıdır.
+[Fit4JTestExtension](../src/main/kotlin/org/fit4j/context/Fit4JTestExtension.kt) checks failed calls on normal and exceptional paths. When tracking is enabled, share a single finalization operation across those paths. Preserve the original test failure and attach subsequent failures as suppressed.
 
 ```mermaid
 flowchart TD
-    A[Test metodu sona erdi] --> B[Açık probe kapılarını serbest bırak]
-    B --> C[İzlenen task'ları süre sınırıyla bekle]
-    C --> D{Bekleyen iş var mı?}
-    D -->|Evet| E[Task ve executor bilgilerini raporla]
-    D -->|Hayır| F[Worker hatalarını değerlendir]
-    E --> F
-    F --> G[Failed external call kontrolü]
-    G --> H[Test scope ve fixture temizliği]
+    A[Test method ends] --> B[Release open probes]
+    B --> C[Wait for tracked tasks within budget]
+    C --> D[Report pending tasks and observable worker failures]
+    D --> E[Verify failed external calls]
+    E --> F[Clean up fixtures and scope]
 ```
 
-- Task submission öncesinde execution ID ve executor adıyla kaydedilir. Kuyruktaki işler de sayılır.
-- Rejection ve başlamadan iptal kayıtları kapatır. Çalışırken iptal edilen future, worker'ın gerçekten durduğunu kanıtlamaz.
-- İç içe submission sırasında çocuk kaydı ebeveyn bitmeden açılır. Sıfır task kontrolü ile scope kapanışı atomik olmalıdır.
-- Beklenen exceptional completion ikinci defa test hatası sayılmaz. Fire-and-forget hatalarının gözlemi mevcut AsyncUncaughtExceptionHandler davranışını korumalıdır.
-- Timeout sonrası açık işler raporlanır. Kapanmış scope yeniden etkinleştirilmez. Geç biten task'ın dış sistemde yaratabileceği etkiler yalnızca kimlik izolasyonuyla engellenemez.
-- Test başarısızsa ilk hata korunur. Worker ve cleanup hataları ek tanı bilgisi olarak iliştirilir. Veritabanı temizliği ile callback sırası entegrasyon testinde doğrulanır.
+Verify the actual order of JUnit callbacks, Spring's database cleanup via `@AfterTestMethod` and scope disposal in an integration test. Workers must finish before failed-call checks and database cleanup in the successful path. Preserve existing behavior with tracking disabled.
 
-TaskDecorator context taşır. Submission rejection, başlamadan iptal ve future içine alınan exception'ların tümüne erişim için ayrıca submission seviyesinde entegrasyon gerekir. Bu nedenle aşağıdaki API ikinci aşamada ele alınmalıdır.
+- Associate task records with the existing execution state. Register before submission so queued work counts. Identify supported executor types, submission methods and rejection policies before implementing tracking. A decorator cannot observe all rejections, silent discards, cancellations or exceptions captured by futures.
+- Close rejected and cancelled-before-start records. A running task remains active until it physically exits, even if its future was cancelled.
+- Register children before parents finish. Make the zero-task check and closure atomic with respect to registration.
+- Report outstanding work after timeout. Never reopen a closed scope. Identity isolation cannot undo late writes to external systems.
+- Preserve the application's `AsyncUncaughtExceptionHandler`. A programmatic shell may consume a failure through its own handler. Test that handler explicitly. Do not double-report expected exceptional completion.
+
+Proposed later usage:
 
 ```kotlin
 val probe = async.probe<Unit>()
@@ -289,20 +247,18 @@ probe.verifyFireAndForget { service.sendNotification(123L) }
 verify(exactly = 1) { processor.process(123L) }
 ```
 
-Probe core girişini gözlemler. Shell'in core sonrasındaki kodu dahil task'ın tamamlandığını lifecycle takibi doğrular. Benzer şekilde ilerideki `assertExecutedOn("notificationExecutor")` kontrolü gerçek executor kaydına dayanmalıdır. Thread adı yalnızca tanı amacıyla kullanılabilir.
+The probe observes core entry. Tracking covers the rest of the shell. Any future executor selection assertion must use an actual executor record.
 
-## 9. Hata mesajları
+## 9. Diagnostics
 
-| Gözlem | Raporlanacak tanı |
+| Observation | Diagnostic evidence |
 |---|---|
-| Caller ve worker aynı | İki thread kimliği, satır içi çalışma ve olası CallerRunsPolicy |
-| Core başladı, caller dönmedi | Thread adları, süre, join veya get ile bekleme olasılığı |
-| Caller döndü, core başlamadı | Core girişinin gözlenmediği, eşleşmeyen mock veya kuyruk olasılığı |
-| Core beklerken future tamamlandı | Erken completion ve terminal durum |
-| Submission reddedildi | Executor adı ve özgün rejection |
-| Scope kapanırken iş kaldı | Execution ID, task ID, executor, kuyruk veya çalışma durumu ve geçen süre |
-
-Örnek çıktı
+| Same caller and worker | Both identities, inline execution and possible CallerRunsPolicy |
+| Core entered but caller did not return | Threads, budget and possible join/get |
+| Caller returned without core entry | Missing invocation, possible unmatched mock or queued work |
+| Future already complete | Premature completion and terminal state |
+| Rejected submission | Original rejection and executor name when known |
+| Outstanding task at close | Execution ID, task ID, executor, queued/running state and elapsed time |
 
 ```text
 Async execution verification failed
@@ -313,36 +269,21 @@ Timeout          5s
 Check for join(), get(), or other blocking operations.
 ```
 
-## 10. Alternatifler ve paket sınırları
+## 10. Alternatives and compatibility
 
-| Seçenek | Değerlendirme |
-|---|---|
-| Polling | Nihai etki için yararlı. Caller dönüşü ile core tamamlanması arasındaki sıralamayı tek başına göstermez. |
-| SyncTaskExecutor | Core testlerini basitleştirir. Shell kontratında gerçek çalışma modelini değiştirir. |
-| AOP interception | Mock ihtiyacını azaltabilir. Proxy sırası ve bean seçimi karmaşıklığı getirir. |
-| MockK extension | Kotlin kullanımını kolaylaştırabilir. Ortak API'yi mocking kütüphanesinden bağımsız tutmak daha taşınabilirdir. |
-| AsyncProbe ve seçili executor entegrasyonu | Kontrollü core gözlemi ile gerçek servis entegrasyonunun ayrı kullanılmasını sağlar. |
+Polling can verify eventual effects but cannot establish ordering alone. A synchronous executor changes the shell's behavior. AOP introduces proxy ordering and bean selection concerns. Mock-specific adapters would narrow portability. Use the controlled probe with real Spring executors.
 
-Önerilen paketler
+Keep the public types and enabling annotation in `org.fit4j.async`. Place configuration under `config` and implementation details under `internal`. Extract coordinators or diagnostic helpers only when needed. Defer tracking types to phase 3.
 
-```text
-org.fit4j.async
-├── AsyncTestSupport, AsyncProbe, AsyncExecution, AsyncFailure, ThreadInfo
-├── EnableFit4jAsync
-├── config     Fit4jAsyncConfiguration, Fit4jAsyncProperties
-├── internal   DefaultAsyncTestSupport, DefaultAsyncProbe,
-│              AsyncInvocationCoordinator, AsyncExecutionDiagnostics
-├── context    Fit4jTaskDecorator
-└── tracking   AsyncTaskRegistry, AsyncTaskHandle, AsyncTaskInfo
-```
+Follow [API surface](API_SURFACE.md) and [compatibility](../COMPATIBILITY.md). Maintain Java 17 bytecode and runtime compatibility, including thread ID access. Review the `apiDump` diff and run `apiCheck` with each public change. Check Java and Kotlin source usage early. Document supported annotation defaults, properties, injectable types and stability before release. Keep implementation types out of the baseline.
 
-Koordinasyon ve tracking tipleri internal kalır. Public tipler [API yüzeyi](API_SURFACE.md) ve API snapshot kontrolleriyle birlikte değerlendirilir. Mevcut sıralı test çalışma modelinin sınırları korunur. Worker izolasyonu paralel JUnit test desteği anlamına gelmez.
+## 11. Test strategy
 
-## 11. Test stratejisi
+Use the [shell fixtures](../src/test/kotlin/org/fit4j/async/fixture/AsyncShellFixtures.kt) in feature tests as each probe capability becomes available. In step 9, run one shared `AsyncProbe` contract against all five models using a real Spring proxy and a Spring-managed worker executor. Verify that both valid shells pass and that inline execution, blocking join and premature completion produce distinct diagnostics.
 
-Aşağıdakiler önerilen test metotlarıdır. Uygulama tamamlandığında kullanıcı rehberinden gerçek metotlara bağlantı verilmelidir.
+Planned tests follow. Link the user guide to actual test methods as they land.
 
-| Test metodu | Behavior under test |
+| Test method | Behavior under test |
 |---|---|
 | AsyncProbeTest.shouldDetectAsyncExecution | Core farklı thread'de çalışır, caller serbest kalır ve doğru sonuç döner. |
 | AsyncProbeTest.shouldRejectInlineExecution | Aynı thread üzerindeki giriş deadlock olmadan hata verir. |
@@ -366,44 +307,46 @@ Aşağıdakiler önerilen test metotlarıdır. Uygulama tamamlandığında kulla
 | AsyncLifecycleIT.shouldCloseRejectedAndCancelledTasks | Reddedilen ve başlamadan iptal edilen görevler sahte timeout üretmez. |
 | AsyncLifecycleIT.shouldPreservePrimaryFailure | Test hatası ile cleanup hatası aynı anda oluştuğunda ilk hata korunur. |
 
-## 12. Uygulama planı
+Also cover repeated verification, duplicate entry, synchronous failure, cancellation, rejection, interruption, safety timeout, disabled support, invalid configuration and cleanup ordering.
 
-### Faz 1 — Async Execution Verification
+## 12. Implementation plan
 
-- [ ] 1. Minimal core, anotasyonlu shell, programatik shell ve hatalı örnek fixture'larını oluştur.
-- [ ] 2. Bağımsız Spring managed caller executor'ı hazırla.
-- [ ] 3. Tek kullanımlık AsyncProbe ve kontrollü bekletme mekanizmasını kur.
-- [ ] 4. Worker ve caller thread kimliklerini doğrula.
-- [ ] 5. Caller dönüşünü ve erken future completion durumunu doğrula.
-- [ ] 6. Sonuç aktarımını ekle.
-- [ ] 7. Worker hatalarını senkron hatalardan ayır.
-- [ ] 8. Timeout, cleanup ve tanı mesajlarını tamamla.
-- [ ] 9. Aynı kontratı iki geçerli ve iki hatalı yürütme modelinde çalıştır.
+### Phase 1 — Async execution verification
 
-### Faz 2 — fit4j Context Integration
+- [x] 1. Prepare the processor interface, Spring worker configuration, annotated and programmatic shells, and three invalid shell fixtures.
+- [ ] 2. Add the independent Spring-managed caller executor. Verify lifecycle and default executor isolation. Allow for execution ID propagation.
+- [ ] 3. Implement a single-use probe with safe release from the start. Check Java/Kotlin call sites and review the API snapshot.
+- [ ] 4. Check caller and worker identity, including inline and caller-runs paths.
+- [ ] 5. Verify caller return and pending future state. Force both event orders.
+- [ ] 6. Expose the result and define nullable result behavior. Keep application assertions in tests.
+- [ ] 7. Distinguish worker failures from synchronous exceptions, rejection and cancellation.
+- [ ] 8. Complete deadline, safety timeout, interruption, cleanup and diagnostic coverage.
+- [ ] 9. Run the same probe contract against two valid and three invalid models.
 
-- [ ] 10. Fit4jTaskDecorator ile execution ID aktarımını ekle.
-- [ ] 11. Mevcut decorator'larla composition davranışını doğrula.
-- [ ] 12. Gerçek HTTP client ve fit4j stub entegrasyonunu test et.
-- [ ] 13. Scope izolasyonu, thread reuse ve geç tamamlanan işler için test ekle.
-- [ ] 14. Opt-in annotation ve properties desteğini tamamla.
+### Phase 2 — fit4j context integration
 
-### Faz 3 — Async Task Lifecycle
+- [ ] 10. Define the composition entry point and activation rules. Propagate execution IDs to caller and worker.
+- [ ] 11. Verify existing decorator composition, MDC restoration, exceptions and caller-runs behavior.
+- [ ] 12. Exercise a real HTTP client with trained and untrained requests.
+- [ ] 13. Verify scope isolation, worker reuse and late completion.
+- [ ] 14. Complete opt-in annotation and property support, precedence, validation and disabled-mode regression tests.
 
-- [ ] 15. Execution ID bazlı task registry oluştur.
-- [ ] 16. Submission, kuyruk ve fiziksel tamamlanma durumlarını izle.
-- [ ] 17. Fire-and-forget doğrulaması ekle.
-- [ ] 18. JUnit extension ve temizlik sırasını entegre et.
-- [ ] 19. Bekleyen task ve timeout raporlarını ekle.
-- [ ] 20. Nested task, cancellation ve rejection senaryolarını doğrula.
+**First delivery acceptance** — Both valid shells pass. Inline execution, blocking join and premature completion produce distinct diagnostics. The real HTTP worker resolves the correct stub and reports unexpected calls to the originating test. Preserve default executor selection, decorators and disabled FIT behavior. Verify Java and Kotlin usage without adding a mocking dependency.
 
-### Faz 4 — Stabilizasyon
+### Phase 3 — Async task lifecycle
 
-- [ ] 21. Public API ve uyumluluk kontrollerini çalıştır.
-- [ ] 22. Java ve Kotlin kullanım örneklerini doğrula.
-- [ ] 23. İngilizce kullanıcı rehberi, diyagramlar ve test metodu bağlantılarını hazırla.
-- [ ] 24. Business Core – Execution Shell POC üzerinde aynı kontratları çalıştır.
+- [ ] 15. Define supported submission paths and associate task records with execution state.
+- [ ] 16. Track submission, queueing, cancellation requests and physical completion.
+- [ ] 17. Add fire-and-forget verification and test both error-routing models.
+- [ ] 18. Integrate once-only finalization with JUnit and verify database cleanup and scope ordering.
+- [ ] 19. Report pending tasks and timeouts without masking the primary failure.
+- [ ] 20. Verify nested tasks, atomic closure, cancellation and rejection.
 
-İlk geliştirmeler fit4j'nin desteklediği sürüm hattındaki fixture'larla yapılmalı. POC entegrasyonundan önce [uyumluluk belgesi](../COMPATIBILITY.md) ile POC'nin Spring Boot sürümü karşılaştırılmalı. POC için gereken sürüm yükseltmesi ayrı karara bağlanmalı.
+### Phase 4 — Stabilization
 
-**İlk teslimatın kabul koşulu** — Anotasyonlu ve programatik shell aynı doğrulamadan geçmeli. Satır içi çalışma, join ile bloklama ve erken tamamlanma farklı tanılarla başarısız olmalı. Gerçek worker üzerinden yapılan HTTP çağrısı doğru test scope'una ulaşmalı. Özellik kapalıyken mevcut FIT test davranışı korunmalı.
+- [ ] 21. Run full API, dependency and compatibility checks.
+- [ ] 22. Verify Java and Kotlin examples through external consumers.
+- [ ] 23. Update the English guide, README, compatibility inventory, diagrams and test links.
+- [ ] 24. Run the shared contracts against the reference POC after resolving platform compatibility separately.
+
+Build fixtures on fit4j's supported Spring Boot 4.1.0 and Kotlin 2.3.21 baseline. The inspected POC uses Spring Boot 4.2.1 and Kotlin 2.4.21. Do not infer support for those lines from a POC run or upgrade fit4j implicitly.
