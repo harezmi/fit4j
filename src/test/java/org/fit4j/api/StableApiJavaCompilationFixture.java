@@ -4,6 +4,7 @@ import org.fit4j.Fit4J;
 import org.fit4j.annotation.FIT;
 import org.fit4j.annotation.FixtureForFIT;
 import org.fit4j.annotation.IT;
+import org.fit4j.async.AsyncProbe;
 import org.fit4j.kafka.KafkaMessageTracker;
 import org.fit4j.mock.MockResponseProvider;
 import org.fit4j.postgres.EmbeddedPostgresServer;
@@ -23,6 +24,10 @@ class StableApiJavaCompilationFixture {
         Fit4J.http(http -> http.path("/health").respond(response -> response.status(200)));
         tracker.getMessagesPublishedAt("events");
         postgres.getBuilder();
+    }
+
+    String answer(AsyncProbe<String> probe, Throwable failure) {
+        return failure == null ? probe.holdReturning("processed") : probe.holdThrowing(failure);
     }
 
     private final MockResponseProvider responseProvider = new MockResponseProvider() {

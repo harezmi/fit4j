@@ -1,6 +1,6 @@
 # fit4j — Async Execution Testing Support
 
-**Status** — Design proposal. Steps 1 and 2 provide test fixtures and an internal caller executor. The public API and opt-in settings below are planned.
+**Status** — Design proposal. Steps 1–3 provide shell fixtures, an internal caller executor and the single-use probe gate. Only the two hold methods of `AsyncProbe` are public so far. The factory, public verification methods and opt-in settings below are planned.
 
 ## 1. Scope and architecture
 
@@ -283,6 +283,8 @@ Follow [API surface](API_SURFACE.md) and [compatibility](../COMPATIBILITY.md). M
 
 Use the [shell fixtures](../src/test/kotlin/org/fit4j/async/fixture/AsyncShellFixtures.kt) in feature tests as each probe capability becomes available. In step 9, run one shared `AsyncProbe` contract against all five models using a real Spring proxy and a Spring-managed worker executor. Verify that both valid shells pass and that inline execution, blocking join and premature completion produce distinct diagnostics.
 
+[AsyncProbeTest](../src/test/kotlin/org/fit4j/async/AsyncProbeTest.kt) exercises the single-use gate through `invokeAndVerifyAsyncExecution`. The probe checks that the service future is pending while the operation is held and releases the worker in `finally`, including on premature completion. Tests also cover return and failure answers, inactive holds and repeated verification.
+
 Planned tests follow. Link the user guide to actual test methods as they land.
 
 | Test method | Behavior under test |
@@ -317,7 +319,7 @@ Also cover repeated verification, duplicate entry, synchronous failure, cancella
 
 - [x] 1. Prepare the processor interface, Spring worker configuration, annotated and programmatic shells, and three invalid shell fixtures.
 - [x] 2. Add the independent Spring-managed caller executor. Verify separate-thread execution and exclusion from application executor candidates. Allow for execution ID propagation.
-- [ ] 3. Implement a single-use probe with safe release from the start. Check Java/Kotlin call sites and review the API snapshot.
+- [x] 3. Implement a single-use probe with safe release from the start. Check Java/Kotlin call sites and review the API snapshot.
 - [ ] 4. Check caller and worker identity, including inline and caller-runs paths.
 - [ ] 5. Verify caller return and pending future state. Force both event orders.
 - [ ] 6. Expose the result and define nullable result behavior. Keep application assertions in tests.

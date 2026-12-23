@@ -4,6 +4,7 @@ import org.fit4j.Fit4J
 import org.fit4j.annotation.FIT
 import org.fit4j.annotation.FixtureForFIT
 import org.fit4j.annotation.IT
+import org.fit4j.async.AsyncProbe
 import org.fit4j.kafka.KafkaMessageTracker
 import org.fit4j.mock.MockResponseProvider
 import org.fit4j.postgres.EmbeddedPostgresServer
@@ -24,6 +25,9 @@ class StableApiKotlinCompilationFixture {
         tracker.getMessagesPublishedAt("events")
         postgres.builder
     }
+
+    fun answer(probe: AsyncProbe<String>, failure: Throwable?): String =
+        if (failure == null) probe.holdReturning("processed") else probe.holdThrowing(failure)
 
     private val responseProvider = object : MockResponseProvider {
         override fun isApplicableFor(request: Any?) = request is String

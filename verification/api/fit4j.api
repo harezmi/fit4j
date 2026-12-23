@@ -19,6 +19,11 @@ public abstract interface annotation class org/fit4j/annotation/IT : java/lang/a
 	public abstract fun webEnvironment ()Lorg/springframework/boot/test/context/SpringBootTest$WebEnvironment;
 }
 
+public abstract interface class org/fit4j/async/AsyncProbe {
+	public abstract fun holdReturning (Ljava/lang/Object;)Ljava/lang/Object;
+	public abstract fun holdThrowing (Ljava/lang/Throwable;)Ljava/lang/Object;
+}
+
 public abstract class org/fit4j/dbcleanup/AbstractDatabaseTestSupport : org/fit4j/dbcleanup/DatabaseTestSupport {
 	public fun <init> (Ljavax/sql/DataSource;Lorg/springframework/transaction/PlatformTransactionManager;ZLorg/fit4j/dbcleanup/DatabaseCleanupExclusions;)V
 	public synthetic fun <init> (Ljavax/sql/DataSource;Lorg/springframework/transaction/PlatformTransactionManager;ZLorg/fit4j/dbcleanup/DatabaseCleanupExclusions;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
