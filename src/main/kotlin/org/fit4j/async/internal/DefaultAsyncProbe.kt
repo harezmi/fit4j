@@ -82,7 +82,7 @@ internal class DefaultAsyncProbe<T>(
         try {
             val returned = caller.submit {
                 callerThread = currentThreadInfo()
-                invocation.call()
+                checkNotNull(invocation.call()) { "Service invocation returned a null future" }
             }
             returned.whenComplete { _, failure ->
                 if (failure != null) entered.completeExceptionally(failure)

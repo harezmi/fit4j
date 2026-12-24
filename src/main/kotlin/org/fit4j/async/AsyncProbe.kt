@@ -18,6 +18,8 @@ interface AsyncProbe<T> {
     /**
      * Invokes the service on a separate caller thread. The caller must return a pending future
      * while a different thread is held in the core. Releases the core before awaiting the result.
+     * The invocation must return a future. Its completion value is preserved, including null
+     * for a nullable Kotlin type or a Java CompletableFuture<Void>.
      * This probe cannot be reused, including after failed verification.
      */
     fun verifyFuture(invocation: Callable<CompletableFuture<T>>): AsyncExecution<T>

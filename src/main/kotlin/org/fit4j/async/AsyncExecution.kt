@@ -2,6 +2,7 @@ package org.fit4j.async
 
 /** A successful service [result] and the threads observed at invocation and core entry. */
 class AsyncExecution<T> internal constructor(
+    /** The service future's completion value, including any shell transformation or successful null. */
     val result: T,
     val caller: AsyncThreadInfo,
     val worker: AsyncThreadInfo,

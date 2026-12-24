@@ -1,6 +1,6 @@
 # fit4j — Async Execution Testing Support
 
-**Status** — Steps 1–5 implement the success path through `AsyncTestSupport.probe()` and `AsyncProbe.verifyFuture()`. Set `fit4j.async.enabled=true` in an `@IT` or `@FIT` context to activate the probe. The `@EnableFit4jAsync` annotation and `verifyFailure` are planned.
+**Status** — Steps 1–6 implement the success path through `AsyncTestSupport.probe()` and `AsyncProbe.verifyFuture()`. Set `fit4j.async.enabled=true` in an `@IT` or `@FIT` context to activate the probe. The `@EnableFit4jAsync` annotation and `verifyFailure` are planned.
 
 ## 1. Scope and architecture
 
@@ -49,6 +49,12 @@ Ship the first two capabilities together. Reactive streams, coroutines, scheduli
 Inject `AsyncTestSupport` and create one probe per verification. The default timeout is five seconds. A positive `java.time.Duration` overrides it for a single probe. The caller, core entry and terminal result share this budget. After releasing the core, `verifyFuture` waits for the service future and returns its result with immutable caller and worker snapshots.
 
 The Kotlin example enables the probe through a test property. See [AsyncProbeTest](../src/test/kotlin/org/fit4j/async/AsyncProbeTest.kt) for current test wiring.
+
+### Result semantics
+
+`AsyncExecution.result` preserves the value produced by the service future. For example, when a processor returns `"processed"` and the shell applies `thenApply { it.uppercase() }`, the test receives `"PROCESSED"`. The test owns the business assertion.
+
+A successful future may complete with `null`. Use `async.probe<String?>()` in Kotlin for an optional string or `AsyncProbe<Void>` in Java for a completion-only operation. Both accept `holdReturning(null)`. The service must still return a future. Returning a null future fails at invocation.
 
 ### Kotlin success
 
@@ -325,9 +331,11 @@ Follow [API surface](API_SURFACE.md) and [compatibility](../COMPATIBILITY.md). M
 
 Verify the processor argument and invocation count in the test. Reusing a probe must fail before another service call. Retain focused coordination tests when a public failure or resource leak would otherwise go undetected. Avoid test-only executors or hooks whose sole purpose is to inspect private state. Neither caller-first nor worker-first scheduling is required of a valid shell.
 
+[AsyncProbeTest](../src/test/kotlin/org/fit4j/async/AsyncProbeTest.kt) also checks a transformed result and a nullable result through the Spring proxy. [AsyncProbeJavaIT](../src/test/java/org/fit4j/async/AsyncProbeJavaIT.java) distinguishes successful `Void` completion from a missing future.
+
 ### Remaining coverage
 
-- Check terminal result identity, nullable results and original domain exceptions through the public API. Cover missing entry, rejection, cancellation, interruption, safety timeout and cleanup after failure.
+- Check original domain exceptions through the public API. Cover missing entry, rejection, cancellation, interruption, safety timeout and cleanup after failure.
 - Verify default executor selection, caller-runs overflow and existing MDC decorators in Spring integration tests.
 - Exercise real HTTP stubs, unexpected calls, previous context restoration, worker reuse and late tasks.
 - Cover nested tasks, cancellation before execution, rejection, primary failure preservation and cleanup ordering during lifecycle integration.
@@ -343,7 +351,7 @@ Link the user guide to actual test methods as they land.
 - [x] 3. Implement a single-use probe with safe release from the start. Check Java/Kotlin call sites and review the API snapshot.
 - [x] 4. Check caller and worker identity, including inline and caller-runs paths.
 - [x] 5. Expose `AsyncTestSupport.probe`, `verifyFuture`, `AsyncExecution` and `AsyncThreadInfo`. Register `TestAsyncAutoConfiguration` with Spring Boot. Gate it with `@EnableOnIT` and `fit4j.async.enabled=true`. Verify disabled contexts and custom support. Test both real shells and all three invalid fixtures through the public contract. Keep coordination private and check Java/Kotlin consumers and the API snapshot.
-- [ ] 6. Specify nullable result behavior and verify that the returned value comes from the service future, including a shell that transforms the processor result. Leave business assertions to the test.
+- [x] 6. Specify nullable result behavior and verify that the returned value comes from the service future, including a shell that transforms the processor result. Leave business assertions to the test.
 - [ ] 7. Add `verifyFailure` and `AsyncFailure`. Distinguish worker failures from synchronous exceptions, rejection and cancellation through the public API.
 - [ ] 8. Complete deadline, safety timeout, interruption, cleanup and diagnostic coverage through observable failures.
 - [ ] 9. Extend the shell contract to default executor selection, caller-runs overflow and a hand-written fake. Check that application executor policies are preserved.

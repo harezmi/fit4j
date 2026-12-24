@@ -10,8 +10,9 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor
 import java.util.concurrent.Callable
 import java.util.concurrent.CompletableFuture
 
-internal fun interface TestProcessor {
+internal interface TestProcessor {
     fun process(id: Long): String
+    fun find(id: Long): String?
 }
 
 internal open class AnnotatedAsyncService(private val processor: TestProcessor) {
@@ -19,6 +20,10 @@ internal open class AnnotatedAsyncService(private val processor: TestProcessor) 
     @Async("fixtureWorker")
     open fun submit(id: Long): CompletableFuture<String> =
         CompletableFuture.completedFuture(processor.process(id))
+
+    @Async("fixtureWorker")
+    open fun find(id: Long): CompletableFuture<String?> =
+        CompletableFuture.completedFuture(processor.find(id))
 }
 
 internal class ExecutorBasedAsyncService(
@@ -27,6 +32,9 @@ internal class ExecutorBasedAsyncService(
 ) {
     fun submit(id: Long): CompletableFuture<String> =
         executor.submitCompletable(Callable { processor.process(id) })
+
+    fun submitUppercase(id: Long): CompletableFuture<String> =
+        submit(id).thenApply { it.uppercase() }
 }
 
 internal class InvalidAsyncServices(

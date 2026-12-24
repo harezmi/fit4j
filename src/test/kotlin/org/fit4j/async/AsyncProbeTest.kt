@@ -13,6 +13,7 @@ import org.fit4j.async.fixture.TestProcessor
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -62,6 +63,27 @@ internal class AsyncProbeTest @Autowired constructor(
         assertEquals("processed", execution.result)
         assertNotEquals(execution.caller.id, execution.worker.id)
         verify(exactly = 1) { processor.process(42L) }
+    }
+
+    @Test
+    fun `should return the value transformed by the execution shell`() {
+        val probe = async.probe<String>()
+        every { processor.process(42L) } answers { probe.holdReturning("processed") }
+
+        val execution = probe.verifyFuture { programmatic.submitUppercase(42L) }
+
+        assertEquals("PROCESSED", execution.result)
+    }
+
+    @Test
+    fun `should preserve a successful null result through the async proxy`() {
+        val probe = async.probe<String?>()
+        every { processor.find(42L) } answers { probe.holdReturning(null) }
+
+        val execution = probe.verifyFuture { annotated.find(42L) }
+
+        assertNull(execution.result)
+        verify(exactly = 1) { processor.find(42L) }
     }
 
     @Test
