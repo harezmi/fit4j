@@ -1,6 +1,6 @@
 # fit4j — Async Execution Testing Support
 
-**Status** — Design proposal. Steps 1–4 provide shell fixtures, an internal caller executor and a single-use probe that checks caller and worker identity. Only the two hold methods of `AsyncProbe` are public so far. The factory, public verification methods and opt-in settings below are planned.
+**Status** — Steps 1–5 implement the success path through `AsyncTestSupport.probe()` and `AsyncProbe.verifyFuture()`. Set `fit4j.async.enabled=true` in an `@IT` or `@FIT` context to activate the probe. The `@EnableFit4jAsync` annotation and `verifyFailure` are planned.
 
 ## 1. Scope and architecture
 
@@ -44,13 +44,17 @@ The pending check is a snapshot. It cannot prove a causal relationship between a
 
 Ship the first two capabilities together. Reactive streams, coroutines, scheduling, distributed messaging, retries, transaction propagation and load testing remain outside this scope. Preserve sequential FIT/IT execution within each JVM.
 
-## 4. Proposed API
+## 4. Public API and planned extensions
+
+Inject `AsyncTestSupport` and create one probe per verification. The default timeout is five seconds. A positive `java.time.Duration` overrides it for a single probe. The caller, core entry and terminal result share this budget. After releasing the core, `verifyFuture` waits for the service future and returns its result with immutable caller and worker snapshots.
+
+The Kotlin example enables the probe through a test property. See [AsyncProbeTest](../src/test/kotlin/org/fit4j/async/AsyncProbeTest.kt) for current test wiring.
 
 ### Kotlin success
 
 ```kotlin
 @FIT
-@EnableFit4jAsync
+@TestPropertySource(properties = ["fit4j.async.enabled=true"])
 class AsyncPaymentNotificationServiceIT {
     @Autowired lateinit var service: AsyncPaymentNotificationService
     @Autowired lateinit var async: AsyncTestSupport
@@ -78,7 +82,17 @@ class AsyncPaymentNotificationServiceIT {
 
 MockK is illustrative. A hand-written fake or Mockito answer can invoke the same probe. No mocking framework is required by the library.
 
-### Kotlin failure
+### Java success
+
+```java
+AsyncProbe<NotificationResult> probe = async.probe(Duration.ofSeconds(5));
+when(processor.process(123L)).thenAnswer(call -> probe.holdReturning(expected));
+AsyncExecution<NotificationResult> execution =
+    probe.verifyFuture(() -> service.notifyPaymentCompleted(123L));
+assertSame(expected, execution.getResult());
+```
+
+### Kotlin failure (planned)
 
 ```kotlin
 @Test
@@ -99,7 +113,7 @@ fun `should propagate notification failure`() {
 }
 ```
 
-### Java failure
+### Java failure (planned)
 
 ```java
 AsyncProbe<NotificationResult> probe = async.probe(Duration.ofSeconds(5));
@@ -108,7 +122,7 @@ AsyncFailure execution = probe.verifyFailure(() -> service.notifyPaymentComplete
 assertSame(failure, execution.getCause());
 ```
 
-### Public types
+### Target public types
 
 ```kotlin
 interface AsyncTestSupport {
@@ -120,6 +134,7 @@ interface AsyncProbe<T> {
     fun holdReturning(result: T): T
     fun holdThrowing(exception: Throwable): T
     fun verifyFuture(invocation: Callable<CompletableFuture<T>>): AsyncExecution<T>
+    // Planned for step 7
     fun verifyFailure(invocation: Callable<CompletableFuture<T>>): AsyncFailure
 }
 
@@ -129,6 +144,7 @@ class AsyncExecution<T> internal constructor(
     val caller: AsyncThreadInfo,
     val worker: AsyncThreadInfo,
 )
+// Planned for step 7
 class AsyncFailure internal constructor(
     val cause: Throwable,
     val caller: AsyncThreadInfo,
@@ -169,7 +185,7 @@ sequenceDiagram
 5. Open the gate in `finally` on every path, including timeout, interruption and assertion failure. Preserve interrupt status. A worker safety timeout must exceed the effective probe budget even with a per-probe override. Record safety expiry as a verification failure.
 6. Await the terminal result with the remaining budget. Only exceptional service completion after verified entry qualifies for `verifyFailure`. Distinguish cancellation, synchronous exceptions, submission rejection and verification timeout. Unwrap only future infrastructure wrappers. Preserve domain causes and attach cleanup failures as suppressed.
 
-Use explicit signals to force both event orders in tests. Avoid sleeps and timing-based guesses. A timeout establishes a missing event within the budget and can only suggest a blocking operation.
+Accept either event order. Test ordering through observable shell behavior without exposing probe internals. Avoid sleeps and timing-based guesses. A timeout establishes a missing event within the budget and can only suggest a blocking operation.
 
 ## 6. Execution ID propagation
 
@@ -194,6 +210,21 @@ For HTTP acceptance, train a response through the existing DSL, invoke the real 
 
 ## 7. Spring configuration
 
+### Current activation
+
+Spring Boot discovers [TestAsyncAutoConfiguration](../src/main/kotlin/org/fit4j/autoconfigure/TestAsyncAutoConfiguration.kt) through [AutoConfiguration.imports](../src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports). Both `@IT` and `@FIT` set the integration-test marker checked by `@EnableOnIT`. Tests can inject `AsyncTestSupport` directly without importing infrastructure.
+
+| Context | `fit4j.async.enabled` | Result |
+|---|---|---|
+| Ordinary Spring Boot application | Any value | No fit4j async beans |
+| `@IT` or `@FIT` | Missing or false | No fit4j async beans |
+| `@IT` or `@FIT` | True | One support bean and a dedicated caller pool |
+| `@IT` or `@FIT` with a custom `AsyncTestSupport` | True | Keep the custom bean and skip the default caller pool |
+
+The flag enables probe support only. The application still owns its worker executors and Spring `@Async` activation.
+
+### Planned options
+
 ```kotlin
 @FIT
 @EnableFit4jAsync(executors = ["notificationExecutor"])
@@ -201,7 +232,6 @@ class PaymentServiceIT
 ```
 
 ```properties
-fit4j.async.enabled=true
 fit4j.async.timeout=5s
 fit4j.async.probe-release-timeout=15s
 fit4j.async.context-propagation.enabled=true
@@ -210,11 +240,11 @@ fit4j.async.tracking.enabled=false
 fit4j.async.tracking.await-timeout=10s
 ```
 
-These values are illustrative. Tracking keys belong to phase 3. Disable the feature by default. Either the annotation or enabled property activates support. A nonempty annotation list wins over properties. An empty list falls back to properties. With neither list configured, enable only the probe. Fail startup for unknown selected executors. A per-probe timeout overrides the global timeout.
+These additional keys and values are illustrative. Tracking keys belong to phase 3. Step 14 will add annotation activation alongside the existing property. A nonempty annotation list wins over properties. An empty list falls back to properties. With neither list configured, enable only the probe. Fail startup for unknown selected executors. A per-probe timeout overrides the global timeout.
 
 A Spring-managed internal component owns, initializes and shuts down a dedicated `ThreadPoolTaskExecutor`. Keep the owner out of application executor resolution. Share it within the context and bound its capacity. Preserve default @Async selection, application queue settings, rejection policies and decorators. Never create a pool per test.
 
-The [caller executor](../src/main/kotlin/org/fit4j/async/internal/AsyncCallerExecutor.kt) uses one core thread and allows a second thread when a caller remains blocked. With no queue, excess submissions fail immediately instead of running on the submitting thread. The [integration tests](../src/test/kotlin/org/fit4j/async/AsyncCallerExecutorIT.kt) import only `Fit4jAsyncConfiguration` under `@IT`. They verify that the injected caller runs invocations on a separate thread and is absent from Spring’s application executor candidates. The shell integration tests will verify default `@Async` selection. Execution ID propagation is scheduled for step 10.
+The [caller executor](../src/main/kotlin/org/fit4j/async/internal/AsyncCallerExecutor.kt) uses one core thread and allows a second thread when a caller remains blocked. With no queue, excess submissions fail immediately instead of running on the submitting thread. The [integration tests](../src/test/kotlin/org/fit4j/async/AsyncCallerExecutorIT.kt) enable the probe with `fit4j.async.enabled=true` under `@IT`. They verify that the injected caller runs invocations on a separate thread and is absent from Spring’s application executor candidates. The shell integration tests will verify default `@Async` selection. Execution ID propagation is scheduled for step 10.
 
 ## 8. Task lifecycle and fire-and-forget
 
@@ -275,43 +305,34 @@ Check for join(), get(), or other blocking operations.
 
 Polling can verify eventual effects but cannot establish ordering alone. A synchronous executor changes the shell's behavior. AOP introduces proxy ordering and bean selection concerns. Mock-specific adapters would narrow portability. Use the controlled probe with real Spring executors.
 
-Keep the public types and enabling annotation in `org.fit4j.async`. Place configuration under `config` and implementation details under `internal`. Extract coordinators or diagnostic helpers only when needed. Defer tracking types to phase 3.
+Keep the public types and enabling annotation in `org.fit4j.async`. Keep Spring Boot auto-configuration in `org.fit4j.autoconfigure` and implementation details in `org.fit4j.async.internal`. Extract coordinators or diagnostic helpers only when needed. Defer tracking types to phase 3.
 
 Follow [API surface](API_SURFACE.md) and [compatibility](../COMPATIBILITY.md). Maintain Java 17 bytecode and runtime compatibility, including thread ID access. Review the `apiDump` diff and run `apiCheck` with each public change. Check Java and Kotlin source usage early. Document supported annotation defaults, properties, injectable types and stability before release. Keep implementation types out of the baseline.
 
 ## 11. Test strategy
 
-Use the [shell fixtures](../src/test/kotlin/org/fit4j/async/fixture/AsyncShellFixtures.kt) in feature tests as each probe capability becomes available. In step 9, run one shared `AsyncProbe` contract against all five models using a real Spring proxy and a Spring-managed worker executor. Verify that both valid shells pass and that inline execution, blocking join and premature completion produce distinct diagnostics.
+[AsyncActivationTest](../src/test/kotlin/org/fit4j/async/AsyncActivationTest.kt) checks default and explicit deactivation, the integration-test marker and custom support. [AsyncActivationFIT](../src/test/kotlin/org/fit4j/async/AsyncActivationFIT.kt) verifies property-based discovery in a full FIT context.
 
-[AsyncProbeTest](../src/test/kotlin/org/fit4j/async/AsyncProbeTest.kt) exercises the single-use gate through `invokeAndVerifyAsyncExecution`. The probe checks that the service future is pending while the operation is held and releases the worker in `finally`, including on premature completion. Tests also cover return and failure answers, inactive holds and repeated verification. The probe compares thread IDs captured immediately before service invocation and at first core entry. It accepts distinct threads with identical names and reports inline execution even when a saturated executor uses `CallerRunsPolicy` and captures the error in a future.
+[AsyncProbeTest](../src/test/kotlin/org/fit4j/async/AsyncProbeTest.kt) injects `AsyncTestSupport` and the [existing Spring shell fixtures](../src/test/kotlin/org/fit4j/async/fixture/AsyncShellFixtures.kt) in an `@IT` context. The test controls only the processor answer. Each scenario calls `probe.verifyFuture { service.submit(id) }` or the corresponding invalid service method. Coordination, entry signals and thread capture stay private.
 
-Planned tests follow. Link the user guide to actual test methods as they land.
-
-| Test method | Behavior under test |
+| Fixture | Observable contract |
 |---|---|
-| AsyncProbeTest.shouldDetectAsyncExecution | Core farklı thread'de çalışır, caller serbest kalır ve doğru sonuç döner. |
-| AsyncProbeTest.shouldRejectInlineExecution | Aynı thread üzerindeki giriş deadlock olmadan hata verir. |
-| AsyncProbeTest.shouldDetectBlockingCaller | Worker başladıktan sonra join ile bekleyen caller tespit edilir. |
-| AsyncProbeTest.shouldAcceptCallerFirst | Caller erken döndüğünde worker girişine kadar beklenir. |
-| AsyncProbeTest.shouldAcceptWorkerFirst | Worker önce başladığında caller dönüşüne kadar kapı tutulur. |
-| AsyncProbeTest.shouldRejectPrematureCompletion | Core beklerken tamamlanmış future kabul edilmez. |
-| AsyncProbeTest.shouldExposeOriginalFailure | Exceptional completion özgün domain hatasını korur. |
-| AsyncProbeTest.shouldReleaseOnFailure | Assertion veya timeout sonrasında worker serbest kalır. |
-| AsyncProbeTest.shouldReportMissingInvocation | Core girişinin hiç gözlenmemesi açıkça raporlanır. |
-| AsyncServiceIT.shouldSupportAnnotatedService | Gerçek Spring proxy üzerinden kontrat geçer. |
-| AsyncServiceIT.shouldSupportExplicitExecutor | Aynı kontrat submitCompletable kullanan serviste geçer. |
-| AsyncServiceIT.shouldPreserveDefaultExecutor | The application retains its default executor when caller support is enabled. |
-| AsyncServiceIT.shouldPreserveDecorator | Uygulamanın MDC taşıma ve temizleme davranışı korunur. |
-| AsyncContextIT.shouldResolveHttpStub | Worker doğru execution ID ile kendi stub'ına ulaşır. |
-| AsyncContextIT.shouldRecordUnexpectedCall | Beklenmeyen HTTP çağrısı ilgili FIT testini başarısız kılar. |
-| AsyncContextIT.shouldRestorePreviousContext | Exception sonrasında bile önceki thread değeri geri yüklenir. |
-| AsyncContextIT.shouldIsolateReusedWorker | Aynı worker'ı kullanan ardışık testlerde state taşınmaz. |
-| AsyncContextIT.shouldIsolateLateTask | Kapanan testin işi yeni testin state'ine bağlanmaz. |
-| AsyncLifecycleIT.shouldTrackNestedTasks | Ebeveyn bittikten sonra çocuk görev tamamlanana kadar beklenir. |
-| AsyncLifecycleIT.shouldCloseRejectedAndCancelledTasks | Reddedilen ve başlamadan iptal edilen görevler sahte timeout üretmez. |
-| AsyncLifecycleIT.shouldPreservePrimaryFailure | Test hatası ile cleanup hatası aynı anda oluştuğunda ilk hata korunur. |
+| `AnnotatedAsyncService.submit` | The real proxy returns the expected result. Caller and worker IDs differ. |
+| `ExecutorBasedAsyncService.submit` | Explicit submission satisfies the same contract. |
+| `InvalidAsyncServices.inline` | The diagnostic identifies execution on the caller. |
+| `InvalidAsyncServices.blocking` | The diagnostic identifies the blocked caller. Releasing the worker lets the joining method return. |
+| `InvalidAsyncServices.premature` | The independent completed future fails verification. The processor still finishes after release. |
 
-Also cover repeated verification, duplicate entry, synchronous failure, cancellation, rejection, interruption, safety timeout, disabled support, invalid configuration and cleanup ordering.
+Verify the processor argument and invocation count in the test. Reusing a probe must fail before another service call. Retain focused coordination tests when a public failure or resource leak would otherwise go undetected. Avoid test-only executors or hooks whose sole purpose is to inspect private state. Neither caller-first nor worker-first scheduling is required of a valid shell.
+
+### Remaining coverage
+
+- Check terminal result identity, nullable results and original domain exceptions through the public API. Cover missing entry, rejection, cancellation, interruption, safety timeout and cleanup after failure.
+- Verify default executor selection, caller-runs overflow and existing MDC decorators in Spring integration tests.
+- Exercise real HTTP stubs, unexpected calls, previous context restoration, worker reuse and late tasks.
+- Cover nested tasks, cancellation before execution, rejection, primary failure preservation and cleanup ordering during lifecycle integration.
+
+Link the user guide to actual test methods as they land.
 
 ## 12. Implementation plan
 
@@ -321,19 +342,19 @@ Also cover repeated verification, duplicate entry, synchronous failure, cancella
 - [x] 2. Add the independent Spring-managed caller executor. Verify separate-thread execution and exclusion from application executor candidates. Allow for execution ID propagation.
 - [x] 3. Implement a single-use probe with safe release from the start. Check Java/Kotlin call sites and review the API snapshot.
 - [x] 4. Check caller and worker identity, including inline and caller-runs paths.
-- [ ] 5. Verify caller return and pending future state. Force both event orders.
-- [ ] 6. Expose the result and define nullable result behavior. Keep application assertions in tests.
-- [ ] 7. Distinguish worker failures from synchronous exceptions, rejection and cancellation.
-- [ ] 8. Complete deadline, safety timeout, interruption, cleanup and diagnostic coverage.
-- [ ] 9. Run the same probe contract against two valid and three invalid models.
+- [x] 5. Expose `AsyncTestSupport.probe`, `verifyFuture`, `AsyncExecution` and `AsyncThreadInfo`. Register `TestAsyncAutoConfiguration` with Spring Boot. Gate it with `@EnableOnIT` and `fit4j.async.enabled=true`. Verify disabled contexts and custom support. Test both real shells and all three invalid fixtures through the public contract. Keep coordination private and check Java/Kotlin consumers and the API snapshot.
+- [ ] 6. Specify nullable result behavior and verify that the returned value comes from the service future, including a shell that transforms the processor result. Leave business assertions to the test.
+- [ ] 7. Add `verifyFailure` and `AsyncFailure`. Distinguish worker failures from synchronous exceptions, rejection and cancellation through the public API.
+- [ ] 8. Complete deadline, safety timeout, interruption, cleanup and diagnostic coverage through observable failures.
+- [ ] 9. Extend the shell contract to default executor selection, caller-runs overflow and a hand-written fake. Check that application executor policies are preserved.
 
 ### Phase 2 — fit4j context integration
 
-- [ ] 10. Define the composition entry point and activation rules. Propagate execution IDs to caller and worker.
+- [ ] 10. Define the decorator composition entry point and executor selection rules. Propagate execution IDs to caller and worker.
 - [ ] 11. Verify existing decorator composition, MDC restoration, exceptions and caller-runs behavior.
 - [ ] 12. Exercise a real HTTP client with trained and untrained requests.
 - [ ] 13. Verify scope isolation, worker reuse and late completion.
-- [ ] 14. Complete opt-in annotation and property support, precedence, validation and disabled-mode regression tests.
+- [ ] 14. Add `@EnableFit4jAsync`, timeouts, executor selection and propagation settings. Verify precedence and validation, and preserve property-only activation and disabled defaults.
 
 **First delivery acceptance** — Both valid shells pass. Inline execution, blocking join and premature completion produce distinct diagnostics. The real HTTP worker resolves the correct stub and reports unexpected calls to the originating test. Preserve default executor selection, decorators and disabled FIT behavior. Verify Java and Kotlin usage without adding a mocking dependency.
 

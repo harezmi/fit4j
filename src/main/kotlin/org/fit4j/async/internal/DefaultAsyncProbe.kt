@@ -1,6 +1,8 @@
 package org.fit4j.async.internal
 
+import org.fit4j.async.AsyncExecution
 import org.fit4j.async.AsyncProbe
+import org.fit4j.async.AsyncThreadInfo
 import java.time.Duration
 import java.util.concurrent.Callable
 import java.util.concurrent.CompletableFuture
@@ -11,18 +13,18 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 internal class DefaultAsyncProbe<T>(
     private val caller: AsyncCallerExecutor,
-    timeout: Duration,
+    private val timeout: Duration,
 ) : AsyncProbe<T> {
 
     private val timeoutNanos = timeout.toNanos().also { require(it > 0) { "Probe timeout must be positive" } }
     // Leave time for the coordinator to report its own timeout and open the gate.
     private val safetyTimeoutNanos = maxOf(Duration.ofSeconds(15), timeout.plusSeconds(1)).toNanos()
     private val used = AtomicBoolean()
-    private val entered = CompletableFuture<ThreadSnapshot>()
+    private val entered = CompletableFuture<AsyncThreadInfo>()
     private val release = CountDownLatch(1)
 
     @Volatile
-    private var callerThread: ThreadSnapshot? = null
+    private var callerThread: AsyncThreadInfo? = null
 
     override fun holdReturning(result: T): T {
         hold()
@@ -36,7 +38,7 @@ internal class DefaultAsyncProbe<T>(
 
     private fun hold() {
         check(used.get() && release.count != 0L) { "Probe is not active" }
-        val worker = ThreadSnapshot(Thread.currentThread())
+        val worker = currentThreadInfo()
         entered.complete(worker)
         // A caller running its own task cannot return until this method exits.
         checkSeparateThread(worker)
@@ -48,7 +50,7 @@ internal class DefaultAsyncProbe<T>(
         }
     }
 
-    private fun checkSeparateThread(worker: ThreadSnapshot) {
+    private fun checkSeparateThread(worker: AsyncThreadInfo) {
         val invoking = checkNotNull(callerThread) { "Service invocation has not started" }
         check(worker.id != invoking.id) {
             "Business operation ran inline on the caller thread. " +
@@ -57,43 +59,64 @@ internal class DefaultAsyncProbe<T>(
         }
     }
 
-    internal fun invokeAndVerifyAsyncExecution(
-        invocation: Callable<CompletableFuture<T>>,
-    ): CompletableFuture<T> {
+    override fun verifyFuture(invocation: Callable<CompletableFuture<T>>): AsyncExecution<T> {
         check(used.compareAndSet(false, true)) { "An async probe can only be verified once" }
         val start = System.nanoTime()
-        fun remaining() = timeoutNanos - (System.nanoTime() - start)
 
         try {
+            val future = invokeAndVerifyAsyncExecution(invocation, start)
+            val result = future.get(remaining(start), NANOSECONDS)
+            return AsyncExecution(result, checkNotNull(callerThread), entered.join())
+        } catch (ex: InterruptedException) {
+            Thread.currentThread().interrupt()
+            throw ex
+        }
+    }
+
+    private fun remaining(start: Long) = timeoutNanos - (System.nanoTime() - start)
+
+    private fun invokeAndVerifyAsyncExecution(
+        invocation: Callable<CompletableFuture<T>>,
+        start: Long,
+    ): CompletableFuture<T> {
+        try {
             val returned = caller.submit {
-                callerThread = ThreadSnapshot(Thread.currentThread())
+                callerThread = currentThreadInfo()
                 invocation.call()
             }
             returned.whenComplete { _, failure ->
                 if (failure != null) entered.completeExceptionally(failure)
             }
-            // An executor can capture the inline failure in the service future.
             val worker = try {
-                entered.get(remaining(), NANOSECONDS)
+                entered.get(remaining(start), NANOSECONDS).also(::checkSeparateThread)
             } catch (ex: TimeoutException) {
                 if (returned.isDone) throw IllegalStateException("Business operation did not start", ex)
                 throw ex
             }
-            checkSeparateThread(worker)
-            val serviceFuture = returned.get(remaining(), NANOSECONDS)
-            check(!serviceFuture.isDone) { "Future completed while the business operation was held" }
+            val serviceFuture = try {
+                returned.get(remaining(start), NANOSECONDS)
+            } catch (ex: TimeoutException) {
+                throw IllegalStateException(
+                    "Business operation started but the caller did not return within $timeout " +
+                        "while processing was held. Caller: ${callerThread?.name}, worker: ${worker.name}. " +
+                        "Check for join(), get(), or other blocking operations.",
+                    ex,
+                )
+            }
+            check(!serviceFuture.isDone) {
+                val state = when {
+                    serviceFuture.isCancelled -> "cancelled"
+                    serviceFuture.isCompletedExceptionally -> "failed"
+                    else -> "successful"
+                }
+                "Future completed while the business operation was held (state: $state)"
+            }
             return serviceFuture
-        } catch (ex: InterruptedException) {
-            Thread.currentThread().interrupt()
-            throw ex
         } finally {
             release.countDown()
         }
     }
 
-    private class ThreadSnapshot(thread: Thread) {
-        @Suppress("DEPRECATION") // Thread.threadId() is unavailable on Java 17.
-        val id = thread.id
-        val name = thread.name
-    }
+    @Suppress("DEPRECATION") // Thread.threadId() is unavailable on Java 17.
+    private fun currentThreadInfo() = Thread.currentThread().let { AsyncThreadInfo(it.id, it.name) }
 }

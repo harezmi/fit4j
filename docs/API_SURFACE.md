@@ -6,7 +6,9 @@ support promise; the compatibility baseline intentionally records only the API a
 ## Stable application API
 
 - `org.fit4j.Fit4J` and the HTTP/gRPC DSL types used by its registration blocks.
-- `org.fit4j.async.AsyncProbe` hold methods for controlled fake and mock answers.
+- `org.fit4j.async.AsyncTestSupport` probe factories, `AsyncProbe` hold and future verification methods,
+  and the read-only `AsyncExecution` and `AsyncThreadInfo` result properties. These interfaces are
+  provided by fit4j and are intended for callers, not third-party implementations.
 - `org.fit4j.annotation` test annotations and their defaults.
 - Public fixture, request, response, trace, and tracker models in `org.fit4j.http`, `org.fit4j.grpc`,
   `org.fit4j.kafka`, `org.fit4j.mock`, and `org.fit4j.mock.declarative`.

@@ -1,19 +1,18 @@
 package org.fit4j.async
 
 import org.fit4j.annotation.IT
-import org.fit4j.async.config.Fit4jAsyncConfiguration
 import org.fit4j.async.internal.AsyncCallerExecutor
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotSame
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.context.ApplicationContext
-import org.springframework.context.annotation.Import
+import org.springframework.test.context.TestPropertySource
 import java.util.concurrent.Executor
 import java.util.concurrent.TimeUnit.SECONDS
 
 @IT
-@Import(Fit4jAsyncConfiguration::class)
+@TestPropertySource(properties = ["fit4j.async.enabled=true"])
 internal class AsyncCallerExecutorIT @Autowired constructor(
     private val caller: AsyncCallerExecutor,
     private val context: ApplicationContext,

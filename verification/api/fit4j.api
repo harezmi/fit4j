@@ -19,9 +19,26 @@ public abstract interface annotation class org/fit4j/annotation/IT : java/lang/a
 	public abstract fun webEnvironment ()Lorg/springframework/boot/test/context/SpringBootTest$WebEnvironment;
 }
 
+public final class org/fit4j/async/AsyncExecution {
+	public final fun getCaller ()Lorg/fit4j/async/AsyncThreadInfo;
+	public final fun getResult ()Ljava/lang/Object;
+	public final fun getWorker ()Lorg/fit4j/async/AsyncThreadInfo;
+}
+
 public abstract interface class org/fit4j/async/AsyncProbe {
 	public abstract fun holdReturning (Ljava/lang/Object;)Ljava/lang/Object;
 	public abstract fun holdThrowing (Ljava/lang/Throwable;)Ljava/lang/Object;
+	public abstract fun verifyFuture (Ljava/util/concurrent/Callable;)Lorg/fit4j/async/AsyncExecution;
+}
+
+public abstract interface class org/fit4j/async/AsyncTestSupport {
+	public abstract fun probe ()Lorg/fit4j/async/AsyncProbe;
+	public abstract fun probe (Ljava/time/Duration;)Lorg/fit4j/async/AsyncProbe;
+}
+
+public final class org/fit4j/async/AsyncThreadInfo {
+	public final fun getId ()J
+	public final fun getName ()Ljava/lang/String;
 }
 
 public abstract class org/fit4j/dbcleanup/AbstractDatabaseTestSupport : org/fit4j/dbcleanup/DatabaseTestSupport {

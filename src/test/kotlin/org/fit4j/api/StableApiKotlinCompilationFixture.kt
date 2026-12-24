@@ -5,11 +5,13 @@ import org.fit4j.annotation.FIT
 import org.fit4j.annotation.FixtureForFIT
 import org.fit4j.annotation.IT
 import org.fit4j.async.AsyncProbe
+import org.fit4j.async.AsyncTestSupport
 import org.fit4j.kafka.KafkaMessageTracker
 import org.fit4j.mock.MockResponseProvider
 import org.fit4j.postgres.EmbeddedPostgresServer
 import org.fit4j.testcontainers.TestContainerDataPopulator
 import org.springframework.core.io.Resource
+import java.util.concurrent.CompletableFuture
 
 /** Compile-only coverage for supported Kotlin call sites. */
 @FIT(fixtureFilePath = "fixtures.yml")
@@ -25,6 +27,9 @@ class StableApiKotlinCompilationFixture {
         tracker.getMessagesPublishedAt("events")
         postgres.builder
     }
+
+    fun verifyAsync(async: AsyncTestSupport, invoke: () -> CompletableFuture<String>): String =
+        async.probe<String>().verifyFuture { invoke() }.result
 
     fun answer(probe: AsyncProbe<String>, failure: Throwable?): String =
         if (failure == null) probe.holdReturning("processed") else probe.holdThrowing(failure)

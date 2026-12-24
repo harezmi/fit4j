@@ -5,12 +5,16 @@ import org.fit4j.annotation.FIT;
 import org.fit4j.annotation.FixtureForFIT;
 import org.fit4j.annotation.IT;
 import org.fit4j.async.AsyncProbe;
+import org.fit4j.async.AsyncTestSupport;
 import org.fit4j.kafka.KafkaMessageTracker;
 import org.fit4j.mock.MockResponseProvider;
 import org.fit4j.postgres.EmbeddedPostgresServer;
 import org.fit4j.testcontainers.TestContainerDataPopulator;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.core.io.Resource;
+import java.time.Duration;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CompletableFuture;
 
 /** Compile-only coverage for supported Java call sites. */
 @FIT(fixtureFilePath = "fixtures.yml", webEnvironment = SpringBootTest.WebEnvironment.MOCK)
@@ -24,6 +28,11 @@ class StableApiJavaCompilationFixture {
         Fit4J.http(http -> http.path("/health").respond(response -> response.status(200)));
         tracker.getMessagesPublishedAt("events");
         postgres.getBuilder();
+    }
+
+    String verifyAsync(AsyncTestSupport async, Callable<CompletableFuture<String>> invocation) {
+        AsyncProbe<String> probe = async.probe(Duration.ofSeconds(5));
+        return probe.verifyFuture(() -> invocation.call()).getResult();
     }
 
     String answer(AsyncProbe<String> probe, Throwable failure) {

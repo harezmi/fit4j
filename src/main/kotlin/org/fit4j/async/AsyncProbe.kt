@@ -1,5 +1,8 @@
 package org.fit4j.async
 
+import java.util.concurrent.Callable
+import java.util.concurrent.CompletableFuture
+
 /**
  * Controls a business operation during one asynchronous execution check.
  * Call a hold method from the fake or mock that implements the operation.
@@ -11,4 +14,11 @@ interface AsyncProbe<T> {
 
     /** Waits for release, then throws [exception]. The return type fits typed Java and Kotlin answers. */
     fun holdThrowing(exception: Throwable): T
+
+    /**
+     * Invokes the service on a separate caller thread. The caller must return a pending future
+     * while a different thread is held in the core. Releases the core before awaiting the result.
+     * This probe cannot be reused, including after failed verification.
+     */
+    fun verifyFuture(invocation: Callable<CompletableFuture<T>>): AsyncExecution<T>
 }

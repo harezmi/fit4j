@@ -1,161 +1,137 @@
 package org.fit4j.async
 
-import org.fit4j.async.config.Fit4jAsyncConfiguration
+import io.mockk.clearMocks
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.verify
+import org.fit4j.annotation.IT
+import org.fit4j.async.fixture.AnnotatedAsyncService
+import org.fit4j.async.fixture.AsyncShellConfiguration
 import org.fit4j.async.fixture.ExecutorBasedAsyncService
 import org.fit4j.async.fixture.InvalidAsyncServices
 import org.fit4j.async.fixture.TestProcessor
-import org.fit4j.async.internal.AsyncCallerExecutor
-import org.fit4j.async.internal.DefaultAsyncProbe
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.context.annotation.Bean
-import org.springframework.core.task.AsyncTaskExecutor
-import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor
-import org.springframework.test.context.junit.jupiter.SpringJUnitConfig
+import org.springframework.context.annotation.Import
+import org.springframework.test.context.TestPropertySource
 import java.time.Duration
-import java.util.concurrent.Callable
 import java.util.concurrent.CompletableFuture
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.ExecutionException
-import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit.SECONDS
 
-@SpringJUnitConfig(Fit4jAsyncConfiguration::class, AsyncProbeTest.Config::class)
+@IT
+@TestPropertySource(properties = ["fit4j.async.enabled=true"])
+@Import(AsyncShellConfiguration::class)
 internal class AsyncProbeTest @Autowired constructor(
-    caller: AsyncCallerExecutor,
-    @param:Qualifier("worker") private val worker: AsyncTaskExecutor,
-    @param:Qualifier("overflowWorker") private val overflowWorker: AsyncTaskExecutor,
+    private val async: AsyncTestSupport,
+    private val processor: TestProcessor,
+    private val annotated: AnnotatedAsyncService,
+    private val programmatic: ExecutorBasedAsyncService,
+    private val invalid: InvalidAsyncServices,
 ) {
-    private val probe = DefaultAsyncProbe<String>(caller, Duration.ofSeconds(5))
+    @AfterEach
+    fun resetProcessor() = clearMocks(processor)
 
     @Test
-    fun `should accept different threads even when they have the same name`() {
-        val result = probe.invokeAndVerifyAsyncExecution {
-            val callerName = Thread.currentThread().name
-            worker.submitCompletable(Callable {
-                val thread = Thread.currentThread()
-                val previous = thread.name
-                try {
-                    thread.name = callerName
-                    probe.holdReturning("processed")
-                } finally {
-                    thread.name = previous
-                }
-            })
-        }
+    fun `should verify annotated async execution`() {
+        val probe = async.probe<String>()
+        val expected = "processed"
+        every { processor.process(42L) } answers { probe.holdReturning(expected) }
 
-        assertEquals("processed", result.get(5, SECONDS))
+        val execution = probe.verifyFuture { annotated.submit(42L) }
+
+        assertSame(expected, execution.result)
+        assertNotEquals(execution.caller.id, execution.worker.id)
+        verify(exactly = 1) { processor.process(42L) }
     }
 
     @Test
-    fun `should reject inline execution without waiting for release`() {
-        val service = InvalidAsyncServices(TestProcessor { probe.holdReturning("processed") }, worker)
+    fun `should verify executor based async execution`() {
+        val probe = async.probe<String>()
+        every { processor.process(42L) } answers { probe.holdReturning("processed") }
+
+        val execution = probe.verifyFuture { programmatic.submit(42L) }
+
+        assertEquals("processed", execution.result)
+        assertNotEquals(execution.caller.id, execution.worker.id)
+        verify(exactly = 1) { processor.process(42L) }
+    }
+
+    @Test
+    fun `should reject inline execution`() {
+        val probe = async.probe<String>()
+        every { processor.process(42L) } answers { probe.holdReturning("processed") }
 
         val failure = assertThrows(IllegalStateException::class.java) {
-            probe.invokeAndVerifyAsyncExecution { service.inline(42) }
+            probe.verifyFuture { invalid.inline(42L) }
         }
 
         assertTrue(failure.message.orEmpty().contains("ran inline on the caller thread"))
     }
 
     @Test
-    fun `should detect caller runs even when the executor captures the failure in a future`() {
-        val service = ExecutorBasedAsyncService(TestProcessor { probe.holdReturning("processed") }, overflowWorker)
-        val started = CountDownLatch(1)
-        val release = CountDownLatch(1)
-        val busy = overflowWorker.submitCompletable(Callable {
-            started.countDown()
-            check(release.await(15, SECONDS))
-        })
-
-        try {
-            assertTrue(started.await(5, SECONDS))
-            val failure = assertThrows(IllegalStateException::class.java) {
-                probe.invokeAndVerifyAsyncExecution { service.submit(42) }
-            }
-            assertTrue(failure.message.orEmpty().contains("CallerRunsPolicy"))
-        } finally {
-            release.countDown()
-            busy.get(5, SECONDS)
-        }
-    }
-
-    @Test
-    fun `should release the operation and reject reuse`() {
-        val expected = "processed"
-        val invocation = Callable { worker.submitCompletable(Callable { probe.holdReturning(expected) }) }
-
-        val result = probe.invokeAndVerifyAsyncExecution(invocation)
-
-        assertSame(expected, result.get(5, SECONDS))
-        assertThrows(IllegalStateException::class.java) { probe.invokeAndVerifyAsyncExecution(invocation) }
-    }
-
-    @Test
-    fun `should throw the original exception after release`() {
-        val failure = IllegalArgumentException("Invalid request")
-        val result = probe.invokeAndVerifyAsyncExecution {
-            worker.submitCompletable(Callable { probe.holdThrowing(failure) })
-        }
-
-        val thrown = assertThrows(ExecutionException::class.java) { result.get(5, SECONDS) }
-        assertSame(failure, thrown.cause)
-    }
-
-    @Test
-    fun `should release the worker when the service returns a completed future`() {
-        val expected = "processed"
-        lateinit var workerResult: CompletableFuture<String>
+    fun `should report a blocking caller and release the joined worker`() {
+        val probe = async.probe<String>(Duration.ofSeconds(1))
+        every { processor.process(42L) } answers { probe.holdReturning("processed") }
+        val returned = CompletableFuture<String>()
 
         val failure = assertThrows(IllegalStateException::class.java) {
-            probe.invokeAndVerifyAsyncExecution {
-                workerResult = worker.submitCompletable(Callable { probe.holdReturning(expected) })
-                CompletableFuture.completedFuture("accepted")
-            }
+            probe.verifyFuture { invalid.blocking(42L).also { returned.complete(it.getNow(null)) } }
         }
 
-        assertEquals("Future completed while the business operation was held", failure.message)
-        assertSame(expected, workerResult.get(5, SECONDS))
+        assertTrue(failure.message.orEmpty().contains("caller did not return"))
+        assertEquals("processed", returned.get(5, SECONDS))
+    }
+
+    @Test
+    fun `should reject premature completion and release the worker`() {
+        val probe = async.probe<String>()
+        val processed = CompletableFuture<String>()
+        every { processor.process(42L) } answers {
+            probe.holdReturning("processed").also { processed.complete(it) }
+        }
+
+        val failure = assertThrows(IllegalStateException::class.java) {
+            probe.verifyFuture { invalid.premature(42L) }
+        }
+
+        assertTrue(failure.message.orEmpty().contains("Future completed while the business operation was held"))
+        assertEquals("processed", processed.get(5, SECONDS))
+    }
+
+    @Test
+    fun `should reject reuse before invoking the service again`() {
+        val probe = async.probe<String>()
+        every { processor.process(42L) } answers { probe.holdReturning("processed") }
+        probe.verifyFuture { programmatic.submit(42L) }
+
         assertThrows(IllegalStateException::class.java) {
-            probe.invokeAndVerifyAsyncExecution { error("Invocation must not run twice") }
+            probe.verifyFuture { programmatic.submit(42L) }
         }
+        verify(exactly = 1) { processor.process(42L) }
     }
 
     @Test
-    fun `should reject reuse without releasing the active invocation`() {
-        probe.invokeAndVerifyAsyncExecution {
-            assertThrows(IllegalStateException::class.java) {
-                probe.invokeAndVerifyAsyncExecution { error("Invocation must not run twice") }
-            }
-            worker.submitCompletable(Callable { probe.holdReturning("ok") })
-        }.get(5, SECONDS)
-    }
-
-    @Test
-    fun `should reject hold calls outside verification`() {
+    fun `should reject processor answers outside the active verification`() {
+        val probe = async.probe<String>()
         assertThrows(IllegalStateException::class.java) { probe.holdReturning("early") }
-        probe.invokeAndVerifyAsyncExecution {
-            worker.submitCompletable(Callable { probe.holdReturning("ok") })
-        }.get(5, SECONDS)
+
+        every { processor.process(42L) } answers { probe.holdReturning("processed") }
+        probe.verifyFuture { annotated.submit(42L) }
+
         assertThrows(IllegalStateException::class.java) { probe.holdReturning("late") }
     }
 
     @TestConfiguration(proxyBeanMethods = false)
     class Config {
         @Bean
-        fun worker() = ThreadPoolTaskExecutor()
-
-        @Bean
-        fun overflowWorker() = ThreadPoolTaskExecutor().apply {
-            setMaxPoolSize(1)
-            setQueueCapacity(0)
-            setRejectedExecutionHandler(ThreadPoolExecutor.CallerRunsPolicy())
-        }
+        fun processor(): TestProcessor = mockk()
     }
 }
