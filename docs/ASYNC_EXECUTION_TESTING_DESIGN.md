@@ -1,6 +1,6 @@
 # fit4j — Async Execution Testing Support
 
-**Status** — Steps 1–8 provide `AsyncTestSupport.probe()`, `AsyncProbe.verifyFuture()` and `AsyncProbe.verifyFailure()`. Set `fit4j.async.enabled=true` in an `@IT` or `@FIT` context to activate the probe. The `@EnableFit4jAsync` annotation is planned.
+**Status** — Steps 1–9 provide `AsyncTestSupport.probe()`, `AsyncProbe.verifyFuture()` and `AsyncProbe.verifyFailure()`. Set `fit4j.async.enabled=true` in an `@IT` or `@FIT` context to activate the probe. The `@EnableFit4jAsync` annotation is planned.
 
 ## 1. Scope and architecture
 
@@ -266,7 +266,7 @@ These additional keys and values are illustrative. Tracking keys belong to phase
 
 A Spring-managed internal component owns, initializes and shuts down a dedicated `ThreadPoolTaskExecutor`. Keep the owner out of application executor resolution. Share it within the context and bound its capacity. Preserve default @Async selection, application queue settings, rejection policies and decorators. Never create a pool per test.
 
-The [caller executor](../src/main/kotlin/org/fit4j/async/internal/AsyncCallerExecutor.kt) uses one core thread and allows a second thread when a caller remains blocked. With no queue, excess submissions fail immediately instead of running on the submitting thread. The [integration tests](../src/test/kotlin/org/fit4j/async/AsyncCallerExecutorIT.kt) enable the probe with `fit4j.async.enabled=true` under `@IT`. They verify that the injected caller runs invocations on a separate thread and is absent from Spring’s application executor candidates. The shell integration tests will verify default `@Async` selection. Execution ID propagation is scheduled for step 10.
+The [caller executor](../src/main/kotlin/org/fit4j/async/internal/AsyncCallerExecutor.kt) uses one core thread and allows a second thread when a caller remains blocked. With no queue, excess submissions fail immediately instead of running on the submitting thread. The [integration tests](../src/test/kotlin/org/fit4j/async/AsyncCallerExecutorIT.kt) enable the probe with `fit4j.async.enabled=true` under `@IT`. They verify that the injected caller runs invocations on a separate thread and is absent from Spring’s application executor candidates. The shell integration tests verify both default and explicitly qualified `@Async` selection. Execution ID propagation is scheduled for step 10.
 
 ## 8. Task lifecycle and fire-and-forget
 
@@ -350,9 +350,13 @@ The Kotlin tests exercise failure propagation through both valid shells, preserv
 
 Public probe tests distinguish missing entry, a blocked caller, stalled completion and a domain timeout. They also check invalid durations, coordinator interruption and worker release after failed checks. [ProbeGateTest](../src/test/kotlin/org/fit4j/async/ProbeGateTest.kt) isolates safety expiry and suppressed cleanup errors without waiting for the production safety limit.
 
+[AsyncExecutorPolicyIT](../src/test/kotlin/org/fit4j/async/AsyncExecutorPolicyIT.kt) exercises the public probe with a hand-written processor and two Spring-managed single-worker pools. It compares the actual processing thread with a thread obtained directly from the expected pool. Unqualified `@Async` uses the application's `taskExecutor`, qualified `@Async` uses `fixtureWorker`, and programmatic submission works without a mock.
+
+For overflow, the test holds the application's worker and fills its single queue slot. The next invocation runs on the caller under `CallerRunsPolicy`. The probe reports inline execution. Releasing the worker lets it drain the queued task. This test exercises the application executor, independently of the fit4j caller pool's capacity.
+
 ### Remaining coverage
 
-- Verify default executor selection, caller-runs overflow and existing MDC decorators in Spring integration tests.
+- Verify existing MDC decorators and their behavior during caller-runs overflow in Spring integration tests.
 - Exercise real HTTP stubs, unexpected calls, previous context restoration, worker reuse and late tasks.
 - Cover nested tasks, cancellation before execution, rejection, primary failure preservation and cleanup ordering during lifecycle integration.
 
@@ -370,7 +374,7 @@ Link the user guide to actual test methods as they land.
 - [x] 6. Specify nullable result behavior and verify that the returned value comes from the service future, including a shell that transforms the processor result. Leave business assertions to the test.
 - [x] 7. Add `verifyFailure` and `AsyncFailure`. Distinguish worker failures from synchronous exceptions, rejection and cancellation through the public API.
 - [x] 8. Complete deadline, safety timeout, interruption, cleanup and diagnostic coverage through observable failures.
-- [ ] 9. Extend the shell contract to default executor selection, caller-runs overflow and a hand-written fake. Check that application executor policies are preserved.
+- [x] 9. Extend the shell contract to default executor selection, caller-runs overflow and a hand-written fake. Check that application executor policies are preserved.
 
 ### Phase 2 — fit4j context integration
 

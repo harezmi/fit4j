@@ -17,6 +17,10 @@ internal interface TestProcessor {
 
 internal open class AnnotatedAsyncService(private val processor: TestProcessor) {
 
+    @Async
+    open fun submitOnDefault(id: Long): CompletableFuture<String> =
+        CompletableFuture.completedFuture(processor.process(id))
+
     @Async("fixtureWorker")
     open fun submit(id: Long): CompletableFuture<String> =
         CompletableFuture.completedFuture(processor.process(id))
