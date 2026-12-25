@@ -86,6 +86,10 @@ object Fit4jTestExecutionRegistry {
     }
 
     fun runWithExecutionId(executionId: String?, block: () -> Unit) {
+        withExecutionId(executionId, block)
+    }
+
+    internal fun <T> withExecutionId(executionId: String?, block: () -> T): T {
         val previous = threadBoundExecutionId.get()
         try {
             if (!executionId.isNullOrBlank()) {
@@ -93,7 +97,7 @@ object Fit4jTestExecutionRegistry {
             } else {
                 threadBoundExecutionId.remove()
             }
-            block()
+            return block()
         } finally {
             restoreCurrentExecutionId(previous)
         }

@@ -5,7 +5,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.task.AsyncTaskExecutor;
-import org.springframework.test.context.TestPropertySource;
 
 import java.util.concurrent.ExecutionException;
 
@@ -15,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 @IT
-@TestPropertySource(properties = "fit4j.async.enabled=true")
+@EnableFit4jAsync
 class AsyncProbeJavaIT {
 
     @Test

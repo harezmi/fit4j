@@ -49,6 +49,10 @@ public final class org/fit4j/async/AsyncThreadInfo {
 	public final fun getName ()Ljava/lang/String;
 }
 
+public abstract interface annotation class org/fit4j/async/EnableFit4jAsync : java/lang/annotation/Annotation {
+	public abstract fun executors ()[Ljava/lang/String;
+}
+
 public abstract class org/fit4j/dbcleanup/AbstractDatabaseTestSupport : org/fit4j/dbcleanup/DatabaseTestSupport {
 	public fun <init> (Ljavax/sql/DataSource;Lorg/springframework/transaction/PlatformTransactionManager;ZLorg/fit4j/dbcleanup/DatabaseCleanupExclusions;)V
 	public synthetic fun <init> (Ljavax/sql/DataSource;Lorg/springframework/transaction/PlatformTransactionManager;ZLorg/fit4j/dbcleanup/DatabaseCleanupExclusions;ILkotlin/jvm/internal/DefaultConstructorMarker;)V

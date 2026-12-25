@@ -28,7 +28,8 @@ import java.util.concurrent.ExecutionException
 import java.util.concurrent.TimeUnit.SECONDS
 
 @FIT
-@TestPropertySource(properties = ["fit4j.async.enabled=true"])
+@EnableFit4jAsync
+@TestPropertySource(properties = ["fit4j.async.executors=fixtureWorker"])
 internal class AsyncHttpFIT @Autowired constructor(
     private val service: AnnotatedAsyncService,
     private val verification: VerificationHelper,
@@ -76,9 +77,7 @@ internal class AsyncHttpFIT @Autowired constructor(
         fun annotatedService(processor: TestProcessor) = AnnotatedAsyncService(processor)
 
         @Bean
-        fun fixtureWorker(async: AsyncTestSupport) = ThreadPoolTaskExecutor().apply {
-            setTaskDecorator(async.taskDecorator())
-        }
+        fun fixtureWorker() = ThreadPoolTaskExecutor()
 
         @Bean
         fun processor(builder: RestClient.Builder, server: MockWebServerProperties): TestProcessor {

@@ -6,6 +6,7 @@ support promise; the compatibility baseline intentionally records only the API a
 ## Stable application API
 
 - `org.fit4j.Fit4J` and the HTTP/gRPC DSL types used by its registration blocks.
+- `org.fit4j.async.EnableFit4jAsync` and its `executors` attribute (empty by default).
 - `org.fit4j.async.AsyncTestSupport` probe factories and `taskDecorator()`, `AsyncProbe` hold and future verification methods,
   and the read-only `AsyncExecution`, `AsyncFailure` and `AsyncThreadInfo` result properties. These interfaces are
   provided by fit4j and are intended for callers, not third-party implementations.

@@ -25,7 +25,8 @@ import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit.SECONDS
 
 @FIT
-@TestPropertySource(properties = ["fit4j.async.enabled=true"])
+@EnableFit4jAsync(executors = ["selectedWorker"])
+@TestPropertySource(properties = ["fit4j.async.executors=unselectedWorker"])
 internal class AsyncContextFIT @Autowired constructor(
     private val async: AsyncTestSupport,
     @param:Qualifier("selectedWorker") private val selected: ThreadPoolTaskExecutor,
@@ -112,7 +113,7 @@ internal class AsyncContextFIT @Autowired constructor(
         val scope = checkNotNull(Fit4jTestExecutionRegistry.currentState())
         val failure = IllegalStateException("Processing failed")
         val task = MDC.putCloseable("requestId", "payment-42").use {
-            applicationDecorator(async).decorate {
+            CompositeTaskDecorator(listOf(MdcTaskDecorator(), async.taskDecorator())).decorate {
                 assertSame(scope, Fit4jTestExecutionRegistry.currentState())
                 assertEquals("payment-42", MDC.get("requestId"))
                 throw failure
@@ -170,19 +171,14 @@ internal class AsyncContextFIT @Autowired constructor(
         assertNotSame(caller, queued.get(5, SECONDS))
     }
 
-    private companion object {
-        fun applicationDecorator(async: AsyncTestSupport) =
-            CompositeTaskDecorator(listOf(MdcTaskDecorator(), async.taskDecorator()))
-    }
-
     @TestConfiguration(proxyBeanMethods = false)
     class Config {
         @Bean
-        fun selectedWorker(async: AsyncTestSupport) = ThreadPoolTaskExecutor().apply {
+        fun selectedWorker() = ThreadPoolTaskExecutor().apply {
             setMaxPoolSize(1)
             setQueueCapacity(1)
             setRejectedExecutionHandler(ThreadPoolExecutor.CallerRunsPolicy())
-            setTaskDecorator(applicationDecorator(async))
+            setTaskDecorator(MdcTaskDecorator())
         }
 
         @Bean

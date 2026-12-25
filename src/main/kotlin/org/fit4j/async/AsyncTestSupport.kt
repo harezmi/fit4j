@@ -9,7 +9,7 @@ import kotlin.jvm.JvmDefaultWithoutCompatibility
 @JvmDefaultWithoutCompatibility
 interface AsyncTestSupport {
 
-    /** Creates a probe with the default verification timeout of five seconds. */
+    /** Creates a probe with the configured verification timeout (five seconds by default). */
     fun <T> probe(): AsyncProbe<T>
 
     /**

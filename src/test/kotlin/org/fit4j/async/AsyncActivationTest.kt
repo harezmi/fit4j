@@ -3,12 +3,19 @@ package org.fit4j.async
 import io.mockk.mockk
 import org.fit4j.async.internal.AsyncCallerExecutor
 import org.fit4j.autoconfigure.TestAsyncAutoConfiguration
+import org.fit4j.context.Fit4jTestExecutionRegistry
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.springframework.boot.autoconfigure.AutoConfigurations
 import org.springframework.boot.test.context.runner.ApplicationContextRunner
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor
+import java.time.Duration
+import java.util.concurrent.Callable
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit.SECONDS
 
 internal class AsyncActivationTest {
 
@@ -37,6 +44,69 @@ internal class AsyncActivationTest {
                 assertNull(context.startupFailure)
                 assertSame(custom, context.getBean(AsyncTestSupport::class.java))
                 assertTrue(context.getBeansOfType(AsyncCallerExecutor::class.java).isEmpty())
+            }
+    }
+
+    private val enabled = runner.withPropertyValues("fit4j.testClass.isIntegrationTest=true", "fit4j.async.enabled=true")
+
+    @Test
+    fun `should reject unknown executor names and non-executor beans at startup`() {
+        for (name in listOf("missing", "wrongType")) {
+            enabled.withBean("wrongType", String::class.java, { "not an executor" })
+                .withPropertyValues("fit4j.async.executors=$name")
+                .run { context ->
+                    assertTrue(checkNotNull(context.startupFailure).message.orEmpty().contains(name))
+                }
+        }
+    }
+
+    @Test
+    fun `should reject invalid verification and release timeouts at startup`() {
+        for (key in listOf("timeout", "probe-release-timeout")) {
+            for (value in listOf("0s", "-1s", "invalid")) {
+                enabled.withPropertyValues("fit4j.async.$key=$value").run { context ->
+                    val failure = checkNotNull(context.startupFailure)
+                    assertTrue(failure.stackTraceToString().contains("fit4j.async.$key"))
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `should use the configured timeout unless the probe overrides it`() {
+        enabled.withPropertyValues("fit4j.async.timeout=50ms").run { context ->
+            val async = context.getBean(AsyncTestSupport::class.java)
+            fun verifyTimeout(probe: AsyncProbe<String>, expected: Duration) {
+                val failure = assertThrows<IllegalStateException> {
+                    probe.verifyFuture { CompletableFuture<String>() }
+                }
+                assertTrue(failure.message.orEmpty().contains("Timeout: $expected."))
+            }
+            verifyTimeout(async.probe(), Duration.ofMillis(50))
+            verifyTimeout(async.probe(Duration.ofMillis(100)), Duration.ofMillis(100))
+        }
+    }
+
+    @Test
+    fun `should leave workers untouched when no executor names are configured`() {
+        assertWorkerUntouched(enabled)
+    }
+
+    @Test
+    fun `should keep probes available when worker propagation is disabled`() {
+        assertWorkerUntouched(
+            enabled.withPropertyValues("fit4j.async.executors=worker", "fit4j.async.context-propagation.enabled=false")
+        )
+    }
+
+    private fun assertWorkerUntouched(contextRunner: ApplicationContextRunner) {
+        contextRunner.withBean("worker", ThreadPoolTaskExecutor::class.java, { ThreadPoolTaskExecutor() })
+            .run { context ->
+                context.getBean(AsyncTestSupport::class.java).probe<String>()
+                val worker = context.getBean(ThreadPoolTaskExecutor::class.java)
+                Fit4jTestExecutionRegistry.runWithExecutionId("test") {
+                    assertNull(worker.submitCompletable(Callable { Fit4jTestExecutionRegistry.currentExecutionId() }).get(5, SECONDS))
+                }
             }
     }
 

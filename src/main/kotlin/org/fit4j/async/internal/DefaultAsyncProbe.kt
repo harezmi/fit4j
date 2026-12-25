@@ -17,16 +17,11 @@ import java.util.concurrent.atomic.AtomicBoolean
 internal class DefaultAsyncProbe<T>(
     private val caller: AsyncCallerExecutor,
     private val timeout: Duration,
+    releaseTimeout: Duration,
 ) : AsyncProbe<T> {
 
-    init {
-        require(timeout > Duration.ZERO && timeout <= Duration.ofNanos(Long.MAX_VALUE).minusSeconds(1)) {
-            "Probe timeout must be positive and leave room for a one-second safety margin in nanoseconds"
-        }
-    }
-
     private val timeoutNanos = timeout.toNanos()
-    private val gate = ProbeGate(maxOf(Duration.ofSeconds(15), timeout.plusSeconds(1)))
+    private val gate = ProbeGate(releaseTimeout)
     private val used = AtomicBoolean()
     private val entered = CompletableFuture<AsyncThreadInfo>()
 

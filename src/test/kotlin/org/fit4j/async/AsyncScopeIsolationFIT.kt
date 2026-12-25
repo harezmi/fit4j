@@ -24,7 +24,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit.SECONDS
 
 @FIT
-@TestPropertySource(properties = ["fit4j.async.enabled=true"])
+@TestPropertySource(properties = ["fit4j.async.enabled=true", "fit4j.async.executors=fixtureWorker"])
 @Import(AsyncHttpFIT.Config::class)
 internal class AsyncScopeIsolationFIT @Autowired constructor(
     @param:Qualifier("fixtureWorker") private val worker: ThreadPoolTaskExecutor,

@@ -1,6 +1,6 @@
 # fit4j — Async Execution Testing Support
 
-**Status** — Steps 1–13 provide `AsyncTestSupport.probe()`, `AsyncProbe.verifyFuture()`, `AsyncProbe.verifyFailure()` and explicit worker context propagation via `AsyncTestSupport.taskDecorator()`. Set `fit4j.async.enabled=true` in an `@IT` or `@FIT` context to activate the probe. The `@EnableFit4jAsync` annotation is planned.
+**Status** — Steps 1–14 provide `AsyncTestSupport.probe()`, `AsyncProbe.verifyFuture()`, `AsyncProbe.verifyFailure()` and explicit worker context propagation via `AsyncTestSupport.taskDecorator()`. Use `@EnableFit4jAsync` or `fit4j.async.enabled=true` in an `@IT` or `@FIT` context.
 
 ## 1. Scope and architecture
 
@@ -206,13 +206,13 @@ sequenceDiagram
 
 The probe computes the remaining budget before waiting for core entry, caller return and service completion. An exhausted budget fails the wait even if the future is already done. A verification timeout raises `IllegalStateException` with a `TimeoutException` cause. A domain `TimeoutException` delivered by the service future remains available through `AsyncFailure.cause`.
 
-[ProbeGate](../src/main/kotlin/org/fit4j/async/internal/ProbeGate.kt) owns the release signal. Its safety limit is the greater of 15 seconds and the verification timeout plus one second. Both durations must fit in nanoseconds. Closing the gate releases waiting workers before the terminal wait. If safety expiry or worker interruption wins the race with release, the gate reports that failure to the coordinator even if the shell catches it. Kotlin `use` preserves an existing verification failure and attaches a close failure as suppressed. Interruption restores the interrupted thread's flag. Releasing a held worker does not cancel arbitrary application work.
+[ProbeGate](../src/main/kotlin/org/fit4j/async/internal/ProbeGate.kt) owns the release signal. Its safety limit is the greater of the configured release timeout (15 seconds by default) and the verification timeout plus one second. Both durations must fit in nanoseconds. Closing the gate releases waiting workers before the terminal wait. If safety expiry or worker interruption wins the race with release, the gate reports that failure to the coordinator even if the shell catches it. Kotlin `use` preserves an existing verification failure and attaches a close failure as suppressed. Interruption restores the interrupted thread's flag. Releasing a held worker does not cancel arbitrary application work.
 
 Accept either event order. Test ordering through observable shell behavior without exposing probe internals. Avoid sleeps and timing-based guesses. A timeout establishes a missing event within the budget and can only suggest a blocking operation.
 
 ## 6. Execution ID propagation
 
-The fit4j caller automatically captures the submitting thread's execution ID. For an application worker, install `async.taskDecorator()` when configuring that executor in the test context. The [decorator](../src/main/kotlin/org/fit4j/async/internal/Fit4jTaskDecorator.kt) captures the ID on each submission, including submissions made directly without a probe. Only explicitly decorated workers participate.
+The fit4j caller automatically captures the submitting thread's execution ID. For manual propagation, install `async.taskDecorator()` when configuring that executor in the test context. The [decorator](../src/main/kotlin/org/fit4j/async/internal/Fit4jTaskDecorator.kt) captures the ID on each submission, including submissions made directly without a probe. Section 7 describes automatic propagation by bean name.
 
 ```kotlin
 @Bean
@@ -229,7 +229,7 @@ setTaskDecorator(CompositeTaskDecorator(listOf(mdcTaskDecorator, async.taskDecor
 
 The [sample MDC decorator](../src/test/kotlin/org/fit4j/async/fixture/MdcTaskDecorator.kt) captures the submitting thread's MDC and restores the previous map in `finally`. The fit4j decorator handles only the execution ID. Both contexts reach the selected worker when the FIT test submits directly. With a probe, the private caller receives the test execution ID only. The application decorator captures whatever MDC is present on that caller when it submits the worker task.
 
-The method returns a Spring `TaskDecorator` without registering a global decorator bean. Application executor selection and policies remain under application control. Name-based activation is planned for step 14. Only support automatic integration where existing decorators can be preserved without private-field reflection.
+The method returns a Spring `TaskDecorator` without registering a global decorator bean. Application executor selection and policies remain under application control. Use either manual decoration or automatic selection for a given executor.
 
 [Fit4jTestExecutionRegistry](../src/main/kotlin/org/fit4j/context/Fit4jTestExecutionRegistry.kt) binds the captured ID for the duration of the task and restores the previous thread value in `finally`. A submission without an ID must not borrow a worker's thread-bound ID. Do not infer a global active test or reactivate a closed scope. A stale ID must not resolve to the next test. The decorator does not transfer transactions, security state or application context data.
 
@@ -250,9 +250,9 @@ Spring Boot discovers [TestAsyncAutoConfiguration](../src/main/kotlin/org/fit4j/
 | `@IT` or `@FIT` | True | One support bean and a dedicated caller pool |
 | `@IT` or `@FIT` with a custom `AsyncTestSupport` | True | Keep the custom bean and skip the default caller pool |
 
-The flag enables the probe and exposes the decorator for explicit use. It does not modify application executors. The application still owns its worker executors and Spring `@Async` activation.
+The table assumes no annotation. `org.fit4j.async.EnableFit4jAsync` on an integration test enables the same configuration even when the flag is false. A custom support bean also disables automatic executor wrapping. The application still owns its worker executors and Spring `@Async` activation.
 
-### Planned options
+### Executor selection and timeouts
 
 ```kotlin
 @FIT
@@ -265,11 +265,15 @@ fit4j.async.timeout=5s
 fit4j.async.probe-release-timeout=15s
 fit4j.async.context-propagation.enabled=true
 fit4j.async.executors=notificationExecutor
-fit4j.async.tracking.enabled=false
-fit4j.async.tracking.await-timeout=10s
 ```
 
-These additional keys and values are illustrative. Tracking keys belong to phase 3. Step 14 will add annotation activation alongside the existing property. A nonempty annotation list wins over properties. An empty list falls back to properties. With neither list configured, enable only the probe. Fail startup for unknown selected executors. A per-probe timeout overrides the global timeout.
+In Java, use `@EnableFit4jAsync(executors = {"notificationExecutor"})`. A nonempty annotation list overrides `fit4j.async.executors`. An empty list falls back to the property. With neither list configured, only the probe and manual decorator are available. Spring Test discovers `AsyncContextCustomizerFactory` through `META-INF/spring.factories`. For annotated IT and FIT classes, `AsyncContextCustomizer` applies the annotation settings before auto-configuration. Its equality and hash code include the annotation so different executor selections use separate cached contexts.
+
+Specify local `ThreadPoolTaskExecutor` bean names. Unknown names and unsupported types fail startup. Automatic propagation defaults to true for selected beans. Set `fit4j.async.context-propagation.enabled=false` to keep the probe without wrapping workers. Explicit decorators remain under application control.
+
+A Spring class proxy wraps Runnable and Callable arguments to `execute`, `submit` and `submitCompletable` on selected beans. The target retains its task decorator, queue and rejection policy. Direct calls to the underlying native pool bypass the proxy. Use manual decoration for executors that cannot be proxied.
+
+Both timeouts must be positive and fit in nanoseconds. The verification budget must also leave room for the one-second safety margin. A per-probe timeout overrides the global verification budget. The release timeout is a lower bound on the worker safety limit described in section 5. Task tracking belongs to phase 3.
 
 A Spring-managed internal component owns, initializes and shuts down a dedicated `ThreadPoolTaskExecutor`. Keep the owner out of application executor resolution. Share it within the context and bound its capacity. Preserve default @Async selection, application queue settings, rejection policies and decorators. Never create a pool per test.
 
@@ -396,7 +400,7 @@ Link the user guide to actual test methods as they land.
 - [x] 11. Verify existing decorator composition, MDC restoration, exceptions and caller-runs behavior.
 - [x] 12. Exercise a real HTTP client with trained and untrained requests.
 - [x] 13. Verify scope isolation, worker reuse and late completion.
-- [ ] 14. Add `@EnableFit4jAsync`, timeouts, executor selection and propagation settings. Verify precedence and validation, and preserve property-only activation and disabled defaults.
+- [x] 14. Add `@EnableFit4jAsync`, timeouts, executor selection and propagation settings. Verify precedence and validation, and preserve property-only activation and disabled defaults.
 
 **First delivery acceptance** — Both valid shells pass. Inline execution, blocking join and premature completion produce distinct diagnostics. The real HTTP worker resolves the correct stub and reports unexpected calls to the originating test. Preserve default executor selection, decorators and disabled FIT behavior. Verify Java and Kotlin usage without adding a mocking dependency.
 
