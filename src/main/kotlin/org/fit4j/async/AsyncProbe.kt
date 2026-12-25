@@ -6,6 +6,9 @@ import java.util.concurrent.CompletableFuture
 /**
  * Controls a business operation during one asynchronous execution check.
  * Call a hold method from the fake or mock that implements the operation.
+ * Both verification methods release the operation on exit. Verification timeouts raise
+ * [IllegalStateException] with a [java.util.concurrent.TimeoutException] cause.
+ * An interrupted wait restores the thread's interrupt flag before propagating the interruption.
  */
 interface AsyncProbe<T> {
 

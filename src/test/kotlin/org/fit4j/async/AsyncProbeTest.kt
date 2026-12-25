@@ -29,6 +29,7 @@ import java.util.concurrent.CancellationException
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.TimeUnit.SECONDS
+import java.util.concurrent.TimeoutException
 
 @IT
 @TestPropertySource(properties = ["fit4j.async.enabled=true"])
@@ -264,6 +265,71 @@ internal class AsyncProbeTest @Autowired constructor(
         probe.verifyFuture { annotated.submit(42L) }
 
         assertThrows(IllegalStateException::class.java) { probe.holdReturning("late") }
+    }
+
+    @Test
+    fun `should reject invalid timeout budgets before submission`() {
+        for (timeout in listOf(Duration.ZERO, Duration.ofSeconds(-1), Duration.ofSeconds(Long.MAX_VALUE))) {
+            assertThrows(IllegalArgumentException::class.java) { async.probe<String>(timeout) }
+        }
+    }
+
+    @Test
+    fun `should report a missing core invocation even if the service returned`() {
+        val probe = async.probe<String>(Duration.ofSeconds(1))
+        every { processor.process(42L) } returns "uncontrolled"
+
+        val failure = assertThrows(IllegalStateException::class.java) {
+            probe.verifyFuture { programmatic.submit(42L) }
+        }
+
+        assertTrue(failure.message.orEmpty().contains("Caller returned but the business operation did not start"))
+        assertTrue(failure.cause is TimeoutException)
+        assertThrows(IllegalStateException::class.java) { probe.holdReturning("late") }
+    }
+
+    @Test
+    fun `should distinguish a stalled future after release from a worker failure`() {
+        val probe = async.probe<String>(Duration.ofSeconds(1))
+        val stalled = CompletableFuture<String>()
+        every { processor.process(42L) } answers { probe.holdReturning("processed") }
+
+        val failure = assertThrows(IllegalStateException::class.java) {
+            probe.verifyFailure { programmatic.submit(42L).thenCompose { stalled } }
+        }
+
+        assertTrue(failure.message.orEmpty().contains("Service future did not complete after"))
+        assertTrue(failure.cause is TimeoutException)
+    }
+
+    @Test
+    fun `should preserve an application timeout as a worker exception`() {
+        val probe = async.probe<String>()
+        val timeout = TimeoutException("Provider timed out")
+        every { processor.process(42L) } answers { probe.holdThrowing(timeout) }
+
+        assertSame(timeout, probe.verifyFailure { annotated.submit(42L) }.cause)
+    }
+
+    @Test
+    fun `should restore interrupt status when verification is interrupted after release`() {
+        val probe = async.probe<String>()
+        val coordinator = Thread.currentThread()
+        every { processor.process(42L) } answers { probe.holdReturning("processed") }
+
+        try {
+            assertThrows(InterruptedException::class.java) {
+                probe.verifyFuture {
+                    programmatic.submit(42L).thenCompose {
+                        coordinator.interrupt()
+                        CompletableFuture<String>()
+                    }
+                }
+            }
+            assertTrue(coordinator.isInterrupted)
+        } finally {
+            Thread.interrupted()
+        }
     }
 
     @TestConfiguration(proxyBeanMethods = false)

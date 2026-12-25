@@ -1,6 +1,6 @@
 # fit4j — Async Execution Testing Support
 
-**Status** — Steps 1–7 provide `AsyncTestSupport.probe()`, `AsyncProbe.verifyFuture()` and `AsyncProbe.verifyFailure()`. Set `fit4j.async.enabled=true` in an `@IT` or `@FIT` context to activate the probe. The `@EnableFit4jAsync` annotation is planned.
+**Status** — Steps 1–8 provide `AsyncTestSupport.probe()`, `AsyncProbe.verifyFuture()` and `AsyncProbe.verifyFailure()`. Set `fit4j.async.enabled=true` in an `@IT` or `@FIT` context to activate the probe. The `@EnableFit4jAsync` annotation is planned.
 
 ## 1. Scope and architecture
 
@@ -203,6 +203,10 @@ sequenceDiagram
 5. Open the gate in `finally` on every path, including timeout, interruption and assertion failure. Preserve interrupt status. A worker safety timeout must exceed the effective probe budget even with a per-probe override. Record safety expiry as a verification failure.
 6. Await the terminal result with the remaining budget. Only exceptional service completion after verified entry qualifies for `verifyFailure`. Distinguish cancellation, synchronous exceptions, submission rejection and verification timeout. Unwrap only future infrastructure wrappers. Preserve domain causes and attach cleanup failures as suppressed.
 
+The probe computes the remaining budget before waiting for core entry, caller return and service completion. An exhausted budget fails the wait even if the future is already done. A verification timeout raises `IllegalStateException` with a `TimeoutException` cause. A domain `TimeoutException` delivered by the service future remains available through `AsyncFailure.cause`.
+
+[ProbeGate](../src/main/kotlin/org/fit4j/async/internal/ProbeGate.kt) owns the release signal. Its safety limit is the greater of 15 seconds and the verification timeout plus one second. Both durations must fit in nanoseconds. Closing the gate releases waiting workers before the terminal wait. If safety expiry or worker interruption wins the race with release, the gate reports that failure to the coordinator even if the shell catches it. Kotlin `use` preserves an existing verification failure and attaches a close failure as suppressed. Interruption restores the interrupted thread's flag. Releasing a held worker does not cancel arbitrary application work.
+
 Accept either event order. Test ordering through observable shell behavior without exposing probe internals. Avoid sleeps and timing-based guesses. A timeout establishes a missing event within the budget and can only suggest a blocking operation.
 
 ## 6. Execution ID propagation
@@ -306,17 +310,14 @@ The probe observes core entry. Tracking covers the rest of the shell. Any future
 | Same caller and worker | Both identities, inline execution and possible CallerRunsPolicy |
 | Core entered but caller did not return | Threads, budget and possible join/get |
 | Caller returned without core entry | Missing invocation, possible unmatched mock or queued work |
+| Neither signal observed | Whether the caller started, the budget and observed thread names |
+| Service future still pending after release | Terminal wait, budget and observed caller and worker names |
 | Future already complete | Premature completion and terminal state |
 | Rejected submission | Original rejection and executor name when known |
 | Outstanding task at close | Execution ID, task ID, executor, queued/running state and elapsed time |
 
 ```text
-Async execution verification failed
-Business operation started but the caller did not return while processing was held.
-Caller thread    fit4j-caller-1
-Worker thread    notification-1
-Timeout          5s
-Check for join(), get(), or other blocking operations.
+Business operation started but the caller did not return while processing was held. Check for join(), get(), or other blocking operations. Timeout: PT5S. Caller: fit4j-caller-1, worker: notification-1.
 ```
 
 ## 10. Alternatives and compatibility
@@ -347,9 +348,10 @@ Verify the processor argument and invocation count in the test. Reusing a probe 
 
 The Kotlin tests exercise failure propagation through both valid shells, preserve nested causes, and reject synchronous failure, inline execution, submission rejection, cancellation and unexpected success. The Java test checks exception identity through `getCause()`.
 
+Public probe tests distinguish missing entry, a blocked caller, stalled completion and a domain timeout. They also check invalid durations, coordinator interruption and worker release after failed checks. [ProbeGateTest](../src/test/kotlin/org/fit4j/async/ProbeGateTest.kt) isolates safety expiry and suppressed cleanup errors without waiting for the production safety limit.
+
 ### Remaining coverage
 
-- Cover missing entry, interruption, safety timeout and cleanup after failure.
 - Verify default executor selection, caller-runs overflow and existing MDC decorators in Spring integration tests.
 - Exercise real HTTP stubs, unexpected calls, previous context restoration, worker reuse and late tasks.
 - Cover nested tasks, cancellation before execution, rejection, primary failure preservation and cleanup ordering during lifecycle integration.
@@ -367,7 +369,7 @@ Link the user guide to actual test methods as they land.
 - [x] 5. Expose `AsyncTestSupport.probe`, `verifyFuture`, `AsyncExecution` and `AsyncThreadInfo`. Register `TestAsyncAutoConfiguration` with Spring Boot. Gate it with `@EnableOnIT` and `fit4j.async.enabled=true`. Verify disabled contexts and custom support. Test both real shells and all three invalid fixtures through the public contract. Keep coordination private and check Java/Kotlin consumers and the API snapshot.
 - [x] 6. Specify nullable result behavior and verify that the returned value comes from the service future, including a shell that transforms the processor result. Leave business assertions to the test.
 - [x] 7. Add `verifyFailure` and `AsyncFailure`. Distinguish worker failures from synchronous exceptions, rejection and cancellation through the public API.
-- [ ] 8. Complete deadline, safety timeout, interruption, cleanup and diagnostic coverage through observable failures.
+- [x] 8. Complete deadline, safety timeout, interruption, cleanup and diagnostic coverage through observable failures.
 - [ ] 9. Extend the shell contract to default executor selection, caller-runs overflow and a hand-written fake. Check that application executor policies are preserved.
 
 ### Phase 2 — fit4j context integration

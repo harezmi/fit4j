@@ -8,7 +8,6 @@ import java.time.Duration
 import java.util.concurrent.Callable
 import java.util.concurrent.CancellationException
 import java.util.concurrent.CompletableFuture
-import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.TimeUnit.NANOSECONDS
@@ -20,12 +19,16 @@ internal class DefaultAsyncProbe<T>(
     private val timeout: Duration,
 ) : AsyncProbe<T> {
 
-    private val timeoutNanos = timeout.toNanos().also { require(it > 0) { "Probe timeout must be positive" } }
-    // Leave time for the coordinator to report its own timeout and open the gate.
-    private val safetyTimeoutNanos = maxOf(Duration.ofSeconds(15), timeout.plusSeconds(1)).toNanos()
+    init {
+        require(timeout > Duration.ZERO && timeout <= Duration.ofNanos(Long.MAX_VALUE).minusSeconds(1)) {
+            "Probe timeout must be positive and leave room for a one-second safety margin in nanoseconds"
+        }
+    }
+
+    private val timeoutNanos = timeout.toNanos()
+    private val gate = ProbeGate(maxOf(Duration.ofSeconds(15), timeout.plusSeconds(1)))
     private val used = AtomicBoolean()
     private val entered = CompletableFuture<AsyncThreadInfo>()
-    private val release = CountDownLatch(1)
 
     @Volatile
     private var callerThread: AsyncThreadInfo? = null
@@ -41,17 +44,12 @@ internal class DefaultAsyncProbe<T>(
     }
 
     private fun hold() {
-        check(used.get() && release.count != 0L) { "Probe is not active" }
+        check(used.get() && !gate.isOpen) { "Probe is not active" }
         val worker = currentThreadInfo()
         entered.complete(worker)
         // A caller running its own task cannot return until this method exits.
         checkSeparateThread(worker)
-        try {
-            check(release.await(safetyTimeoutNanos, NANOSECONDS)) { "Business operation was not released" }
-        } catch (ex: InterruptedException) {
-            Thread.currentThread().interrupt()
-            throw ex
-        }
+        gate.awaitRelease()
     }
 
     private fun checkSeparateThread(worker: AsyncThreadInfo) {
@@ -80,8 +78,8 @@ internal class DefaultAsyncProbe<T>(
         val start = System.nanoTime()
 
         try {
-            val future = invokeAndVerifyAsyncExecution(invocation, start)
-            return awaitCompletion(future, remaining(start))
+            val future = gate.use { invokeAndVerifyAsyncExecution(invocation, start) }
+            return awaitCompletion(future, start)
         } catch (ex: ExecutionException) {
             // Only the outer invocation can fail here. The service future is handled separately.
             throw ExecutionException("Service invocation failed synchronously", ex.serviceCause())
@@ -91,9 +89,15 @@ internal class DefaultAsyncProbe<T>(
         }
     }
 
-    private fun awaitCompletion(future: CompletableFuture<T>, remainingNanos: Long): Result<T> =
+    private fun awaitCompletion(future: CompletableFuture<T>, start: Long): Result<T> =
         try {
-            Result.success(future.get(remainingNanos, NANOSECONDS))
+            Result.success(future.awaitUntilDeadline(start))
+        } catch (ex: TimeoutException) {
+            throw timeoutFailure(
+                "Service future did not complete after the business operation was released",
+                ex,
+                entered.join(),
+            )
         } catch (ex: ExecutionException) {
             Result.failure(ex.serviceCause())
         }
@@ -105,48 +109,65 @@ internal class DefaultAsyncProbe<T>(
         return failure
     }
 
-    private fun remaining(start: Long) = timeoutNanos - (System.nanoTime() - start)
+    private fun <R> CompletableFuture<R>.awaitUntilDeadline(start: Long): R {
+        val remaining = timeoutNanos - (System.nanoTime() - start)
+        if (remaining <= 0) throw TimeoutException()
+        return get(remaining, NANOSECONDS)
+    }
+
+    private fun timeoutFailure(
+        message: String,
+        cause: TimeoutException,
+        worker: AsyncThreadInfo? = null,
+    ): IllegalStateException {
+        return IllegalStateException(
+            "$message. Timeout: $timeout. Caller: ${callerThread?.name ?: "not started"}, " +
+                "worker: ${worker?.name ?: "not observed"}.",
+            cause,
+        )
+    }
 
     private fun invokeAndVerifyAsyncExecution(
         invocation: Callable<CompletableFuture<T>>,
         start: Long,
     ): CompletableFuture<T> {
-        try {
-            val returned = caller.submit {
-                callerThread = currentThreadInfo()
-                checkNotNull(invocation.call()) { "Service invocation returned a null future" }
-            }
-            returned.whenComplete { _, failure ->
-                if (failure != null) entered.completeExceptionally(failure)
-            }
-            val worker = try {
-                entered.get(remaining(start), NANOSECONDS).also(::checkSeparateThread)
-            } catch (ex: TimeoutException) {
-                if (returned.isDone) throw IllegalStateException("Business operation did not start", ex)
-                throw ex
-            }
-            val serviceFuture = try {
-                returned.get(remaining(start), NANOSECONDS)
-            } catch (ex: TimeoutException) {
-                throw IllegalStateException(
-                    "Business operation started but the caller did not return within $timeout " +
-                        "while processing was held. Caller: ${callerThread?.name}, worker: ${worker.name}. " +
-                        "Check for join(), get(), or other blocking operations.",
-                    ex,
-                )
-            }
-            check(!serviceFuture.isDone) {
-                val state = when {
-                    serviceFuture.isCancelled -> "cancelled"
-                    serviceFuture.isCompletedExceptionally -> "failed"
-                    else -> "successful"
-                }
-                "Future completed while the business operation was held (state: $state)"
-            }
-            return serviceFuture
-        } finally {
-            release.countDown()
+        val returned = caller.submit {
+            callerThread = currentThreadInfo()
+            checkNotNull(invocation.call()) { "Service invocation returned a null future" }
         }
+        returned.whenComplete { _, failure ->
+            if (failure != null) entered.completeExceptionally(failure)
+        }
+        val worker = try {
+            entered.awaitUntilDeadline(start).also(::checkSeparateThread)
+        } catch (ex: TimeoutException) {
+            val message = when {
+                returned.isDone -> "Caller returned but the business operation did not start. " +
+                    "Check mock arguments and the worker queue"
+                callerThread == null -> "Caller task did not start"
+                else -> "Caller did not return and the business operation did not start"
+            }
+            throw timeoutFailure(message, ex)
+        }
+        val serviceFuture = try {
+            returned.awaitUntilDeadline(start)
+        } catch (ex: TimeoutException) {
+            throw timeoutFailure(
+                "Business operation started but the caller did not return while processing was held. " +
+                    "Check for join(), get(), or other blocking operations",
+                ex,
+                worker,
+            )
+        }
+        check(!serviceFuture.isDone) {
+            val state = when {
+                serviceFuture.isCancelled -> "cancelled"
+                serviceFuture.isCompletedExceptionally -> "failed"
+                else -> "successful"
+            }
+            "Future completed while the business operation was held (state: $state)"
+        }
+        return serviceFuture
     }
 
     @Suppress("DEPRECATION") // Thread.threadId() is unavailable on Java 17.
