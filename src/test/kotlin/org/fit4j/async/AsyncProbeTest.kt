@@ -22,9 +22,12 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Import
+import org.springframework.core.task.TaskRejectedException
 import org.springframework.test.context.TestPropertySource
 import java.time.Duration
+import java.util.concurrent.CancellationException
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.ExecutionException
 import java.util.concurrent.TimeUnit.SECONDS
 
 @IT
@@ -84,6 +87,118 @@ internal class AsyncProbeTest @Autowired constructor(
 
         assertNull(execution.result)
         verify(exactly = 1) { processor.find(42L) }
+    }
+
+    @Test
+    fun `should preserve the original domain failure through the async proxy`() {
+        val probe = async.probe<String>()
+        val failure = IllegalStateException("Processing failed", IllegalArgumentException("Invalid input"))
+        every { processor.process(42L) } answers { probe.holdThrowing(failure) }
+
+        val execution = probe.verifyFailure { annotated.submit(42L) }
+
+        assertSame(failure, execution.cause)
+        assertNotEquals(execution.caller.id, execution.worker.id)
+        verify(exactly = 1) { processor.process(42L) }
+    }
+
+    @Test
+    fun `should preserve the failure from an explicit executor`() {
+        val probe = async.probe<String>()
+        val failure = IllegalArgumentException("Invalid input")
+        every { processor.process(42L) } answers { probe.holdThrowing(failure) }
+
+        val execution = probe.verifyFailure { programmatic.submit(42L) }
+
+        assertSame(failure, execution.cause)
+        assertThrows(IllegalStateException::class.java) { probe.verifyFuture { programmatic.submit(42L) } }
+    }
+
+    @Test
+    fun `should preserve an execution exception thrown by the processor`() {
+        val probe = async.probe<String>()
+        val failure = ExecutionException(IllegalArgumentException("Invalid input"))
+        every { processor.process(42L) } answers { probe.holdThrowing(failure) }
+
+        val execution = probe.verifyFailure { programmatic.submit(42L) }
+
+        assertSame(failure, execution.cause)
+    }
+
+    @Test
+    fun `should propagate worker failure when success is expected`() {
+        val probe = async.probe<String>()
+        val failure = IllegalStateException("Processing failed")
+        every { processor.process(42L) } answers { probe.holdThrowing(failure) }
+
+        val thrown = assertThrows(ExecutionException::class.java) {
+            probe.verifyFuture { annotated.submit(42L) }
+        }
+
+        assertSame(failure, thrown.cause)
+    }
+
+    @Test
+    fun `should reject successful completion when a failure is expected`() {
+        val probe = async.probe<String?>()
+        every { processor.find(42L) } answers { probe.holdReturning(null) }
+
+        val failure = assertThrows(IllegalStateException::class.java) {
+            probe.verifyFailure { annotated.find(42L) }
+        }
+
+        assertTrue(failure.message.orEmpty().contains("completed successfully"))
+    }
+
+    @Test
+    fun `should distinguish synchronous failure from exceptional completion`() {
+        val probe = async.probe<String>()
+        val failure = IllegalArgumentException("Invalid request")
+
+        val thrown = assertThrows(ExecutionException::class.java) {
+            probe.verifyFailure { throw failure }
+        }
+
+        assertSame(failure, thrown.cause)
+        assertTrue(thrown.message.orEmpty().contains("synchronously"))
+    }
+
+    @Test
+    fun `should propagate submission rejection`() {
+        val probe = async.probe<String>()
+        val rejection = TaskRejectedException("Worker queue full")
+
+        val thrown = assertThrows(TaskRejectedException::class.java) {
+            probe.verifyFailure { throw rejection }
+        }
+
+        assertSame(rejection, thrown)
+    }
+
+    @Test
+    fun `should reject cancellation after core release`() {
+        val probe = async.probe<String>()
+        every { processor.process(42L) } answers { probe.holdReturning("processed") }
+
+        assertThrows(CancellationException::class.java) {
+            probe.verifyFailure {
+                val result = CompletableFuture<String>()
+                programmatic.submit(42L).thenRun { result.cancel(false) }
+                result
+            }
+        }
+    }
+
+    @Test
+    fun `should reject inline failure even when a failure is expected`() {
+        val probe = async.probe<String>()
+        every { processor.process(42L) } answers { probe.holdThrowing(IllegalArgumentException()) }
+
+        val failure = assertThrows(IllegalStateException::class.java) {
+            probe.verifyFailure { invalid.inline(42L) }
+        }
+
+        assertTrue(failure.message.orEmpty().contains("ran inline on the caller thread"))
     }
 
     @Test

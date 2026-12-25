@@ -1,12 +1,16 @@
 package org.fit4j.async.internal
 
 import org.fit4j.async.AsyncExecution
+import org.fit4j.async.AsyncFailure
 import org.fit4j.async.AsyncProbe
 import org.fit4j.async.AsyncThreadInfo
 import java.time.Duration
 import java.util.concurrent.Callable
+import java.util.concurrent.CancellationException
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.TimeUnit.NANOSECONDS
 import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicBoolean
@@ -60,17 +64,45 @@ internal class DefaultAsyncProbe<T>(
     }
 
     override fun verifyFuture(invocation: Callable<CompletableFuture<T>>): AsyncExecution<T> {
+        val result = verify(invocation).getOrElse { throw ExecutionException(it) }
+        return AsyncExecution(result, checkNotNull(callerThread), entered.join())
+    }
+
+    override fun verifyFailure(invocation: Callable<CompletableFuture<T>>): AsyncFailure {
+        val cause = checkNotNull(verify(invocation).exceptionOrNull()) {
+            "Expected exceptional completion but the service future completed successfully"
+        }
+        return AsyncFailure(cause, checkNotNull(callerThread), entered.join())
+    }
+
+    private fun verify(invocation: Callable<CompletableFuture<T>>): Result<T> {
         check(used.compareAndSet(false, true)) { "An async probe can only be verified once" }
         val start = System.nanoTime()
 
         try {
             val future = invokeAndVerifyAsyncExecution(invocation, start)
-            val result = future.get(remaining(start), NANOSECONDS)
-            return AsyncExecution(result, checkNotNull(callerThread), entered.join())
+            return awaitCompletion(future, remaining(start))
+        } catch (ex: ExecutionException) {
+            // Only the outer invocation can fail here. The service future is handled separately.
+            throw ExecutionException("Service invocation failed synchronously", ex.serviceCause())
         } catch (ex: InterruptedException) {
             Thread.currentThread().interrupt()
             throw ex
         }
+    }
+
+    private fun awaitCompletion(future: CompletableFuture<T>, remainingNanos: Long): Result<T> =
+        try {
+            Result.success(future.get(remainingNanos, NANOSECONDS))
+        } catch (ex: ExecutionException) {
+            Result.failure(ex.serviceCause())
+        }
+
+    private fun ExecutionException.serviceCause(): Throwable {
+        // Remove only the wrapper from get(). The application may throw its own ExecutionException.
+        val failure = cause ?: throw this
+        if (failure is CancellationException || failure is RejectedExecutionException) throw failure
+        return failure
     }
 
     private fun remaining(start: Long) = timeoutNanos - (System.nanoTime() - start)

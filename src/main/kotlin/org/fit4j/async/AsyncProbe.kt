@@ -23,4 +23,12 @@ interface AsyncProbe<T> {
      * This probe cannot be reused, including after failed verification.
      */
     fun verifyFuture(invocation: Callable<CompletableFuture<T>>): AsyncExecution<T>
+
+    /**
+     * Applies the same execution checks as [verifyFuture] and expects exceptional completion
+     * after release. Inspect [AsyncFailure.cause] to verify the application exception.
+     * Normal completion, synchronous failure, rejection, cancellation and verification timeout
+     * all fail verification. This consumes the probe even when verification fails.
+     */
+    fun verifyFailure(invocation: Callable<CompletableFuture<T>>): AsyncFailure
 }

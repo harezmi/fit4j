@@ -1,6 +1,6 @@
 # fit4j — Async Execution Testing Support
 
-**Status** — Steps 1–6 implement the success path through `AsyncTestSupport.probe()` and `AsyncProbe.verifyFuture()`. Set `fit4j.async.enabled=true` in an `@IT` or `@FIT` context to activate the probe. The `@EnableFit4jAsync` annotation and `verifyFailure` are planned.
+**Status** — Steps 1–7 provide `AsyncTestSupport.probe()`, `AsyncProbe.verifyFuture()` and `AsyncProbe.verifyFailure()`. Set `fit4j.async.enabled=true` in an `@IT` or `@FIT` context to activate the probe. The `@EnableFit4jAsync` annotation is planned.
 
 ## 1. Scope and architecture
 
@@ -98,7 +98,21 @@ AsyncExecution<NotificationResult> execution =
 assertSame(expected, execution.getResult());
 ```
 
-### Kotlin failure (planned)
+### Failure semantics
+
+Both verification methods consume the probe and apply the same thread, caller-return and pending-future checks. Only exceptional completion of the service future after these checks can produce an `AsyncFailure`. Inspect `cause` to verify the expected application error. Its cause chain is preserved.
+
+| Observation | `verifyFailure` outcome |
+|---|---|
+| Service future fails after release | Returns the reported exception and caller/worker snapshots |
+| Successful completion, including null | Throws `IllegalStateException` |
+| Service throws before returning its future | Throws `ExecutionException` with the synchronous failure as its cause |
+| Rejection or cancellation | Propagates `RejectedExecutionException` or `CancellationException` |
+| Verification budget expires | Fails verification without producing an `AsyncFailure` |
+
+`verifyFuture` propagates an unexpected worker failure through `ExecutionException`. Only the wrapper introduced by the future retrieval is removed for `AsyncFailure.cause`. A processor may itself throw an `ExecutionException`.
+
+### Kotlin failure
 
 ```kotlin
 @Test
@@ -119,7 +133,7 @@ fun `should propagate notification failure`() {
 }
 ```
 
-### Java failure (planned)
+### Java failure
 
 ```java
 AsyncProbe<NotificationResult> probe = async.probe(Duration.ofSeconds(5));
@@ -140,7 +154,6 @@ interface AsyncProbe<T> {
     fun holdReturning(result: T): T
     fun holdThrowing(exception: Throwable): T
     fun verifyFuture(invocation: Callable<CompletableFuture<T>>): AsyncExecution<T>
-    // Planned for step 7
     fun verifyFailure(invocation: Callable<CompletableFuture<T>>): AsyncFailure
 }
 
@@ -150,7 +163,6 @@ class AsyncExecution<T> internal constructor(
     val caller: AsyncThreadInfo,
     val worker: AsyncThreadInfo,
 )
-// Planned for step 7
 class AsyncFailure internal constructor(
     val cause: Throwable,
     val caller: AsyncThreadInfo,
@@ -333,9 +345,11 @@ Verify the processor argument and invocation count in the test. Reusing a probe 
 
 [AsyncProbeTest](../src/test/kotlin/org/fit4j/async/AsyncProbeTest.kt) also checks a transformed result and a nullable result through the Spring proxy. [AsyncProbeJavaIT](../src/test/java/org/fit4j/async/AsyncProbeJavaIT.java) distinguishes successful `Void` completion from a missing future.
 
+The Kotlin tests exercise failure propagation through both valid shells, preserve nested causes, and reject synchronous failure, inline execution, submission rejection, cancellation and unexpected success. The Java test checks exception identity through `getCause()`.
+
 ### Remaining coverage
 
-- Check original domain exceptions through the public API. Cover missing entry, rejection, cancellation, interruption, safety timeout and cleanup after failure.
+- Cover missing entry, interruption, safety timeout and cleanup after failure.
 - Verify default executor selection, caller-runs overflow and existing MDC decorators in Spring integration tests.
 - Exercise real HTTP stubs, unexpected calls, previous context restoration, worker reuse and late tasks.
 - Cover nested tasks, cancellation before execution, rejection, primary failure preservation and cleanup ordering during lifecycle integration.
@@ -352,7 +366,7 @@ Link the user guide to actual test methods as they land.
 - [x] 4. Check caller and worker identity, including inline and caller-runs paths.
 - [x] 5. Expose `AsyncTestSupport.probe`, `verifyFuture`, `AsyncExecution` and `AsyncThreadInfo`. Register `TestAsyncAutoConfiguration` with Spring Boot. Gate it with `@EnableOnIT` and `fit4j.async.enabled=true`. Verify disabled contexts and custom support. Test both real shells and all three invalid fixtures through the public contract. Keep coordination private and check Java/Kotlin consumers and the API snapshot.
 - [x] 6. Specify nullable result behavior and verify that the returned value comes from the service future, including a shell that transforms the processor result. Leave business assertions to the test.
-- [ ] 7. Add `verifyFailure` and `AsyncFailure`. Distinguish worker failures from synchronous exceptions, rejection and cancellation through the public API.
+- [x] 7. Add `verifyFailure` and `AsyncFailure`. Distinguish worker failures from synchronous exceptions, rejection and cancellation through the public API.
 - [ ] 8. Complete deadline, safety timeout, interruption, cleanup and diagnostic coverage through observable failures.
 - [ ] 9. Extend the shell contract to default executor selection, caller-runs overflow and a hand-written fake. Check that application executor policies are preserved.
 

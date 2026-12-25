@@ -8,5 +8,13 @@ class AsyncExecution<T> internal constructor(
     val worker: AsyncThreadInfo,
 )
 
+/** An exceptional service completion and the threads observed at invocation and core entry. */
+class AsyncFailure internal constructor(
+    /** The exception reported by the service future, with its domain cause chain intact. */
+    val cause: Throwable,
+    val caller: AsyncThreadInfo,
+    val worker: AsyncThreadInfo,
+)
+
 /** Immutable thread identity and diagnostic name captured during verification. */
 class AsyncThreadInfo internal constructor(val id: Long, val name: String)

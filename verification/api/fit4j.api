@@ -25,9 +25,16 @@ public final class org/fit4j/async/AsyncExecution {
 	public final fun getWorker ()Lorg/fit4j/async/AsyncThreadInfo;
 }
 
+public final class org/fit4j/async/AsyncFailure {
+	public final fun getCaller ()Lorg/fit4j/async/AsyncThreadInfo;
+	public final fun getCause ()Ljava/lang/Throwable;
+	public final fun getWorker ()Lorg/fit4j/async/AsyncThreadInfo;
+}
+
 public abstract interface class org/fit4j/async/AsyncProbe {
 	public abstract fun holdReturning (Ljava/lang/Object;)Ljava/lang/Object;
 	public abstract fun holdThrowing (Ljava/lang/Throwable;)Ljava/lang/Object;
+	public abstract fun verifyFailure (Ljava/util/concurrent/Callable;)Lorg/fit4j/async/AsyncFailure;
 	public abstract fun verifyFuture (Ljava/util/concurrent/Callable;)Lorg/fit4j/async/AsyncExecution;
 }
 
