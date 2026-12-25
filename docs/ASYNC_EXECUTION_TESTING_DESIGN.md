@@ -1,6 +1,6 @@
 # fit4j — Async Execution Testing Support
 
-**Status** — Steps 1–11 provide `AsyncTestSupport.probe()`, `AsyncProbe.verifyFuture()`, `AsyncProbe.verifyFailure()` and explicit worker context propagation via `AsyncTestSupport.taskDecorator()`. Set `fit4j.async.enabled=true` in an `@IT` or `@FIT` context to activate the probe. The `@EnableFit4jAsync` annotation is planned.
+**Status** — Steps 1–12 provide `AsyncTestSupport.probe()`, `AsyncProbe.verifyFuture()`, `AsyncProbe.verifyFailure()` and explicit worker context propagation via `AsyncTestSupport.taskDecorator()`. Set `fit4j.async.enabled=true` in an `@IT` or `@FIT` context to activate the probe. The `@EnableFit4jAsync` annotation is planned.
 
 ## 1. Scope and architecture
 
@@ -233,7 +233,9 @@ The method returns a Spring `TaskDecorator` without registering a global decorat
 
 [Fit4jTestExecutionRegistry](../src/main/kotlin/org/fit4j/context/Fit4jTestExecutionRegistry.kt) binds the captured ID for the duration of the task and restores the previous thread value in `finally`. A submission without an ID must not borrow a worker's thread-bound ID. Do not infer a global active test or reactivate a closed scope. A stale ID must not resolve to the next test. The decorator does not transfer transactions, security state or application context data.
 
-For HTTP acceptance, train a response through the existing DSL, invoke the real shell and client, await the result and verify the request ID. Repeat without a stub and assert the originating FIT test reports the failed call. Reuse the worker across scopes and exercise a late task after closure.
+[AsyncHttpFIT](../src/test/kotlin/org/fit4j/async/AsyncHttpFIT.kt) calls the annotated shell directly without a probe. A Spring-managed worker uses a Boot-configured `RestClient` to send the payment ID in a POST path to the fit4j mock server. The trained scenario checks the response and waits for the trace because the dispatcher records it after writing the response.
+
+The untrained scenario checks the HTTP 500 response and the exact failed call in the originating scope. It exercises the extension's failed-call assertion and removes only the expected record before JUnit runs the normal callback. Worker reuse and late completion across scopes are covered by step 13.
 
 ## 7. Spring configuration
 
@@ -364,7 +366,7 @@ For overflow, the test holds the application's worker and fills its single queue
 The same FIT tests combine the application MDC decorator and the fit4j decorator through Spring's `CompositeTaskDecorator`. They verify both values on a worker, restoration of distinct pre-existing worker values after an exception, and restoration of the submitting thread after a failing overflow task runs under `CallerRunsPolicy`. The original exception reaches the caller in both failure scenarios.
 
 ### Remaining coverage
-- Exercise real HTTP stubs, unexpected calls, previous context restoration, worker reuse and late tasks.
+- Verify worker reuse and late tasks across execution scopes.
 - Cover nested tasks, cancellation before execution, rejection, primary failure preservation and cleanup ordering during lifecycle integration.
 
 Link the user guide to actual test methods as they land.
@@ -387,7 +389,7 @@ Link the user guide to actual test methods as they land.
 
 - [x] 10. Define the decorator composition entry point and executor selection rules. Propagate execution IDs to caller and worker.
 - [x] 11. Verify existing decorator composition, MDC restoration, exceptions and caller-runs behavior.
-- [ ] 12. Exercise a real HTTP client with trained and untrained requests.
+- [x] 12. Exercise a real HTTP client with trained and untrained requests.
 - [ ] 13. Verify scope isolation, worker reuse and late completion.
 - [ ] 14. Add `@EnableFit4jAsync`, timeouts, executor selection and propagation settings. Verify precedence and validation, and preserve property-only activation and disabled defaults.
 
