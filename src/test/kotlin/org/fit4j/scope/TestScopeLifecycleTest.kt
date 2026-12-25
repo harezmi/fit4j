@@ -1,5 +1,6 @@
 package org.fit4j.scope
 
+import org.fit4j.Fit4J
 import org.fit4j.context.Fit4jTestExecutionRegistry
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
@@ -21,6 +22,31 @@ class TestScopeLifecycleTest {
                 scope.get("bean", ObjectFactory { Any() })
             }
             assertTrue(exception.message!!.contains("does not identify an active"))
+        }
+    }
+
+    @Test
+    fun `destruction callbacks cannot recreate HTTP stubs during scope closure`() {
+        GenericApplicationContext().use { context ->
+            val scope = TestScope()
+            context.beanFactory.registerSingleton("testScope", scope)
+            context.refresh()
+            var rejected = false
+            Fit4jTestExecutionRegistry.beginExecutionScope()
+            try {
+                Fit4jTestExecutionRegistry.attachApplicationContext(context)
+                scope.registerDestructionCallback("late-registration") {
+                    assertNull(Fit4jTestExecutionRegistry.currentState())
+                    assertThrows<IllegalStateException> { scope.get("bean", ObjectFactory { Any() }) }
+                    assertThrows<IllegalStateException> {
+                        Fit4J.http { path("/late").respond { bodyAsText("too late") } }
+                    }
+                    rejected = true
+                }
+            } finally {
+                Fit4jTestExecutionRegistry.endExecutionScope()
+            }
+            assertTrue(rejected)
         }
     }
 

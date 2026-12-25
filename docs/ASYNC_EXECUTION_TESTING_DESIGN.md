@@ -1,6 +1,6 @@
 # fit4j — Async Execution Testing Support
 
-**Status** — Steps 1–12 provide `AsyncTestSupport.probe()`, `AsyncProbe.verifyFuture()`, `AsyncProbe.verifyFailure()` and explicit worker context propagation via `AsyncTestSupport.taskDecorator()`. Set `fit4j.async.enabled=true` in an `@IT` or `@FIT` context to activate the probe. The `@EnableFit4jAsync` annotation is planned.
+**Status** — Steps 1–13 provide `AsyncTestSupport.probe()`, `AsyncProbe.verifyFuture()`, `AsyncProbe.verifyFailure()` and explicit worker context propagation via `AsyncTestSupport.taskDecorator()`. Set `fit4j.async.enabled=true` in an `@IT` or `@FIT` context to activate the probe. The `@EnableFit4jAsync` annotation is planned.
 
 ## 1. Scope and architecture
 
@@ -235,7 +235,7 @@ The method returns a Spring `TaskDecorator` without registering a global decorat
 
 [AsyncHttpFIT](../src/test/kotlin/org/fit4j/async/AsyncHttpFIT.kt) calls the annotated shell directly without a probe. A Spring-managed worker uses a Boot-configured `RestClient` to send the payment ID in a POST path to the fit4j mock server. The trained scenario checks the response and waits for the trace because the dispatcher records it after writing the response.
 
-The untrained scenario checks the HTTP 500 response and the exact failed call in the originating scope. It exercises the extension's failed-call assertion and removes only the expected record before JUnit runs the normal callback. Worker reuse and late completion across scopes are covered by step 13.
+The untrained scenario checks the HTTP 500 response and the exact failed call in the originating scope. It exercises the extension's failed-call assertion and removes only the expected record before JUnit runs the normal callback. The scope isolation tests below exercise worker reuse and late completion.
 
 ## 7. Spring configuration
 
@@ -365,8 +365,13 @@ For overflow, the test holds the application's worker and fills its single queue
 
 The same FIT tests combine the application MDC decorator and the fit4j decorator through Spring's `CompositeTaskDecorator`. They verify both values on a worker, restoration of distinct pre-existing worker values after an exception, and restoration of the submitting thread after a failing overflow task runs under `CallerRunsPolicy`. The original exception reaches the caller in both failure scenarios.
 
+[AsyncScopeIsolationFIT](../src/test/kotlin/org/fit4j/async/AsyncScopeIsolationFIT.kt) runs successive execution scopes on the same Spring worker without relying on JUnit method order. It uses the same HTTP path in both scopes. A task paused in the first scope resumes while the second scope is active. Its stale ID resolves neither scope, so it cannot use the new stub or charge a failed call to the new test.
+
+Removing the execution state from the registry deactivates the scope. Cleanup retains the thread-bound ID to clear HTTP and gRPC stubs, then uses the saved application context to run [destruction callbacks](../src/test/kotlin/org/fit4j/scope/TestScopeLifecycleTest.kt) and release scoped beans. The thread-bound ID is cleared in a finally block. During destruction, `currentState()` returns `null` and test-scoped bean lookups (including through scoped proxies) fail. Callbacks should release resources they already hold.
+
+The shared training registry checks for an active state inside the per-ID map update, serialized with stub removal. A queued task or destruction callback cannot recreate cleared registrations. Scope cleanup does not cancel application tasks or prevent late external side effects.
+
 ### Remaining coverage
-- Verify worker reuse and late tasks across execution scopes.
 - Cover nested tasks, cancellation before execution, rejection, primary failure preservation and cleanup ordering during lifecycle integration.
 
 Link the user guide to actual test methods as they land.
@@ -390,7 +395,7 @@ Link the user guide to actual test methods as they land.
 - [x] 10. Define the decorator composition entry point and executor selection rules. Propagate execution IDs to caller and worker.
 - [x] 11. Verify existing decorator composition, MDC restoration, exceptions and caller-runs behavior.
 - [x] 12. Exercise a real HTTP client with trained and untrained requests.
-- [ ] 13. Verify scope isolation, worker reuse and late completion.
+- [x] 13. Verify scope isolation, worker reuse and late completion.
 - [ ] 14. Add `@EnableFit4jAsync`, timeouts, executor selection and propagation settings. Verify precedence and validation, and preserve property-only activation and disabled defaults.
 
 **First delivery acceptance** — Both valid shells pass. Inline execution, blocking join and premature completion produce distinct diagnostics. The real HTTP worker resolves the correct stub and reports unexpected calls to the originating test. Preserve default executor selection, decorators and disabled FIT behavior. Verify Java and Kotlin usage without adding a mocking dependency.

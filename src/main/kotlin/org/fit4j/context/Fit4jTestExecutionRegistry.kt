@@ -118,27 +118,25 @@ object Fit4jTestExecutionRegistry {
     }
 
     private fun endCurrentScope() {
-        HttpDslRegistry.resetCurrentTest()
-        GrpcDslRegistry.resetCurrentTest()
-        closeScope(threadBoundExecutionId.get())
+        val id = threadBoundExecutionId.get() ?: return
+        val state = stateByExecutionId.remove(id)
+        try {
+            HttpDslRegistry.resetCurrentTest()
+            GrpcDslRegistry.resetCurrentTest()
+            state?.applicationContext?.let { applicationContext ->
+                try {
+                    applicationContext.getBean(TestScope::class.java).cleanup(id)
+                } catch (_: Exception) {
+                }
+            }
+        } finally {
+            threadBoundExecutionId.remove()
+        }
     }
 
     private fun requireNoActiveScope(scopeDescription: String) {
         check(threadBoundExecutionId.get() == null) {
             "Cannot begin a FIT4J $scopeDescription while another execution scope is active on this thread"
         }
-    }
-
-    private fun closeScope(id: String?) {
-        if (id != null) {
-            stateByExecutionId[id]?.applicationContext?.let { applicationContext ->
-                try {
-                    applicationContext.getBean(TestScope::class.java).cleanup(id)
-                } catch (_: Exception) {
-                }
-            }
-            stateByExecutionId.remove(id)
-        }
-        threadBoundExecutionId.remove()
     }
 }
