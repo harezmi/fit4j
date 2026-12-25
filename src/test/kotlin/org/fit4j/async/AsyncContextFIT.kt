@@ -55,6 +55,7 @@ internal class AsyncContextFIT @Autowired constructor(
         val result = selected.submitCompletable(Callable { Fit4jTestExecutionRegistry.currentState() })
 
         assertSame(scope, result.get(5, SECONDS))
+        assertTrue(scope.asyncTasks.isEmpty())
     }
 
     @Test

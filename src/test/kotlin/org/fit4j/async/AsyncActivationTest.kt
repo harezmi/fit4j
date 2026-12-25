@@ -15,6 +15,7 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor
 import java.time.Duration
 import java.util.concurrent.Callable
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit.SECONDS
 
 internal class AsyncActivationTest {
@@ -97,6 +98,33 @@ internal class AsyncActivationTest {
         assertWorkerUntouched(
             enabled.withPropertyValues("fit4j.async.executors=worker", "fit4j.async.context-propagation.enabled=false")
         )
+    }
+
+    @Test
+    fun `tracking should require selected executors and propagation`() {
+        val tracking = enabled.withPropertyValues("fit4j.async.tracking.enabled=true")
+        for (configuration in listOf(
+            tracking,
+            tracking.withPropertyValues("fit4j.async.executors=worker", "fit4j.async.context-propagation.enabled=false")
+        )) {
+            configuration.run { context ->
+                val failure = checkNotNull(context.startupFailure)
+                assertTrue(failure.stackTraceToString().contains("fit4j.async.tracking.enabled requires"))
+            }
+        }
+    }
+
+    @Test
+    fun `silent rejection should only prevent startup when tracking is enabled`() {
+        val configuration = enabled.withPropertyValues("fit4j.async.executors=worker")
+            .withBean("worker", ThreadPoolTaskExecutor::class.java, {
+                ThreadPoolTaskExecutor().apply { setRejectedExecutionHandler(ThreadPoolExecutor.DiscardPolicy()) }
+            })
+        configuration.run { assertNull(it.startupFailure) }
+        configuration.withPropertyValues("fit4j.async.tracking.enabled=true").run { context ->
+            val failure = checkNotNull(context.startupFailure)
+            assertTrue(failure.stackTraceToString().contains("AbortPolicy on 'worker'"))
+        }
     }
 
     private fun assertWorkerUntouched(contextRunner: ApplicationContextRunner) {

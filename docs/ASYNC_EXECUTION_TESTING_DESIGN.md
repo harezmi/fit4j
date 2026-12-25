@@ -273,13 +273,23 @@ Specify local `ThreadPoolTaskExecutor` bean names. Unknown names and unsupported
 
 A Spring class proxy wraps Runnable and Callable arguments to `execute`, `submit` and `submitCompletable` on selected beans. The target retains its task decorator, queue and rejection policy. Direct calls to the underlying native pool bypass the proxy. Use manual decoration for executors that cannot be proxied.
 
-Both timeouts must be positive and fit in nanoseconds. The verification budget must also leave room for the one-second safety margin. A per-probe timeout overrides the global verification budget. The release timeout is a lower bound on the worker safety limit described in section 5. Task tracking belongs to phase 3.
+Both timeouts must be positive and fit in nanoseconds. The verification budget must also leave room for the one-second safety margin. A per-probe timeout overrides the global verification budget. The release timeout is a lower bound on the worker safety limit described in section 5. Section 8 describes opt-in submission recording.
 
 A Spring-managed internal component owns, initializes and shuts down a dedicated `ThreadPoolTaskExecutor`. Keep the owner out of application executor resolution. Share it within the context and bound its capacity. Preserve default @Async selection, application queue settings, rejection policies and decorators. Never create a pool per test.
 
 The [caller executor](../src/main/kotlin/org/fit4j/async/internal/AsyncCallerExecutor.kt) uses one core thread and allows a second thread when a caller remains blocked. With no queue, excess submissions fail immediately instead of running on the submitting thread. The [integration tests](../src/test/kotlin/org/fit4j/async/AsyncCallerExecutorIT.kt) enable the probe with `fit4j.async.enabled=true` under `@IT`. They verify that the injected caller runs invocations on a separate thread and is absent from Spring’s application executor candidates. The shell integration tests verify both default and explicitly qualified `@Async` selection. The caller uses the same execution ID decorator as selected workers.
 
 ## 8. Task lifecycle and fire-and-forget
+
+### Submission records (step 15)
+
+Set `fit4j.async.tracking.enabled=true` alongside async activation to record submissions. Tracking defaults to false. It requires context propagation and at least one selected Spring-managed `ThreadPoolTaskExecutor`. Only the standard `ThreadPoolExecutor.AbortPolicy` is supported for tracking. It reports rejection to the submitter. Discard policies, caller-runs on shutdown and custom handlers can silently drop work. With tracking disabled, executor policy selection remains unrestricted.
+
+The selected Spring bean proxy records `execute(Runnable)`, `submit(Runnable|Callable)` and `submitCompletable(Runnable|Callable)` before delegation. This includes Spring `@Async` and programmatic calls through the same proxy. The private probe caller, unselected beans, native pool calls and manual decorators alone do not participate.
+
+Each attempt creates a distinct record with the executor bean name and submission method in the submitting `Fit4jExecutionState`. The collection is allocated on first use. A missing or expired execution ID creates no record. [AsyncTaskTrackingFIT](../src/test/kotlin/org/fit4j/async/AsyncTaskTrackingFIT.kt) exercises both shells, queued submissions and scope isolation. Records include rejected attempts and completed work. Their count is not a pending-task count. Lifecycle transitions begin in step 16.
+
+### Planned finalization
 
 [Fit4JTestExtension](../src/main/kotlin/org/fit4j/context/Fit4JTestExtension.kt) checks failed calls on normal and exceptional paths. When tracking is enabled, share a single finalization operation across those paths. Preserve the original test failure and attach subsequent failures as suppressed.
 
@@ -294,7 +304,6 @@ flowchart TD
 
 Verify the actual order of JUnit callbacks, Spring's database cleanup via `@AfterTestMethod` and scope disposal in an integration test. Workers must finish before failed-call checks and database cleanup in the successful path. Preserve existing behavior with tracking disabled.
 
-- Associate task records with the existing execution state. Register before submission so queued work counts. Identify supported executor types, submission methods and rejection policies before implementing tracking. A decorator cannot observe all rejections, silent discards, cancellations or exceptions captured by futures.
 - Close rejected and cancelled-before-start records. A running task remains active until it physically exits, even if its future was cancelled.
 - Register children before parents finish. Make the zero-task check and closure atomic with respect to registration.
 - Report outstanding work after timeout. Never reopen a closed scope. Identity isolation cannot undo late writes to external systems.
@@ -335,7 +344,7 @@ Business operation started but the caller did not return while processing was he
 
 Polling can verify eventual effects but cannot establish ordering alone. A synchronous executor changes the shell's behavior. AOP introduces proxy ordering and bean selection concerns. Mock-specific adapters would narrow portability. Use the controlled probe with real Spring executors.
 
-Keep the public types and enabling annotation in `org.fit4j.async`. Keep Spring Boot auto-configuration in `org.fit4j.autoconfigure` and implementation details in `org.fit4j.async.internal`. Extract coordinators or diagnostic helpers only when needed. Defer tracking types to phase 3.
+Keep the public types and enabling annotation in `org.fit4j.async`. Keep Spring Boot auto-configuration in `org.fit4j.autoconfigure` and implementation details in `org.fit4j.async.internal`. Extract coordinators or diagnostic helpers only when needed. Keep task records internal.
 
 Follow [API surface](API_SURFACE.md) and [compatibility](../COMPATIBILITY.md). Maintain Java 17 bytecode and runtime compatibility, including thread ID access. Review the `apiDump` diff and run `apiCheck` with each public change. Check Java and Kotlin source usage early. Document supported annotation defaults, properties, injectable types and stability before release. Keep implementation types out of the baseline.
 
@@ -406,7 +415,7 @@ Link the user guide to actual test methods as they land.
 
 ### Phase 3 — Async task lifecycle
 
-- [ ] 15. Define supported submission paths and associate task records with execution state.
+- [x] 15. Define supported submission paths and associate task records with execution state.
 - [ ] 16. Track submission, queueing, cancellation requests and physical completion.
 - [ ] 17. Add fire-and-forget verification and test both error-routing models.
 - [ ] 18. Integrate once-only finalization with JUnit and verify database cleanup and scope ordering.
