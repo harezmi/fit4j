@@ -1,18 +1,27 @@
 package org.fit4j.async
 
 import org.fit4j.annotation.FIT
+import org.fit4j.async.fixture.MdcTaskDecorator
 import org.fit4j.context.Fit4jTestExecutionRegistry
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotSame
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.slf4j.MDC
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.context.annotation.Bean
+import org.springframework.core.task.support.CompositeTaskDecorator
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor
 import org.springframework.test.context.TestPropertySource
 import java.util.concurrent.Callable
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit.SECONDS
 
 @FIT
@@ -84,11 +93,96 @@ internal class AsyncContextFIT @Autowired constructor(
         assertEquals(current, Fit4jTestExecutionRegistry.currentExecutionId())
     }
 
+    @Test
+    fun `should propagate MDC and the FIT scope together to the selected worker`() {
+        val caller = Thread.currentThread()
+        val scope = checkNotNull(Fit4jTestExecutionRegistry.currentState())
+
+        MDC.putCloseable("requestId", "payment-42").use {
+            selected.submitCompletable(Callable {
+                assertNotSame(caller, Thread.currentThread())
+                assertSame(scope, Fit4jTestExecutionRegistry.currentState())
+                assertEquals("payment-42", MDC.get("requestId"))
+            }).get(5, SECONDS)
+        }
+    }
+
+    @Test
+    fun `should restore the previous worker MDC and execution ID after a task throws`() {
+        val scope = checkNotNull(Fit4jTestExecutionRegistry.currentState())
+        val failure = IllegalStateException("Processing failed")
+        val task = MDC.putCloseable("requestId", "payment-42").use {
+            applicationDecorator(async).decorate {
+                assertSame(scope, Fit4jTestExecutionRegistry.currentState())
+                assertEquals("payment-42", MDC.get("requestId"))
+                throw failure
+            }
+        }
+
+        // Run the decorated task inside a worker with its own context, without a second decoration.
+        unselected.submitCompletable(Callable {
+            Fit4jTestExecutionRegistry.runWithExecutionId("previous-worker") {
+                MDC.putCloseable("requestId", "previous-request").use {
+                    assertSame(failure, assertThrows(IllegalStateException::class.java) { task.run() })
+                    assertEquals("previous-worker", Fit4jTestExecutionRegistry.currentExecutionId())
+                    assertEquals("previous-request", MDC.get("requestId"))
+                }
+            }
+        }).get(5, SECONDS)
+    }
+
+    @Test
+    fun `caller runs overflow should restore the caller MDC and FIT scope after failure`() {
+        val caller = Thread.currentThread()
+        val scope = checkNotNull(Fit4jTestExecutionRegistry.currentState())
+        val started = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val busy = selected.submitCompletable(Callable {
+            started.countDown()
+            check(release.await(15, SECONDS))
+        })
+
+        val queued = try {
+            assertTrue(started.await(5, SECONDS))
+            val pending = selected.submitCompletable(Callable { Thread.currentThread() })
+            assertFalse(pending.isDone)
+            val failure = IllegalStateException("Overflow task failed")
+            MDC.putCloseable("requestId", "caller-request").use {
+                val thrown = assertThrows(IllegalStateException::class.java) {
+                    selected.execute {
+                        assertSame(caller, Thread.currentThread())
+                        assertSame(scope, Fit4jTestExecutionRegistry.currentState())
+                        assertEquals("caller-request", MDC.get("requestId"))
+                        MDC.put("requestId", "changed")
+                        Fit4jTestExecutionRegistry.swapCurrentExecutionId("changed")
+                        throw failure
+                    }
+                }
+                assertSame(failure, thrown)
+                assertSame(scope, Fit4jTestExecutionRegistry.currentState())
+                assertEquals("caller-request", MDC.get("requestId"))
+            }
+            pending
+        } finally {
+            release.countDown()
+            busy.get(5, SECONDS)
+        }
+        assertNotSame(caller, queued.get(5, SECONDS))
+    }
+
+    private companion object {
+        fun applicationDecorator(async: AsyncTestSupport) =
+            CompositeTaskDecorator(listOf(MdcTaskDecorator(), async.taskDecorator()))
+    }
+
     @TestConfiguration(proxyBeanMethods = false)
     class Config {
         @Bean
         fun selectedWorker(async: AsyncTestSupport) = ThreadPoolTaskExecutor().apply {
-            setTaskDecorator(async.taskDecorator())
+            setMaxPoolSize(1)
+            setQueueCapacity(1)
+            setRejectedExecutionHandler(ThreadPoolExecutor.CallerRunsPolicy())
+            setTaskDecorator(applicationDecorator(async))
         }
 
         @Bean

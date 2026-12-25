@@ -1,6 +1,6 @@
 # fit4j — Async Execution Testing Support
 
-**Status** — Steps 1–10 provide `AsyncTestSupport.probe()`, `AsyncProbe.verifyFuture()`, `AsyncProbe.verifyFailure()` and explicit worker context propagation via `AsyncTestSupport.taskDecorator()`. Set `fit4j.async.enabled=true` in an `@IT` or `@FIT` context to activate the probe. The `@EnableFit4jAsync` annotation is planned.
+**Status** — Steps 1–11 provide `AsyncTestSupport.probe()`, `AsyncProbe.verifyFuture()`, `AsyncProbe.verifyFailure()` and explicit worker context propagation via `AsyncTestSupport.taskDecorator()`. Set `fit4j.async.enabled=true` in an `@IT` or `@FIT` context to activate the probe. The `@EnableFit4jAsync` annotation is planned.
 
 ## 1. Scope and architecture
 
@@ -227,6 +227,8 @@ In Java, call `executor.setTaskDecorator(async.taskDecorator())` before initiali
 setTaskDecorator(CompositeTaskDecorator(listOf(mdcTaskDecorator, async.taskDecorator())))
 ```
 
+The [sample MDC decorator](../src/test/kotlin/org/fit4j/async/fixture/MdcTaskDecorator.kt) captures the submitting thread's MDC and restores the previous map in `finally`. The fit4j decorator handles only the execution ID. Both contexts reach the selected worker when the FIT test submits directly. With a probe, the private caller receives the test execution ID only. The application decorator captures whatever MDC is present on that caller when it submits the worker task.
+
 The method returns a Spring `TaskDecorator` without registering a global decorator bean. Application executor selection and policies remain under application control. Name-based activation is planned for step 14. Only support automatic integration where existing decorators can be preserved without private-field reflection.
 
 [Fit4jTestExecutionRegistry](../src/main/kotlin/org/fit4j/context/Fit4jTestExecutionRegistry.kt) binds the captured ID for the duration of the task and restores the previous thread value in `finally`. A submission without an ID must not borrow a worker's thread-bound ID. Do not infer a global active test or reactivate a closed scope. A stale ID must not resolve to the next test. The decorator does not transfer transactions, security state or application context data.
@@ -359,9 +361,9 @@ For overflow, the test holds the application's worker and fills its single queue
 
 [AsyncContextFIT](../src/test/kotlin/org/fit4j/async/AsyncContextFIT.kt) checks both propagation hops, direct submission without a probe, an unselected executor, submission-time capture, restoration and the absence of a submitting scope.
 
-### Remaining coverage
+The same FIT tests combine the application MDC decorator and the fit4j decorator through Spring's `CompositeTaskDecorator`. They verify both values on a worker, restoration of distinct pre-existing worker values after an exception, and restoration of the submitting thread after a failing overflow task runs under `CallerRunsPolicy`. The original exception reaches the caller in both failure scenarios.
 
-- Verify existing MDC decorators and their behavior during caller-runs overflow in Spring integration tests.
+### Remaining coverage
 - Exercise real HTTP stubs, unexpected calls, previous context restoration, worker reuse and late tasks.
 - Cover nested tasks, cancellation before execution, rejection, primary failure preservation and cleanup ordering during lifecycle integration.
 
@@ -384,7 +386,7 @@ Link the user guide to actual test methods as they land.
 ### Phase 2 — fit4j context integration
 
 - [x] 10. Define the decorator composition entry point and executor selection rules. Propagate execution IDs to caller and worker.
-- [ ] 11. Verify existing decorator composition, MDC restoration, exceptions and caller-runs behavior.
+- [x] 11. Verify existing decorator composition, MDC restoration, exceptions and caller-runs behavior.
 - [ ] 12. Exercise a real HTTP client with trained and untrained requests.
 - [ ] 13. Verify scope isolation, worker reuse and late completion.
 - [ ] 14. Add `@EnableFit4jAsync`, timeouts, executor selection and propagation settings. Verify precedence and validation, and preserve property-only activation and disabled defaults.
