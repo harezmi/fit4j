@@ -12,6 +12,7 @@ import org.fit4j.postgres.EmbeddedPostgresServer;
 import org.fit4j.testcontainers.TestContainerDataPopulator;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.core.io.Resource;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import java.time.Duration;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
@@ -28,6 +29,10 @@ class StableApiJavaCompilationFixture {
         Fit4J.http(http -> http.path("/health").respond(response -> response.status(200)));
         tracker.getMessagesPublishedAt("events");
         postgres.getBuilder();
+    }
+
+    void configureWorker(AsyncTestSupport async, ThreadPoolTaskExecutor worker) {
+        worker.setTaskDecorator(async.taskDecorator());
     }
 
     String verifyAsync(AsyncTestSupport async, Callable<CompletableFuture<String>> invocation) {

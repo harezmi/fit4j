@@ -1,8 +1,12 @@
 package org.fit4j.async
 
+import org.fit4j.async.internal.Fit4jTaskDecorator
+import org.springframework.core.task.TaskDecorator
 import java.time.Duration
+import kotlin.jvm.JvmDefaultWithoutCompatibility
 
-/** Creates independent, single-use probes for tests of asynchronous services. */
+/** Provides single-use execution probes and opt-in test context propagation. */
+@JvmDefaultWithoutCompatibility
 interface AsyncTestSupport {
 
     /** Creates a probe with the default verification timeout of five seconds. */
@@ -13,4 +17,11 @@ interface AsyncTestSupport {
      * The timeout plus a one-second worker safety margin must fit in nanoseconds.
      */
     fun <T> probe(timeout: Duration): AsyncProbe<T>
+
+    /**
+     * Captures the fit4j execution ID at submission and restores the worker's previous ID on exit.
+     * Install on selected executors during configuration. Compose with existing task decorators
+     * using Spring's CompositeTaskDecorator. No probe is required.
+     */
+    fun taskDecorator(): TaskDecorator = Fit4jTaskDecorator
 }

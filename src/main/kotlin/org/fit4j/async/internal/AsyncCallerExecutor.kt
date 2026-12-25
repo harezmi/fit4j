@@ -2,13 +2,12 @@ package org.fit4j.async.internal
 
 import org.springframework.beans.factory.DisposableBean
 import org.springframework.beans.factory.InitializingBean
-import org.springframework.core.task.TaskDecorator
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor
 import java.util.concurrent.Callable
 import java.util.concurrent.CompletableFuture
 
 // Keep the pool private so it cannot participate in application executor selection.
-internal class AsyncCallerExecutor(decorator: TaskDecorator? = null) : InitializingBean, DisposableBean {
+internal class AsyncCallerExecutor : InitializingBean, DisposableBean {
 
     private val executor = ThreadPoolTaskExecutor().apply {
         setThreadNamePrefix("fit4j-caller-")
@@ -17,7 +16,7 @@ internal class AsyncCallerExecutor(decorator: TaskDecorator? = null) : Initializ
         setMaxPoolSize(2)
         setQueueCapacity(0)
         setDaemon(true)
-        if (decorator != null) setTaskDecorator(decorator)
+        setTaskDecorator(Fit4jTaskDecorator)
     }
 
     override fun afterPropertiesSet() = executor.initialize()

@@ -1,6 +1,6 @@
 # fit4j — Async Execution Testing Support
 
-**Status** — Steps 1–9 provide `AsyncTestSupport.probe()`, `AsyncProbe.verifyFuture()` and `AsyncProbe.verifyFailure()`. Set `fit4j.async.enabled=true` in an `@IT` or `@FIT` context to activate the probe. The `@EnableFit4jAsync` annotation is planned.
+**Status** — Steps 1–10 provide `AsyncTestSupport.probe()`, `AsyncProbe.verifyFuture()`, `AsyncProbe.verifyFailure()` and explicit worker context propagation via `AsyncTestSupport.taskDecorator()`. Set `fit4j.async.enabled=true` in an `@IT` or `@FIT` context to activate the probe. The `@EnableFit4jAsync` annotation is planned.
 
 ## 1. Scope and architecture
 
@@ -148,6 +148,7 @@ assertSame(failure, execution.getCause());
 interface AsyncTestSupport {
     fun <T> probe(): AsyncProbe<T>
     fun <T> probe(timeout: Duration): AsyncProbe<T>
+    fun taskDecorator(): TaskDecorator
 }
 
 interface AsyncProbe<T> {
@@ -211,22 +212,24 @@ Accept either event order. Test ordering through observable shell behavior witho
 
 ## 6. Execution ID propagation
 
-Reuse [Fit4jTestExecutionRegistry](../src/main/kotlin/org/fit4j/context/Fit4jTestExecutionRegistry.kt) and its execution state. Capture the ID at submission on both test-to-caller and caller-to-worker hops.
+The fit4j caller automatically captures the submitting thread's execution ID. For an application worker, install `async.taskDecorator()` when configuring that executor in the test context. The [decorator](../src/main/kotlin/org/fit4j/async/internal/Fit4jTaskDecorator.kt) captures the ID on each submission, including submissions made directly without a probe. Only explicitly decorated workers participate.
 
 ```kotlin
-internal class Fit4jTaskDecorator : TaskDecorator {
-    override fun decorate(task: Runnable): Runnable {
-        val id = Fit4jTestExecutionRegistry.currentExecutionId()
-        return Runnable {
-            Fit4jTestExecutionRegistry.runWithExecutionId(id) { task.run() }
-        }
-    }
+@Bean
+fun notificationExecutor(async: AsyncTestSupport) = ThreadPoolTaskExecutor().apply {
+    setTaskDecorator(async.taskDecorator())
 }
 ```
 
-Restore the previous thread value in `finally`, including exceptions and caller-runs execution. Never infer a global active test or reactivate a closed scope. A stale ID must not resolve to the next test. Do not copy transactions, security state or application context data.
+In Java, call `executor.setTaskDecorator(async.taskDecorator())` before initialization. An executor with an existing decorator needs explicit composition rather than a second setter call. For example, combine the application decorator and the fit4j decorator with Spring's `CompositeTaskDecorator`:
 
-Prefer explicit composition with application decorators. Before step 10, define a supported way to obtain the fit4j decorator for composition while keeping its implementation internal. Preserve existing MDC capture and restoration. Restrict automatic integration to executor types with a verified composition path. Reject unsupported selections clearly. Avoid private-field reflection and silent replacement.
+```kotlin
+setTaskDecorator(CompositeTaskDecorator(listOf(mdcTaskDecorator, async.taskDecorator())))
+```
+
+The method returns a Spring `TaskDecorator` without registering a global decorator bean. Application executor selection and policies remain under application control. Name-based activation is planned for step 14. Only support automatic integration where existing decorators can be preserved without private-field reflection.
+
+[Fit4jTestExecutionRegistry](../src/main/kotlin/org/fit4j/context/Fit4jTestExecutionRegistry.kt) binds the captured ID for the duration of the task and restores the previous thread value in `finally`. A submission without an ID must not borrow a worker's thread-bound ID. Do not infer a global active test or reactivate a closed scope. A stale ID must not resolve to the next test. The decorator does not transfer transactions, security state or application context data.
 
 For HTTP acceptance, train a response through the existing DSL, invoke the real shell and client, await the result and verify the request ID. Repeat without a stub and assert the originating FIT test reports the failed call. Reuse the worker across scopes and exercise a late task after closure.
 
@@ -243,7 +246,7 @@ Spring Boot discovers [TestAsyncAutoConfiguration](../src/main/kotlin/org/fit4j/
 | `@IT` or `@FIT` | True | One support bean and a dedicated caller pool |
 | `@IT` or `@FIT` with a custom `AsyncTestSupport` | True | Keep the custom bean and skip the default caller pool |
 
-The flag enables probe support only. The application still owns its worker executors and Spring `@Async` activation.
+The flag enables the probe and exposes the decorator for explicit use. It does not modify application executors. The application still owns its worker executors and Spring `@Async` activation.
 
 ### Planned options
 
@@ -266,7 +269,7 @@ These additional keys and values are illustrative. Tracking keys belong to phase
 
 A Spring-managed internal component owns, initializes and shuts down a dedicated `ThreadPoolTaskExecutor`. Keep the owner out of application executor resolution. Share it within the context and bound its capacity. Preserve default @Async selection, application queue settings, rejection policies and decorators. Never create a pool per test.
 
-The [caller executor](../src/main/kotlin/org/fit4j/async/internal/AsyncCallerExecutor.kt) uses one core thread and allows a second thread when a caller remains blocked. With no queue, excess submissions fail immediately instead of running on the submitting thread. The [integration tests](../src/test/kotlin/org/fit4j/async/AsyncCallerExecutorIT.kt) enable the probe with `fit4j.async.enabled=true` under `@IT`. They verify that the injected caller runs invocations on a separate thread and is absent from Spring’s application executor candidates. The shell integration tests verify both default and explicitly qualified `@Async` selection. Execution ID propagation is scheduled for step 10.
+The [caller executor](../src/main/kotlin/org/fit4j/async/internal/AsyncCallerExecutor.kt) uses one core thread and allows a second thread when a caller remains blocked. With no queue, excess submissions fail immediately instead of running on the submitting thread. The [integration tests](../src/test/kotlin/org/fit4j/async/AsyncCallerExecutorIT.kt) enable the probe with `fit4j.async.enabled=true` under `@IT`. They verify that the injected caller runs invocations on a separate thread and is absent from Spring’s application executor candidates. The shell integration tests verify both default and explicitly qualified `@Async` selection. The caller uses the same execution ID decorator as selected workers.
 
 ## 8. Task lifecycle and fire-and-forget
 
@@ -354,6 +357,8 @@ Public probe tests distinguish missing entry, a blocked caller, stalled completi
 
 For overflow, the test holds the application's worker and fills its single queue slot. The next invocation runs on the caller under `CallerRunsPolicy`. The probe reports inline execution. Releasing the worker lets it drain the queued task. This test exercises the application executor, independently of the fit4j caller pool's capacity.
 
+[AsyncContextFIT](../src/test/kotlin/org/fit4j/async/AsyncContextFIT.kt) checks both propagation hops, direct submission without a probe, an unselected executor, submission-time capture, restoration and the absence of a submitting scope.
+
 ### Remaining coverage
 
 - Verify existing MDC decorators and their behavior during caller-runs overflow in Spring integration tests.
@@ -378,7 +383,7 @@ Link the user guide to actual test methods as they land.
 
 ### Phase 2 — fit4j context integration
 
-- [ ] 10. Define the decorator composition entry point and executor selection rules. Propagate execution IDs to caller and worker.
+- [x] 10. Define the decorator composition entry point and executor selection rules. Propagate execution IDs to caller and worker.
 - [ ] 11. Verify existing decorator composition, MDC restoration, exceptions and caller-runs behavior.
 - [ ] 12. Exercise a real HTTP client with trained and untrained requests.
 - [ ] 13. Verify scope isolation, worker reuse and late completion.
