@@ -287,7 +287,22 @@ Set `fit4j.async.tracking.enabled=true` alongside async activation to record sub
 
 The selected Spring bean proxy records `execute(Runnable)`, `submit(Runnable|Callable)` and `submitCompletable(Runnable|Callable)` before delegation. This includes Spring `@Async` and programmatic calls through the same proxy. The private probe caller, unselected beans, native pool calls and manual decorators alone do not participate.
 
-Each attempt creates a distinct record with the executor bean name and submission method in the submitting `Fit4jExecutionState`. The collection is allocated on first use. A missing or expired execution ID creates no record. [AsyncTaskTrackingFIT](../src/test/kotlin/org/fit4j/async/AsyncTaskTrackingFIT.kt) exercises both shells, queued submissions and scope isolation. Records include rejected attempts and completed work. Their count is not a pending-task count. Lifecycle transitions begin in step 16.
+Each attempt creates a distinct record with the executor bean name and submission method in the submitting `Fit4jExecutionState`. The collection is allocated on first use. A missing or expired execution ID creates no record. [AsyncTaskTrackingFIT](../src/test/kotlin/org/fit4j/async/AsyncTaskTrackingFIT.kt) exercises both shells, queued submissions and scope isolation. Records include rejected attempts and completed work. Their count is not a pending-task count. Use `isPending` to distinguish active work from terminal records.
+
+### Task lifecycle (step 16)
+
+| State | Meaning | Pending |
+|---|---|---|
+| SUBMITTING | Registered before delegation to the executor | Yes |
+| QUEUED | Submission returned and the wrapped task has not entered | Yes |
+| RUNNING | The worker entered the wrapper, including execution ID restoration | Yes |
+| COMPLETED | The task body exited normally or exceptionally and the execution ID was restored | No |
+| CANCELLED | Cancellation was observed before task entry | No |
+| REJECTED | Submission failed before task entry | No |
+
+A worker can enter or exit before the submission returns. Only a record still in `SUBMITTING` moves to `QUEUED`. The wrapper records physical exit in `finally`. Completion describes the submitted body, independent of the business outcome, outer application decorators and downstream future continuations.
+
+For `submit`, a delegating `Future` observes successful calls to `cancel` and forwards the interruption flag. For `submitCompletable`, a completion callback observes cancellation on the original future. Cancellation and worker entry synchronize on the same record. Once running, the task retains its pending status until exit even when the caller already sees a cancelled future. Submission failures propagate unchanged. Test finalization and waiting remain separate steps.
 
 ### Planned finalization
 
@@ -304,7 +319,6 @@ flowchart TD
 
 Verify the actual order of JUnit callbacks, Spring's database cleanup via `@AfterTestMethod` and scope disposal in an integration test. Workers must finish before failed-call checks and database cleanup in the successful path. Preserve existing behavior with tracking disabled.
 
-- Close rejected and cancelled-before-start records. A running task remains active until it physically exits, even if its future was cancelled.
 - Register children before parents finish. Make the zero-task check and closure atomic with respect to registration.
 - Report outstanding work after timeout. Never reopen a closed scope. Identity isolation cannot undo late writes to external systems.
 - Preserve the application's `AsyncUncaughtExceptionHandler`. A programmatic shell may consume a failure through its own handler. Test that handler explicitly. Do not double-report expected exceptional completion.
@@ -416,7 +430,7 @@ Link the user guide to actual test methods as they land.
 ### Phase 3 — Async task lifecycle
 
 - [x] 15. Define supported submission paths and associate task records with execution state.
-- [ ] 16. Track submission, queueing, cancellation requests and physical completion.
+- [x] 16. Track submission, queueing, cancellation requests and physical completion.
 - [ ] 17. Add fire-and-forget verification and test both error-routing models.
 - [ ] 18. Integrate once-only finalization with JUnit and verify database cleanup and scope ordering.
 - [ ] 19. Report pending tasks and timeouts without masking the primary failure.

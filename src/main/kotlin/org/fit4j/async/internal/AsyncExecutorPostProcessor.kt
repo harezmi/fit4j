@@ -52,22 +52,29 @@ internal class AsyncExecutorPostProcessor(
             isProxyTargetClass = true
             addAdvice(MethodInterceptor { invocation ->
                 val method = invocation.method
-                if (method.name in submissionMethods && method.parameterTypes.firstOrNull() in taskTypes) {
-                    if (tracking) {
-                        Fit4jTestExecutionRegistry.currentState()?.asyncTasks?.add(AsyncTaskRecord(beanName, method.name))
-                    }
-                    val args = invocation.arguments
-                    when (val task = args[0]) {
-                        is Runnable -> args[0] = Fit4jTaskDecorator.decorate(task)
-                        is Callable<*> -> {
-                            val id = Fit4jTestExecutionRegistry.currentExecutionId()
-                            args[0] = Callable { Fit4jTestExecutionRegistry.withExecutionId(id) { task.call() } }
-                        }
-                    }
+                if (method.name !in submissionMethods || method.parameterTypes.firstOrNull() !in taskTypes) {
+                    return@MethodInterceptor invocation.proceed()
                 }
-                invocation.proceed()
+
+                val scope = if (tracking) Fit4jTestExecutionRegistry.currentState() else null
+                val record = scope?.let { AsyncTaskRecord(beanName, method.name) }
+                val id = Fit4jTestExecutionRegistry.currentExecutionId()
+                val args = invocation.arguments
+                args[0] = when (val task = args[0]) {
+                    is Runnable -> Runnable { runTask(record, id) { task.run() } }
+                    is Callable<*> -> Callable { runTask(record, id) { task.call() } }
+                    else -> return@MethodInterceptor invocation.proceed()
+                }
+                if (record == null) return@MethodInterceptor invocation.proceed()
+                scope.asyncTasks.add(record)
+                record.submit { invocation.proceed() }
             })
         }.proxy
+    }
+
+    private fun <T> runTask(record: AsyncTaskRecord?, id: String?, task: () -> T): T {
+        if (record == null) return Fit4jTestExecutionRegistry.withExecutionId(id, task)
+        return record.run { Fit4jTestExecutionRegistry.withExecutionId(id, task) }
     }
 
     private val taskTypes = setOf<Class<*>>(Runnable::class.java, Callable::class.java)

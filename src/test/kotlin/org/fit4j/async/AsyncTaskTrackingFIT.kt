@@ -5,19 +5,25 @@ import org.fit4j.async.fixture.AnnotatedAsyncService
 import org.fit4j.async.fixture.AsyncShellConfiguration
 import org.fit4j.async.fixture.ExecutorBasedAsyncService
 import org.fit4j.async.fixture.TestProcessor
+import org.fit4j.async.internal.AsyncTaskRecord.State
 import org.fit4j.context.Fit4jTestExecutionRegistry
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Import
+import org.springframework.core.task.TaskRejectedException
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor
 import org.springframework.test.context.TestPropertySource
 import java.util.concurrent.Callable
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.ExecutionException
 import java.util.concurrent.TimeUnit.SECONDS
 
 @FIT
@@ -30,19 +36,20 @@ internal class AsyncTaskTrackingFIT @Autowired constructor(
     @param:Qualifier("fixtureWorker") private val worker: ThreadPoolTaskExecutor,
     @param:Qualifier("taskExecutor") private val unselected: ThreadPoolTaskExecutor,
 ) {
+    private val tasks get() = checkNotNull(Fit4jTestExecutionRegistry.currentState()).asyncTasks
+
     @Test
     fun `both shells should record one submission each on the selected executor`() {
-        val tasks = checkNotNull(Fit4jTestExecutionRegistry.currentState()).asyncTasks
         assertEquals("processed 42", annotated.submit(42).get(5, SECONDS))
         assertEquals("processed 73", programmatic.submit(73).get(5, SECONDS))
 
+        assertTrue(tasks.all { it.state == State.COMPLETED })
         assertEquals(listOf("fixtureWorker", "fixtureWorker"), tasks.map { it.executorName })
         assertEquals(listOf("submitCompletable", "submitCompletable"), tasks.map { it.submissionMethod })
     }
 
     @Test
     fun `runnable and callable submissions should be visible before the worker starts them`() {
-        val tasks = checkNotNull(Fit4jTestExecutionRegistry.currentState()).asyncTasks
         val release = CountDownLatch(1)
         val busy = worker.submit(Callable { check(release.await(10, SECONDS)) })
         val executed = CountDownLatch(1)
@@ -53,11 +60,13 @@ internal class AsyncTaskTrackingFIT @Autowired constructor(
             val runnable = worker.submitCompletable(Runnable {})
             assertEquals(listOf("submit", "execute", "submit", "submitCompletable", "submitCompletable"),
                 tasks.map { it.submissionMethod })
+            assertTrue(tasks.drop(1).all { it.state == State.QUEUED && it.isPending })
             release.countDown()
             assertTrue(executed.await(5, SECONDS))
             submitted.get(5, SECONDS)
             assertEquals(42, callable.get(5, SECONDS))
             runnable.get(5, SECONDS)
+            assertTrue(tasks.all { it.state == State.COMPLETED })
         } finally {
             release.countDown()
             busy.get(5, SECONDS)
@@ -66,7 +75,6 @@ internal class AsyncTaskTrackingFIT @Autowired constructor(
 
     @Test
     fun `only selected workers with an active submission scope should create records`() {
-        val tasks = checkNotNull(Fit4jTestExecutionRegistry.currentState()).asyncTasks
         val thread = worker.submit(Callable { Thread.currentThread() }).get(5, SECONDS)
         for (id in listOf(null, "expired")) {
             Fit4jTestExecutionRegistry.runWithExecutionId(id) {
@@ -75,6 +83,114 @@ internal class AsyncTaskTrackingFIT @Autowired constructor(
         }
         unselected.submit(Callable { 42 }).get(5, SECONDS)
         assertEquals(1, tasks.size)
+    }
+
+    @Test
+    fun `cancelling queued futures should close their records without running the tasks`() {
+        val release = CountDownLatch(1)
+        val busy = worker.submit(Callable { check(release.await(10, SECONDS)) })
+        val executed = CountDownLatch(1)
+        try {
+            val queued = listOf(
+                worker.submit(Runnable { executed.countDown() }),
+                worker.submitCompletable(Callable { executed.countDown() }),
+            )
+            queued.forEach { assertTrue(it.cancel(false)) }
+            assertEquals(listOf(State.CANCELLED, State.CANCELLED), tasks.drop(1).map { it.state })
+            assertTrue(tasks.drop(1).none { it.isPending })
+        } finally {
+            release.countDown()
+            busy.get(5, SECONDS)
+        }
+        worker.submit(Runnable {}).get(5, SECONDS)
+        assertEquals(1L, executed.count)
+    }
+
+    @Test
+    fun `cancelling a running future should keep its record pending until the worker exits`() {
+        for (completable in listOf(false, true)) {
+            val started = CountDownLatch(1)
+            val release = CountDownLatch(1)
+            val task = Callable {
+                started.countDown()
+                check(release.await(10, SECONDS))
+            }
+            val future = if (completable) worker.submitCompletable(task) else worker.submit(task)
+            val record = tasks.last()
+            try {
+                assertTrue(started.await(5, SECONDS))
+                assertTrue(future.cancel(false))
+                assertTrue(future.isCancelled)
+                assertTrue(record.cancellationRequested)
+                assertEquals(State.RUNNING, record.state)
+                assertTrue(record.isPending)
+            } finally {
+                release.countDown()
+                // A subsequent task on the single worker proves the cancelled body has exited.
+                worker.submit(Runnable {}).get(5, SECONDS)
+            }
+            assertEquals(State.COMPLETED, record.state)
+            assertFalse(record.isPending)
+        }
+    }
+
+    @Test
+    fun `an interrupted worker should stay pending while it cleans up`() {
+        val started = CountDownLatch(1)
+        val cleaningUp = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val future = worker.submit(Runnable {
+            started.countDown()
+            try {
+                release.await(10, SECONDS)
+            } catch (_: InterruptedException) {
+                cleaningUp.countDown()
+                check(release.await(10, SECONDS))
+            }
+        })
+        val record = tasks.single()
+        try {
+            assertTrue(started.await(5, SECONDS))
+            assertTrue(future.cancel(true))
+            assertTrue(cleaningUp.await(5, SECONDS))
+            assertTrue(record.cancellationRequested)
+            assertTrue(record.isPending)
+        } finally {
+            release.countDown()
+            worker.submit(Runnable {}).get(5, SECONDS)
+        }
+        assertEquals(State.COMPLETED, record.state)
+    }
+
+    @Test
+    fun `rejected submission should close only its own record and propagate the rejection`() {
+        val release = CountDownLatch(1)
+        val started = CountDownLatch(1)
+        val busy = worker.submit(Callable {
+            started.countDown()
+            check(release.await(10, SECONDS))
+        })
+        try {
+            assertTrue(started.await(5, SECONDS))
+            val queued = List(worker.queueCapacity) { worker.submit(Runnable {}) }
+            assertThrows<TaskRejectedException> { worker.execute {} }
+            assertEquals(State.REJECTED, tasks.last().state)
+            assertEquals(queued.size + 1, tasks.count { it.isPending })
+            release.countDown()
+            queued.forEach { it.get(5, SECONDS) }
+        } finally {
+            release.countDown()
+            busy.get(5, SECONDS)
+        }
+    }
+
+    @Test
+    fun `worker failure should complete the record and preserve the original cause`() {
+        val failure = IllegalStateException("processing failed")
+        val future = worker.submitCompletable(Callable<String> { throw failure })
+        assertSame(failure, assertThrows<ExecutionException> { future.get(5, SECONDS) }.cause)
+        assertEquals(State.COMPLETED, tasks.single().state)
+        assertFalse(tasks.single().cancellationRequested)
     }
 
     @TestConfiguration(proxyBeanMethods = false)
