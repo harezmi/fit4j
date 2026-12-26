@@ -1,6 +1,7 @@
 package example;
 
 import org.fit4j.annotation.FIT;
+import org.fit4j.async.AsyncTestSupport;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringBootConfiguration;
@@ -15,6 +16,7 @@ import java.net.Socket;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @FIT
 @Import(UnselectedIntegrationsConsumerTest.TestApplication.class)
@@ -35,6 +37,7 @@ class UnselectedIntegrationsConsumerTest {
 
     @Test
     void keepsUnselectedIntegrationInfrastructureInactive() {
+        assertTrue(applicationContext.getBeansOfType(AsyncTestSupport.class).isEmpty());
         assertIntegrationBeanAbsent("dockerContainerNetwork");
         assertIntegrationBeanAbsent("embeddedRedisServer");
         assertIntegrationBeanAbsent("embeddedPostgresServer");

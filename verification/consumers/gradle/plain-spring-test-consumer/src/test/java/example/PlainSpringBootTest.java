@@ -1,6 +1,7 @@
 package example;
 
 import org.fit4j.context.Fit4jTestExecutionRegistry;
+import org.fit4j.async.AsyncTestSupport;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringBootConfiguration;
@@ -18,6 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @SpringBootTest(
     classes = PlainSpringBootTest.TestApplication.class,
@@ -44,6 +46,7 @@ class PlainSpringBootTest {
 
     @Test
     void keepsFit4jInactiveWithoutFitOrItAnnotation() {
+        assertTrue(applicationContext.getBeansOfType(AsyncTestSupport.class).isEmpty());
         FIT4J_INFRASTRUCTURE_BEANS.forEach(this::assertBeanAbsent);
 
         assertNull(environment.getProperty("fit4j.testClass.name"));

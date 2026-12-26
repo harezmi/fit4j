@@ -1,6 +1,6 @@
 # fit4j — Async Execution Testing Support
 
-**Status** — Steps 1–21 provide automatic tracking for selected executors and JUnit finalization for FIT tests, `AsyncProbe.verifyFireAndForget()`, `AsyncTestSupport.probe()`, `AsyncProbe.verifyFuture()`, `AsyncProbe.verifyFailure()` and explicit worker context propagation via `AsyncTestSupport.taskDecorator()`. Use `@EnableFit4jAsync` or `fit4j.async.enabled=true` in an `@IT` or `@FIT` context.
+**Status** — Steps 1–22 provide automatic tracking for selected executors and JUnit finalization for FIT tests, `AsyncProbe.verifyFireAndForget()`, `AsyncTestSupport.probe()`, `AsyncProbe.verifyFuture()`, `AsyncProbe.verifyFailure()` and explicit worker context propagation via `AsyncTestSupport.taskDecorator()`. Use `@EnableFit4jAsync` or `fit4j.async.enabled=true` in an `@IT` or `@FIT` context.
 
 ## 1. Scope and architecture
 
@@ -427,6 +427,18 @@ The [Java](../src/test/java/org/fit4j/api/StableApiJavaCompilationFixture.java) 
 
 The [Gradle checks](../build.gradle.kts) compare the public API baseline, verify Java 17 class files and packaged async entry points, and check Maven and Gradle publication metadata. Runtime SBOM verification rejects MockK and Mockito dependencies, including transitive ones. External candidate builds are covered in step 22.
 
+### External consumer verification (step 22)
+
+Run `./gradlew verifyExternalConsumers` to publish the candidate to the isolated local repository and exercise its public API outside the library build. The consumer projects use their own Spring Boot configuration and have no dependency on fit4j test fixtures.
+
+| Consumer | Async coverage |
+|---|---|
+| [Java / Gradle](../verification/consumers/gradle/java-consumer/src/test/java/example/AsyncJavaConsumerTest.java) | Select the Spring Boot executor by name, submit a hand-written processor programmatically and check the result and thread identities. |
+| [Kotlin / Gradle](../verification/consumers/gradle/kotlin-consumer/src/test/kotlin/example/AsyncKotlinConsumerTest.kt) | Use automatic discovery and a Spring `@Async` proxy. Verify exception identity and observe the fire-and-forget result separately. |
+| [Java / Maven](../verification/consumers/maven/src/test/java/example/AsyncMavenConsumerTest.java) | Activate support by property and verify a fire-and-forget submission using only published POM metadata. |
+
+The plain Spring Boot and unselected FIT consumers also check that `AsyncTestSupport` is absent by default. Run `./gradlew verifyExamples` for the existing example projects.
+
 ## 11. Test strategy
 
 [AsyncActivationTest](../src/test/kotlin/org/fit4j/async/AsyncActivationTest.kt) checks deactivation, the integration-test marker, custom support, bean roles, scope, parent exclusion and explicit selection. [AsyncActivationFIT](../src/test/kotlin/org/fit4j/async/AsyncActivationFIT.kt) verifies property-based discovery in a full FIT context.
@@ -512,7 +524,7 @@ The H2 lifecycle test in section 8 covers successful completion of nested work b
 ### Phase 4 — Stabilization
 
 - [x] 21. Run full API, dependency and compatibility checks.
-- [ ] 22. Verify Java and Kotlin examples through external consumers.
+- [x] 22. Verify Java and Kotlin examples through external consumers.
 - [ ] 23. Update the English guide, README, compatibility inventory, diagrams and test links.
 - [ ] 24. Run the shared contracts against the reference POC after resolving platform compatibility separately.
 
