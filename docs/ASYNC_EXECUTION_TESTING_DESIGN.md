@@ -1,6 +1,6 @@
 # fit4j — Async Execution Testing Support
 
-**Status** — Steps 1–19 provide automatic tracking for selected executors and JUnit finalization for FIT tests, `AsyncProbe.verifyFireAndForget()`, `AsyncTestSupport.probe()`, `AsyncProbe.verifyFuture()`, `AsyncProbe.verifyFailure()` and explicit worker context propagation via `AsyncTestSupport.taskDecorator()`. Use `@EnableFit4jAsync` or `fit4j.async.enabled=true` in an `@IT` or `@FIT` context.
+**Status** — Steps 1–20 provide automatic tracking for selected executors and JUnit finalization for FIT tests, `AsyncProbe.verifyFireAndForget()`, `AsyncTestSupport.probe()`, `AsyncProbe.verifyFuture()`, `AsyncProbe.verifyFailure()` and explicit worker context propagation via `AsyncTestSupport.taskDecorator()`. Use `@EnableFit4jAsync` or `fit4j.async.enabled=true` in an `@IT` or `@FIT` context.
 
 ## 1. Scope and architecture
 
@@ -361,11 +361,12 @@ The default ten-second wait budget is shared across submissions. It must be posi
 
 A timeout or interruption ends the wait without cancelling application work. Failed-call verification still runs. Subsequent failures are suppressed on the first failure. Scope and database cleanup cannot prevent external effects from work that outlives a timeout. Section 9 describes the pending-task report.
 
-[AsyncFinalizationFIT](../src/test/kotlin/org/fit4j/async/AsyncFinalizationFIT.kt) releases a worker only after the test method returns. The worker writes an H2 row in the originating scope. The test verifies the following order with the standard `@FIT` extension registration.
+[AsyncFinalizationFIT](../src/test/kotlin/org/fit4j/async/AsyncFinalizationFIT.kt) releases a parent task only after the test method returns. The parent submits a child to the same single-worker pool. The child writes an H2 row in the originating scope after its parent exits. The test verifies the following order with the standard `@FIT` extension registration.
 
 ```mermaid
 flowchart TD
-    A[Test method returns] --> B[Worker writes row and exits]
+    A[Test method returns] --> P[Parent submits child and exits]
+    P --> B[Child writes row and exits]
     B --> C[Check failed calls]
     C --> D[User AfterEach sees row and active scope]
     D --> E[Scope destruction callback sees row]
@@ -449,10 +450,18 @@ Removing the execution state from the registry deactivates the scope. Cleanup re
 
 The shared training registry checks for an active state inside the per-ID map update, serialized with stub removal. A queued task or destruction callback cannot recreate cleared registrations. Scope cleanup does not cancel application tasks or prevent late external side effects.
 
-### Remaining coverage
-- Cover nested tasks, cancellation before execution, rejection, primary failure preservation and cleanup ordering during lifecycle integration.
+### Nested work and atomic closure (step 20)
 
-Link the user guide to actual test methods as they land.
+[AsyncTaskTrackingFIT](../src/test/kotlin/org/fit4j/async/AsyncTaskTrackingFIT.kt) fills the queue from a running parent. A cancelled child and a rejected submission both reach terminal states. Finalization still waits for the accepted sibling and reports its failed HTTP call.
+
+Two deterministic tests exercise the registration boundary in `AsyncTaskTrackingFIT`.
+
+- `should wait for child tasks submitted while finalization is in progress` holds the parent until finalization begins. After the parent exits, the child stays blocked. The wait must time out and identify the child as pending. The test then releases it and checks the result.
+- `should reject new submissions after finalization has completed` completes a task and runs the JUnit finalization callback. A subsequent submission must fail without adding a record.
+
+The H2 lifecycle test in section 8 covers successful completion of nested work before cleanup. The tests control event order without relying on which thread wins a race.
+
+[AsyncTaskTimeoutFIT](../src/test/kotlin/org/fit4j/async/AsyncTaskTimeoutFIT.kt) releases a parent after the wait budget expires, while the execution ID is still active. Its attempt to submit a child fails because registration has already closed. This is separate from the stale-ID behavior after scope disposal.
 
 ## 12. Implementation plan
 
@@ -485,7 +494,7 @@ Link the user guide to actual test methods as they land.
 - [x] 17. Add fire-and-forget verification and test both error-routing models.
 - [x] 18. Integrate once-only finalization with JUnit and verify database cleanup and scope ordering.
 - [x] 19. Report pending tasks and timeouts without masking the primary failure.
-- [ ] 20. Verify nested tasks, atomic closure, cancellation and rejection.
+- [x] 20. Verify nested tasks, atomic closure, cancellation and rejection.
 
 ### Phase 4 — Stabilization
 

@@ -71,6 +71,23 @@ internal class AsyncTaskTimeoutFIT @Autowired constructor(
     }
 
     @Test
+    fun `a late parent should not reopen registration after a timeout`() {
+        val release = CountDownLatch(1)
+        val parent = worker.submit(Callable {
+            check(release.await(10, SECONDS))
+            assertThrows<IllegalStateException> { worker.execute { error("Unexpected child") } }
+        })
+        try {
+            assertThrows<TimeoutException> { extension.afterTestExecution(context) }
+        } finally {
+            release.countDown()
+        }
+        val failure = parent.get(5, SECONDS)
+        assertTrue(failure.message.orEmpty().contains("registration has closed"))
+        assertEquals(1, checkNotNull(Fit4jTestExecutionRegistry.currentState()).asyncTasks.size)
+    }
+
+    @Test
     fun `timeout and failed calls should be suppressed once on the original test failure`() {
         val primary = AssertionError("payment assertion failed")
         val release = CountDownLatch(1)

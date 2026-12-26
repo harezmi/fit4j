@@ -6,7 +6,6 @@ import org.fit4j.scope.TestScope
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -41,7 +40,7 @@ internal class AsyncFinalizationFIT @Autowired constructor(
     final val releaseWorker = AfterTestExecutionCallback { testReturned.countDown() }
 
     @Test
-    fun `tracked work should finish after test return and before scope and database cleanup`() {
+    fun `nested work submitted after test return should finish before scope and database cleanup`() {
         jdbc.execute("CREATE TABLE async_finalization (id BIGINT PRIMARY KEY)")
         val state = checkNotNull(Fit4jTestExecutionRegistry.currentState())
         scope.registerDestructionCallback("payment") {
@@ -51,8 +50,11 @@ internal class AsyncFinalizationFIT @Autowired constructor(
 
         worker.execute {
             check(testReturned.await(5, SECONDS))
-            workerScope = Fit4jTestExecutionRegistry.currentState()?.id
-            jdbc.update("INSERT INTO async_finalization VALUES (42)")
+            // This single worker can start the child only after the parent exits.
+            worker.execute {
+                workerScope = Fit4jTestExecutionRegistry.currentState()?.id
+                jdbc.update("INSERT INTO async_finalization VALUES (42)")
+            }
         }
         assertTrue(state.asyncTasks.single().isPending)
     }
@@ -60,7 +62,8 @@ internal class AsyncFinalizationFIT @Autowired constructor(
     @AfterEach
     fun verifyBeforeCleanup() {
         val state = checkNotNull(Fit4jTestExecutionRegistry.currentState())
-        assertFalse(state.asyncTasks.single().isPending)
+        assertEquals(2, state.asyncTasks.size)
+        assertTrue(state.asyncTasks.none { it.isPending })
         assertEquals(state.id, workerScope)
         assertEquals(1, countPayments())
     }

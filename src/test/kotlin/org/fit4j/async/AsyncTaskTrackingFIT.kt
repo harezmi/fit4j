@@ -27,10 +27,12 @@ import org.springframework.context.annotation.Import
 import org.springframework.core.task.TaskRejectedException
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor
 import org.springframework.test.context.TestPropertySource
+import java.time.Duration
 import java.util.concurrent.Callable
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.TimeUnit.SECONDS
+import java.util.concurrent.TimeoutException
 
 @FIT
 @EnableFit4jAsync(executors = ["fixtureWorker"])
@@ -214,6 +216,73 @@ internal class AsyncTaskTrackingFIT @Autowired constructor(
         assertTrue(verification is AssertionFailedError)
         assertTrue(verification.message.orEmpty().contains("/late"))
         extension.afterTestExecution(context)
+    }
+
+    @Test
+    fun `finalization should verify accepted children despite cancellation and rejection of siblings`() {
+        val unexpected = CountDownLatch(1)
+        val parent = worker.submit(Callable {
+            // The single worker holds the parent while its children fill the queue.
+            val cancelled = worker.submitCompletable(Runnable { unexpected.countDown() })
+            worker.execute { Fit4JTestContextManager.addFailedCall(FailedCall("HTTP", "/child", "POST")) }
+            repeat(worker.queueCapacity - 2) { worker.execute {} }
+            assertThrows<TaskRejectedException> { worker.execute { unexpected.countDown() } }
+            assertTrue(cancelled.cancel(false))
+        })
+
+        val failure = assertThrows<AssertionFailedError> { Fit4JTestExtension().afterTestExecution(mockk()) }
+
+        parent.get(5, SECONDS)
+        assertTrue(failure.message.orEmpty().contains("/child"))
+        assertEquals(1L, unexpected.count)
+        assertEquals(1, tasks.count { it.state == State.CANCELLED })
+        assertEquals(1, tasks.count { it.state == State.REJECTED })
+        assertTrue(tasks.none { it.isPending })
+    }
+
+    @Test
+    fun `should wait for child tasks submitted while finalization is in progress`() {
+        val tracker = checkNotNull(Fit4jTestExecutionRegistry.currentState()).asyncTracker
+        val allowSubmission = CountDownLatch(1)
+        val childStarted = CountDownLatch(1)
+        val releaseChild = CountDownLatch(1)
+        val parent = worker.submit(Callable {
+            check(allowSubmission.await(5, SECONDS))
+            worker.submit(Callable {
+                childStarted.countDown()
+                check(releaseChild.await(10, SECONDS))
+                "sent"
+            })
+        })
+
+        try {
+            assertTrue(tracker.beginFinalization())
+            allowSubmission.countDown()
+            val child = parent.get(5, SECONDS)
+            assertTrue(childStarted.await(5, SECONDS))
+
+            // Only the child is outstanding. Returning normally would mean it was skipped.
+            val timeout = assertThrows<TimeoutException> { tracker.awaitCompletion(Duration.ofMillis(50)) }
+            assertTrue(timeout.message.orEmpty().contains("Task #2:"))
+            assertEquals(listOf(State.COMPLETED, State.RUNNING), tasks.map { it.state })
+
+            releaseChild.countDown()
+            assertEquals("sent", child.get(5, SECONDS))
+        } finally {
+            allowSubmission.countDown()
+            releaseChild.countDown()
+        }
+    }
+
+    @Test
+    fun `should reject new submissions after finalization has completed`() {
+        worker.submit(Runnable {}).get(5, SECONDS)
+        Fit4JTestExtension().afterTestExecution(mockk())
+
+        val failure = assertThrows<IllegalStateException> { worker.submit(Runnable {}) }
+
+        assertTrue(failure.message.orEmpty().contains("registration has closed"))
+        assertEquals(State.COMPLETED, tasks.single().state)
     }
 
     @TestConfiguration(proxyBeanMethods = false)
