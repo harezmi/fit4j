@@ -1,6 +1,6 @@
 # fit4j — Async Execution Testing Support
 
-**Status** — Steps 1–18 provide automatic tracking for selected executors and JUnit finalization for FIT tests, `AsyncProbe.verifyFireAndForget()`, `AsyncTestSupport.probe()`, `AsyncProbe.verifyFuture()`, `AsyncProbe.verifyFailure()` and explicit worker context propagation via `AsyncTestSupport.taskDecorator()`. Use `@EnableFit4jAsync` or `fit4j.async.enabled=true` in an `@IT` or `@FIT` context.
+**Status** — Steps 1–19 provide automatic tracking for selected executors and JUnit finalization for FIT tests, `AsyncProbe.verifyFireAndForget()`, `AsyncTestSupport.probe()`, `AsyncProbe.verifyFuture()`, `AsyncProbe.verifyFailure()` and explicit worker context propagation via `AsyncTestSupport.taskDecorator()`. Use `@EnableFit4jAsync` or `fit4j.async.enabled=true` in an `@IT` or `@FIT` context.
 
 ## 1. Scope and architecture
 
@@ -359,7 +359,7 @@ fit4j.async.tracking.await-timeout=10s
 
 The default ten-second wait budget is shared across submissions. It must be positive and fit in nanoseconds. Probe verification releases its own gate on exit. Finalization waits for physical completion, including tasks added by running parents, before checking failed external calls. Registration and the final check for new records share a lock. The worker never needs that lock to signal completion. Once the wait ends, new tracked submissions in the same scope are rejected, including submissions from user teardown methods.
 
-A timeout or interruption ends the wait without cancelling application work. Failed-call verification still runs. Subsequent failures are suppressed on the first failure. Scope and database cleanup cannot prevent external effects from work that outlives a timeout. Detailed pending-task diagnostics belong to step 19.
+A timeout or interruption ends the wait without cancelling application work. Failed-call verification still runs. Subsequent failures are suppressed on the first failure. Scope and database cleanup cannot prevent external effects from work that outlives a timeout. Section 9 describes the pending-task report.
 
 [AsyncFinalizationFIT](../src/test/kotlin/org/fit4j/async/AsyncFinalizationFIT.kt) releases a worker only after the test method returns. The worker writes an H2 row in the originating scope. The test verifies the following order with the standard `@FIT` extension registration.
 
@@ -389,6 +389,21 @@ flowchart TD
 ```text
 Business operation started but the caller did not return while processing was held. Check for join(), get(), or other blocking operations. Timeout: PT5S. Caller: fit4j-caller-1, worker: notification-1.
 ```
+
+### Finalization timeout (step 19)
+
+The wait budget applies to the entire execution. Each task's elapsed duration starts at submission, so it can exceed that budget. Task numbers are one-based registration positions within the execution. Filtering terminal records preserves the original numbers.
+
+```text
+Async tasks did not complete within PT10S. Execution ID: 8e103613-6daf-4e78-b582-84b98f5c1eb6.
+Pending tasks (2):
+Task #2: executor=notificationExecutor, method=submit, state=RUNNING, elapsed=PT11.3S, worker=notification-1, cancellation requested
+Task #3: executor=notificationExecutor, method=submitCompletable, state=QUEUED, elapsed=PT10.2S
+```
+
+At timeout, the tracker closes registration and inspects each record. It reports only submitting, queued and running work. A cancelled future can still have a running body. The report includes its cancellation request and the worker name captured at entry. If all tasks exit between the deadline and inspection, the timeout still reports the missed deadline and explains why no tasks remain.
+
+[AsyncTaskTimeoutFIT](../src/test/kotlin/org/fit4j/async/AsyncTaskTimeoutFIT.kt) exercises the JUnit callbacks with a blocked worker and queued work. A timeout fails an otherwise successful test with `TimeoutException`. When the test has already failed, the extension preserves that exception and attaches the timeout and any failed-call verification failure as suppressed exceptions, in that order, once.
 
 ## 10. Alternatives and compatibility
 
@@ -469,7 +484,7 @@ Link the user guide to actual test methods as they land.
 - [x] 16. Track submission, queueing, cancellation requests and physical completion.
 - [x] 17. Add fire-and-forget verification and test both error-routing models.
 - [x] 18. Integrate once-only finalization with JUnit and verify database cleanup and scope ordering.
-- [ ] 19. Report pending tasks and timeouts without masking the primary failure.
+- [x] 19. Report pending tasks and timeouts without masking the primary failure.
 - [ ] 20. Verify nested tasks, atomic closure, cancellation and rejection.
 
 ### Phase 4 — Stabilization

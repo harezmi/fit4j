@@ -4,7 +4,7 @@ import java.time.Duration
 import java.util.concurrent.TimeoutException
 
 /** One test's submissions. Never hold the registration lock while waiting for a worker. */
-internal class AsyncTaskTracker {
+internal class AsyncTaskTracker(private val executionId: String) {
     private val records = mutableListOf<AsyncTaskRecord>()
     private var finalizing = false
     private var closed = false
@@ -24,6 +24,23 @@ internal class AsyncTaskTracker {
         return true
     }
 
+    private fun timeoutFailure(timeout: Duration): TimeoutException {
+        val snapshot = synchronized(this) {
+            closed = true
+            records.toList()
+        }
+        val pending = snapshot.mapIndexedNotNull { index, record -> record.pendingDescription(index + 1) }
+        return TimeoutException(buildString {
+            append("Async tasks did not complete within $timeout. Execution ID: $executionId.")
+            if (pending.isEmpty()) {
+                append(" All tasks finished before diagnostics were collected.")
+            } else {
+                append("\nPending tasks (${pending.size}):\n")
+                append(pending.joinToString("\n"))
+            }
+        })
+    }
+
     fun awaitCompletion(timeout: Duration) {
         val start = System.nanoTime()
         var index = 0
@@ -39,7 +56,7 @@ internal class AsyncTaskTracker {
                 }
                 val remaining = timeout.toNanos() - (System.nanoTime() - start)
                 if (!record.awaitCompletion(remaining)) {
-                    throw TimeoutException("Async tasks did not complete within $timeout")
+                    throw timeoutFailure(timeout)
                 }
             }
         } catch (failure: Throwable) {

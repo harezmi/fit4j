@@ -1,5 +1,6 @@
 package org.fit4j.async.internal
 
+import java.time.Duration
 import java.util.concurrent.CancellationException
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CountDownLatch
@@ -10,6 +11,8 @@ import java.util.concurrent.TimeUnit.NANOSECONDS
 internal class AsyncTaskRecord(val executorName: String, val submissionMethod: String) {
     enum class State { SUBMITTING, QUEUED, RUNNING, COMPLETED, CANCELLED, REJECTED }
 
+    private val submittedAt = System.nanoTime()
+    private var workerName: String? = null
     private val finished = CountDownLatch(1)
 
     fun awaitCompletion(remainingNanos: Long): Boolean = finished.await(remainingNanos, NANOSECONDS)
@@ -30,6 +33,17 @@ internal class AsyncTaskRecord(val executorName: String, val submissionMethod: S
             State.SUBMITTING, State.QUEUED, State.RUNNING -> true
             else -> false
         }
+
+    @Synchronized
+    fun pendingDescription(taskId: Int): String? {
+        if (!isPending) return null
+        val elapsed = Duration.ofNanos(System.nanoTime() - submittedAt)
+        return buildString {
+            append("Task #$taskId: executor=$executorName, method=$submissionMethod, state=$state, elapsed=$elapsed")
+            workerName?.let { append(", worker=$it") }
+            if (cancellationRequested) append(", cancellation requested")
+        }
+    }
 
     @Synchronized
     fun reject() {
@@ -73,6 +87,7 @@ internal class AsyncTaskRecord(val executorName: String, val submissionMethod: S
     fun <T> run(task: () -> T): T {
         synchronized(this) {
             if (state == State.CANCELLED) throw CancellationException()
+            workerName = Thread.currentThread().name
             state = State.RUNNING
         }
         try {
