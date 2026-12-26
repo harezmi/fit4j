@@ -6,6 +6,7 @@ import org.fit4j.annotation.FixtureForFIT
 import org.fit4j.annotation.IT
 import org.fit4j.async.AsyncProbe
 import org.fit4j.async.AsyncTestSupport
+import org.fit4j.async.EnableFit4jAsync
 import org.fit4j.kafka.KafkaMessageTracker
 import org.fit4j.mock.MockResponseProvider
 import org.fit4j.postgres.EmbeddedPostgresServer
@@ -31,6 +32,13 @@ class StableApiKotlinCompilationFixture {
     fun verifyAsync(async: AsyncTestSupport, invoke: () -> CompletableFuture<String>): String =
         async.probe<String>().verifyFuture { invoke() }.result
 
+    fun verifyAsyncFailure(async: AsyncTestSupport, invoke: () -> CompletableFuture<String>): Throwable =
+        async.probe<String>().verifyFailure { invoke() }.cause
+
+    fun verifyNotification(async: AsyncTestSupport, send: () -> Unit) {
+        async.probe<Unit>().verifyFireAndForget { send() }
+    }
+
     fun answer(probe: AsyncProbe<String>, failure: Throwable?): String =
         if (failure == null) probe.holdReturning("processed") else probe.holdThrowing(failure)
 
@@ -45,4 +53,5 @@ class StableApiKotlinCompilationFixture {
 }
 
 @IT
+@EnableFit4jAsync(executors = ["notificationExecutor"])
 class StableItKotlinCompilationFixture

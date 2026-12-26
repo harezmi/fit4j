@@ -510,6 +510,10 @@ val verifyArtifactContents by tasks.registering {
 			mainEntries,
 			legalEntries + setOf(
 				"org/fit4j/annotation/FIT.class",
+				"org/fit4j/async/EnableFit4jAsync.class",
+				"org/fit4j/async/AsyncTestSupport.class",
+				"org/fit4j/autoconfigure/TestAsyncAutoConfiguration.class",
+				"org/fit4j/context/AsyncContextCustomizerFactory.class",
 				"META-INF/spring.factories",
 				"META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports",
 				"META-INF/spring/org.springframework.boot.env.EnvironmentPostProcessor.imports",
@@ -739,6 +743,10 @@ val verifyRuntimeSbom by tasks.registering {
 
 		val components = (sbom["components"] as? List<*>)?.map { it as Map<*, *> }.orEmpty()
 		check(components.isNotEmpty()) { "Runtime SBOM has no dependency components" }
+		val mockingLibraries = components.filter { it["group"] in setOf("io.mockk", "org.mockito") }
+		check(mockingLibraries.isEmpty()) {
+			"Mocking frameworks must remain test-only: " + mockingLibraries.joinToString { it["purl"].toString() }
+		}
 		val incomplete = components.filter { dependency ->
 			dependency["group"].toString().isBlank() || dependency["name"].toString().isBlank() ||
 				dependency["version"].toString().isBlank() || dependency["purl"].toString().isBlank() ||

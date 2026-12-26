@@ -6,6 +6,7 @@ import org.fit4j.annotation.FixtureForFIT;
 import org.fit4j.annotation.IT;
 import org.fit4j.async.AsyncProbe;
 import org.fit4j.async.AsyncTestSupport;
+import org.fit4j.async.EnableFit4jAsync;
 import org.fit4j.kafka.KafkaMessageTracker;
 import org.fit4j.mock.MockResponseProvider;
 import org.fit4j.postgres.EmbeddedPostgresServer;
@@ -40,6 +41,14 @@ class StableApiJavaCompilationFixture {
         return probe.verifyFuture(() -> invocation.call()).getResult();
     }
 
+    Throwable verifyAsyncFailure(AsyncTestSupport async, Callable<CompletableFuture<String>> invocation) {
+        return async.<String>probe().verifyFailure(invocation).getCause();
+    }
+
+    void verifyNotification(AsyncTestSupport async, Runnable send) {
+        async.<Void>probe().verifyFireAndForget(send);
+    }
+
     String answer(AsyncProbe<String> probe, Throwable failure) {
         return failure == null ? probe.holdReturning("processed") : probe.holdThrowing(failure);
     }
@@ -70,5 +79,6 @@ class StableApiJavaCompilationFixture {
 }
 
 @IT
+@EnableFit4jAsync(executors = {"notificationExecutor"})
 class StableItJavaCompilationFixture {
 }

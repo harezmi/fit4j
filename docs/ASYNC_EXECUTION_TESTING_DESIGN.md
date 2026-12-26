@@ -1,6 +1,6 @@
 # fit4j — Async Execution Testing Support
 
-**Status** — Steps 1–20 provide automatic tracking for selected executors and JUnit finalization for FIT tests, `AsyncProbe.verifyFireAndForget()`, `AsyncTestSupport.probe()`, `AsyncProbe.verifyFuture()`, `AsyncProbe.verifyFailure()` and explicit worker context propagation via `AsyncTestSupport.taskDecorator()`. Use `@EnableFit4jAsync` or `fit4j.async.enabled=true` in an `@IT` or `@FIT` context.
+**Status** — Steps 1–21 provide automatic tracking for selected executors and JUnit finalization for FIT tests, `AsyncProbe.verifyFireAndForget()`, `AsyncTestSupport.probe()`, `AsyncProbe.verifyFuture()`, `AsyncProbe.verifyFailure()` and explicit worker context propagation via `AsyncTestSupport.taskDecorator()`. Use `@EnableFit4jAsync` or `fit4j.async.enabled=true` in an `@IT` or `@FIT` context.
 
 ## 1. Scope and architecture
 
@@ -414,6 +414,19 @@ Keep the public types and enabling annotation in `org.fit4j.async`. Keep Spring 
 
 Follow [API surface](API_SURFACE.md) and [compatibility](../COMPATIBILITY.md). Maintain Java 17 bytecode and runtime compatibility, including thread ID access. Review the `apiDump` diff and run `apiCheck` with each public change. Check Java and Kotlin source usage early. Document supported annotation defaults, properties, injectable types and stability before release. Keep implementation types out of the baseline.
 
+### Library compatibility checks (step 21)
+
+Run the library checks on both supported test runtimes with the Java 25 build toolchain.
+
+```bash
+./gradlew clean check -PtestJavaVersion=17
+./gradlew clean check -PtestJavaVersion=25
+```
+
+The [Java](../src/test/java/org/fit4j/api/StableApiJavaCompilationFixture.java) and [Kotlin](../src/test/kotlin/org/fit4j/api/StableApiKotlinCompilationFixture.kt) compilation fixtures cover explicit executor selection, future results, exceptional completion and fire-and-forget calls. [StableAnnotationContractTest](../src/test/kotlin/org/fit4j/api/StableAnnotationContractTest.kt) checks the empty executor array default separately from the binary API signatures.
+
+The [Gradle checks](../build.gradle.kts) compare the public API baseline, verify Java 17 class files and packaged async entry points, and check Maven and Gradle publication metadata. Runtime SBOM verification rejects MockK and Mockito dependencies, including transitive ones. External candidate builds are covered in step 22.
+
 ## 11. Test strategy
 
 [AsyncActivationTest](../src/test/kotlin/org/fit4j/async/AsyncActivationTest.kt) checks deactivation, the integration-test marker, custom support, bean roles, scope, parent exclusion and explicit selection. [AsyncActivationFIT](../src/test/kotlin/org/fit4j/async/AsyncActivationFIT.kt) verifies property-based discovery in a full FIT context.
@@ -498,7 +511,7 @@ The H2 lifecycle test in section 8 covers successful completion of nested work b
 
 ### Phase 4 — Stabilization
 
-- [ ] 21. Run full API, dependency and compatibility checks.
+- [x] 21. Run full API, dependency and compatibility checks.
 - [ ] 22. Verify Java and Kotlin examples through external consumers.
 - [ ] 23. Update the English guide, README, compatibility inventory, diagrams and test links.
 - [ ] 24. Run the shared contracts against the reference POC after resolving platform compatibility separately.
