@@ -68,13 +68,25 @@ internal class DefaultAsyncProbe<T>(
         return AsyncFailure(cause, checkNotNull(callerThread), entered.join())
     }
 
-    private fun verify(invocation: Callable<CompletableFuture<T>>): Result<T> {
-        check(used.compareAndSet(false, true)) { "An async probe can only be verified once" }
-        val start = System.nanoTime()
+    override fun verifyFireAndForget(invocation: Runnable) {
+        verifyOnce { start ->
+            gate.use { invokeAndVerifyAsyncExecution(start) { invocation.run() } }
+        }
+    }
 
+    private fun verify(invocation: Callable<CompletableFuture<T>>): Result<T> = verifyOnce { start ->
+        val future = gate.use {
+            invokeAndVerifyAsyncExecution(start) {
+                checkNotNull(invocation.call()) { "Service invocation returned a null future" }
+            }.also(::checkPending)
+        }
+        awaitCompletion(future, start)
+    }
+
+    private fun <R> verifyOnce(verification: (Long) -> R): R {
+        check(used.compareAndSet(false, true)) { "An async probe can only be verified once" }
         try {
-            val future = gate.use { invokeAndVerifyAsyncExecution(invocation, start) }
-            return awaitCompletion(future, start)
+            return verification(System.nanoTime())
         } catch (ex: ExecutionException) {
             // Only the outer invocation can fail here. The service future is handled separately.
             throw ExecutionException("Service invocation failed synchronously", ex.serviceCause())
@@ -122,13 +134,10 @@ internal class DefaultAsyncProbe<T>(
         )
     }
 
-    private fun invokeAndVerifyAsyncExecution(
-        invocation: Callable<CompletableFuture<T>>,
-        start: Long,
-    ): CompletableFuture<T> {
+    private fun <R> invokeAndVerifyAsyncExecution(start: Long, invocation: () -> R): R {
         val returned = caller.submit {
             callerThread = currentThreadInfo()
-            checkNotNull(invocation.call()) { "Service invocation returned a null future" }
+            invocation()
         }
         returned.whenComplete { _, failure ->
             if (failure != null) entered.completeExceptionally(failure)
@@ -144,7 +153,7 @@ internal class DefaultAsyncProbe<T>(
             }
             throw timeoutFailure(message, ex)
         }
-        val serviceFuture = try {
+        return try {
             returned.awaitUntilDeadline(start)
         } catch (ex: TimeoutException) {
             throw timeoutFailure(
@@ -154,6 +163,9 @@ internal class DefaultAsyncProbe<T>(
                 worker,
             )
         }
+    }
+
+    private fun checkPending(serviceFuture: CompletableFuture<T>) {
         check(!serviceFuture.isDone) {
             val state = when {
                 serviceFuture.isCancelled -> "cancelled"
@@ -162,7 +174,6 @@ internal class DefaultAsyncProbe<T>(
             }
             "Future completed while the business operation was held (state: $state)"
         }
-        return serviceFuture
     }
 
     @Suppress("DEPRECATION") // Thread.threadId() is unavailable on Java 17.

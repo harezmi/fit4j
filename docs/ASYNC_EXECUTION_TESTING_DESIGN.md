@@ -1,6 +1,6 @@
 # fit4j — Async Execution Testing Support
 
-**Status** — Steps 1–14 provide `AsyncTestSupport.probe()`, `AsyncProbe.verifyFuture()`, `AsyncProbe.verifyFailure()` and explicit worker context propagation via `AsyncTestSupport.taskDecorator()`. Use `@EnableFit4jAsync` or `fit4j.async.enabled=true` in an `@IT` or `@FIT` context.
+**Status** — Steps 1–17 provide opt-in task tracking, `AsyncProbe.verifyFireAndForget()`, `AsyncTestSupport.probe()`, `AsyncProbe.verifyFuture()`, `AsyncProbe.verifyFailure()` and explicit worker context propagation via `AsyncTestSupport.taskDecorator()`. Use `@EnableFit4jAsync` or `fit4j.async.enabled=true` in an `@IT` or `@FIT` context.
 
 ## 1. Scope and architecture
 
@@ -100,7 +100,7 @@ assertSame(expected, execution.getResult());
 
 ### Failure semantics
 
-Both verification methods consume the probe and apply the same thread, caller-return and pending-future checks. Only exceptional completion of the service future after these checks can produce an `AsyncFailure`. Inspect `cause` to verify the expected application error. Its cause chain is preserved.
+Both future verification methods consume the probe and apply the same thread, caller-return and pending-future checks. Only exceptional completion of the service future after these checks can produce an `AsyncFailure`. Inspect `cause` to verify the expected application error. Its cause chain is preserved.
 
 | Observation | `verifyFailure` outcome |
 |---|---|
@@ -156,6 +156,7 @@ interface AsyncProbe<T> {
     fun holdThrowing(exception: Throwable): T
     fun verifyFuture(invocation: Callable<CompletableFuture<T>>): AsyncExecution<T>
     fun verifyFailure(invocation: Callable<CompletableFuture<T>>): AsyncFailure
+    fun verifyFireAndForget(invocation: Runnable)
 }
 
 class AsyncThreadInfo internal constructor(val id: Long, val name: String)
@@ -304,6 +305,21 @@ A worker can enter or exit before the submission returns. Only a record still in
 
 For `submit`, a delegating `Future` observes successful calls to `cancel` and forwards the interruption flag. For `submitCompletable`, a completion callback observes cancellation on the original future. Cancellation and worker entry synchronize on the same record. Once running, the task retains its pending status until exit even when the caller already sees a cancelled future. Submission failures propagate unchanged. Test finalization and waiting remain separate steps.
 
+### Fire-and-forget verification (step 17)
+
+For a Kotlin `Unit` or Java `void` shell, pass a `Runnable` to `verifyFireAndForget`. Choose the probe type to match the controlled core's return value. The probe consumes one invocation, verifies core entry on a different thread and requires the caller to return while the core is held. It releases the core on every exit. The same deadline, inline execution checks and synchronous failure diagnostics apply as for future verification.
+
+```kotlin
+val probe = async.probe<NotificationResult>()
+every { processor.process(123L) } answers { probe.holdReturning(NotificationResult(true)) }
+probe.verifyFireAndForget { service.sendNotification(123L) }
+verify(exactly = 1) { processor.process(123L) }
+```
+
+In Java, use `probe.verifyFireAndForget(() -> service.sendNotification(123L))`. No task tracking is required. Verification returns without awaiting the worker's outcome. Use `verifyFuture` or `verifyFailure` for future-returning shells.
+
+[FireAndForgetIT](../src/test/kotlin/org/fit4j/async/FireAndForgetIT.kt) uses `holdThrowing` and checks the original failure after the single worker has processed it. Spring routes an annotated void method's exception to the application's `AsyncUncaughtExceptionHandler`. The programmatic shell catches it inside `execute` and invokes its own handler. The probe installs no handler and makes no assertion about error delivery.
+
 ### Planned finalization
 
 [Fit4JTestExtension](../src/main/kotlin/org/fit4j/context/Fit4JTestExtension.kt) checks failed calls on normal and exceptional paths. When tracking is enabled, share a single finalization operation across those paths. Preserve the original test failure and attach subsequent failures as suppressed.
@@ -322,20 +338,6 @@ Verify the actual order of JUnit callbacks, Spring's database cleanup via `@Afte
 - Register children before parents finish. Make the zero-task check and closure atomic with respect to registration.
 - Report outstanding work after timeout. Never reopen a closed scope. Identity isolation cannot undo late writes to external systems.
 - Preserve the application's `AsyncUncaughtExceptionHandler`. A programmatic shell may consume a failure through its own handler. Test that handler explicitly. Do not double-report expected exceptional completion.
-
-Proposed later usage:
-
-```kotlin
-val probe = async.probe<Unit>()
-every { processor.process(123L) } answers {
-    probe.holdReturning(Unit)
-    NotificationResult(true)
-}
-probe.verifyFireAndForget { service.sendNotification(123L) }
-verify(exactly = 1) { processor.process(123L) }
-```
-
-The probe observes core entry. Tracking covers the rest of the shell. Any future executor selection assertion must use an actual executor record.
 
 ## 9. Diagnostics
 
@@ -431,7 +433,7 @@ Link the user guide to actual test methods as they land.
 
 - [x] 15. Define supported submission paths and associate task records with execution state.
 - [x] 16. Track submission, queueing, cancellation requests and physical completion.
-- [ ] 17. Add fire-and-forget verification and test both error-routing models.
+- [x] 17. Add fire-and-forget verification and test both error-routing models.
 - [ ] 18. Integrate once-only finalization with JUnit and verify database cleanup and scope ordering.
 - [ ] 19. Report pending tasks and timeouts without masking the primary failure.
 - [ ] 20. Verify nested tasks, atomic closure, cancellation and rejection.

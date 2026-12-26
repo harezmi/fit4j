@@ -17,6 +17,11 @@ internal interface TestProcessor {
 
 internal open class AnnotatedAsyncService(private val processor: TestProcessor) {
 
+    @Async("fixtureWorker")
+    open fun send(id: Long) {
+        processor.process(id)
+    }
+
     @Async
     open fun submitOnDefault(id: Long): CompletableFuture<String> =
         CompletableFuture.completedFuture(processor.process(id))
@@ -36,6 +41,16 @@ internal class ExecutorBasedAsyncService(
 ) {
     fun submit(id: Long): CompletableFuture<String> =
         executor.submitCompletable(Callable { processor.process(id) })
+
+    fun send(id: Long, onFailure: (Long, Exception) -> Unit) {
+        executor.execute {
+            try {
+                processor.process(id)
+            } catch (failure: Exception) {
+                onFailure(id, failure)
+            }
+        }
+    }
 
     fun submitUppercase(id: Long): CompletableFuture<String> =
         submit(id).thenApply { it.uppercase() }

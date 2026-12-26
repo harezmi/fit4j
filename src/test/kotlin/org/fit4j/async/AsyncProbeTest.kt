@@ -203,6 +203,34 @@ internal class AsyncProbeTest @Autowired constructor(
     }
 
     @Test
+    fun `fire and forget should reject inline execution and consume the probe`() {
+        val probe = async.probe<String>()
+        every { processor.process(42L) } answers { probe.holdReturning("sent") }
+
+        val failure = assertThrows(IllegalStateException::class.java) {
+            probe.verifyFireAndForget { processor.process(42L) }
+        }
+
+        assertTrue(failure.message.orEmpty().contains("ran inline on the caller thread"))
+        assertThrows(IllegalStateException::class.java) { probe.verifyFuture { annotated.submit(42L) } }
+        verify(exactly = 1) { processor.process(42L) }
+    }
+
+    @Test
+    fun `fire and forget should reject a blocking caller and release the worker`() {
+        val probe = async.probe<String>(Duration.ofSeconds(1))
+        val returned = CompletableFuture<String>()
+        every { processor.process(42L) } answers { probe.holdReturning("sent") }
+
+        val failure = assertThrows(IllegalStateException::class.java) {
+            probe.verifyFireAndForget { returned.complete(programmatic.submit(42L).join()) }
+        }
+
+        assertTrue(failure.message.orEmpty().contains("caller did not return"))
+        assertEquals("sent", returned.get(5, SECONDS))
+    }
+
+    @Test
     fun `should reject inline execution`() {
         val probe = async.probe<String>()
         every { processor.process(42L) } answers { probe.holdReturning("processed") }
