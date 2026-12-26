@@ -15,7 +15,12 @@
     * [Add the Library Dependency](../README.md#add-the-library-dependency)
     * [Create a Test Class](#create-a-test-class)
     * [Add the Necessary Configuration for Your Test Class](#add-the-necessary-configuration-for-your-test-class)
-- [What is @IT Annotation? What is It Used For?](#what-is-integrationtest-annotation-what-is-it-used-for)
+- [What is @IT Annotation? What is It Used For?](#what-is-it-annotation-what-is-it-used-for)
+- [Testing async execution](#testing-async-execution)
+  - [Verify a future-returning shell](#verify-a-future-returning-shell)
+  - [Verify failure and fire-and-forget behavior](#verify-failure-and-fire-and-forget-behavior)
+  - [Select workers and propagate the execution ID](#select-workers-and-propagate-the-execution-id)
+  - [Wait for tracked work before cleanup](#wait-for-tracked-work-before-cleanup)
 - [How to Define Request-Response Trainings for External Services?](#how-to-define-request-response-trainings-for-external-services)
     * [Define Request-Response Trainings for External gRPC Endpoints](#define-request-response-trainings-for-external-grpc-endpoints)
         + [How the gRPC Communication is Redirected to the Mock gRPC Server?](#how-the-grpc-communication-is-redirected-to-the-mock-grpc-server)
@@ -324,17 +329,12 @@ and verify them, verify the interactions with the external systems, published me
 
 # What is @IT Annotation? What is It Used For?
 
-As we said before FIT tests are actually integration tests, so this library's features are basically
-founded on top of typical integration test concepts. `@IT` annotation serves as a base annotation which
-enables some basic configuration and beans which are necessary for any kind of integration tests you already write in your
-services, such as configuring gRPC server as in process mode, enabling declarative testcontainer support etc. Our
-`@FIT` annotation already inherits from `@IT` annotation as well. You can also use this annotation
-in your already existing integration tests in order to get rid of verbose configurations you already made. Those tests are
-typically more fine-grained tests compared to FIT tests in terms of the functionality they verify, such as verifying
-only service - repository, or controller - service layer integrations etc.
+Use `@IT` for focused Spring integration tests, such as verifying how a service uses its repository.
+`@IT` and `@FIT` are separate annotations. Both activate the test profile. Choose `@FIT` when you need
+the per-test execution scope and lifecycle managed by `Fit4JTestExtension`.
 
 ```kotlin
-import org.fit4j.IntegrationTest
+import org.fit4j.annotation.IT
 import org.junit.jupiter.api.Test
 
 @IT
@@ -356,6 +356,111 @@ tests:
 * enabling declarative test container support if `@Testcontainers` annotation is available. Look at the related section for further info about declarative test containers support
 * exposing embedded dynamo db as a bean if `@EmbeddedDynamoDB` annotation is available
 * registering a `DatabaseTestSupport` bean (H2/MySQL/PostgreSQL) when a `DataSource` is present. Automatic post-test cleanup defaults to off for `@IT` (`fit4j.dbcleanup.enabled=false`); `@FIT` turns it on (`fit4j.dbcleanup.enabled=true`). Override with `fit4j.dbcleanup.enabled` as needed.
+
+# Testing async execution
+
+Available from FIT4J 1.1. Add `org.fit4j.async.EnableFit4jAsync` to an `@IT` or `@FIT` class, or set `fit4j.async.enabled=true` in its test configuration. Async support is off by default. Your application still supplies its executors and enables Spring `@Async` where needed.
+
+| What do you want to verify? | How to test it |
+|---|---|
+| Business rules | Call the Business Core directly and assert the outcome. |
+| The Execution Shell returns while the core is still working | Use the real Spring proxy or programmatic shell with a fake or mocked core and an `AsyncProbe`. |
+| A real worker can use HTTP or gRPC stubs | Use `@FIT` with a selected worker and the real core. Assert the response or interaction. |
+| Background work finishes before FIT cleanup | Leave tracking enabled. Use a separate assertion for the business effect. |
+
+## Verify a future-returning shell
+
+Inject `org.fit4j.async.AsyncTestSupport` and create one probe per invocation. Give the shell a processor that calls `holdReturning` when the worker enters the core. The probe releases the worker after it sees the caller return a pending future. No mocking library is required.
+
+This Java example runs inside an `@FIT` class annotated with `@EnableFit4jAsync(executors = {"applicationTaskExecutor"})`. The [complete Java test](../verification/consumers/gradle/java-consumer/src/test/java/example/AsyncJavaConsumerTest.java#L26) includes imports and Spring injection.
+
+```java
+private record Notifications(AsyncTaskExecutor executor, LongFunction<String> processor) {
+    CompletableFuture<String> send(long id) {
+        return executor.submitCompletable(() -> processor.apply(id));
+    }
+}
+
+@Test
+void verifiesProgrammaticSubmission(
+        @Autowired AsyncTestSupport async,
+        @Autowired @Qualifier("applicationTaskExecutor") AsyncTaskExecutor executor) {
+    AsyncProbe<String> probe = async.probe(Duration.ofSeconds(5));
+    Notifications service = new Notifications(executor, id -> probe.holdReturning("sent " + id));
+
+    AsyncExecution<String> execution = probe.verifyFuture(() -> service.send(42L));
+
+    assertEquals("sent 42", execution.getResult());
+    assertNotEquals(execution.getCaller().getId(), execution.getWorker().getId());
+}
+```
+
+The caller is a dedicated FIT4J thread that invokes the shell. The worker runs the processor. The test thread coordinates both. See the [thread sequence](ARCHITECTURE.md#async-probe-coordination). For Spring `@Async`, inject the proxied service so that calls cross the real async boundary.
+
+`verifyFuture` returns the service future's value, including any transformation by the shell. A successful null completion is valid for `AsyncProbe<Void>` or a nullable Kotlin type. Returning a null future fails verification. To check arguments or invocation counts, use your fake or mock.
+
+## Verify failure and fire-and-forget behavior
+
+The [Kotlin consumer](../verification/consumers/gradle/kotlin-consumer/src/test/kotlin/example/AsyncKotlinConsumerTest.kt) injects a Spring `@Async` service and a fake processor. To check exceptional completion, configure the processor to throw after release.
+
+```kotlin
+val probe = async.probe<String>()
+val failure = IllegalStateException("Notification failed")
+processor.process = { probe.holdThrowing(failure) }
+
+val execution = probe.verifyFailure { service.send(42L) }
+
+assertSame(failure, execution.cause)
+```
+
+`verifyFailure` expects the service future to fail after the core is released. A synchronous exception, a rejected submission, cancellation or a verification timeout fails the check. Each verification consumes the probe, even when it fails.
+
+For a Kotlin `Unit` or Java `void` shell, choose the probe type to match the processor's return type. Here the processor returns a string. The test observes that string separately because `verifyFireAndForget` returns after releasing the core.
+
+```kotlin
+val probe = async.probe<String>()
+val sent = CompletableFuture<String>()
+processor.process = { id -> probe.holdReturning("sent $id").also { sent.complete(it) } }
+
+probe.verifyFireAndForget { service.sendAndForget(73L) }
+
+assertEquals("sent 73", sent.get(5, TimeUnit.SECONDS))
+```
+
+Check error delivery through the application's own handler. See [Spring's uncaught exception handler](../src/test/kotlin/org/fit4j/async/FireAndForgetIT.kt#L60), [programmatic error handling](../src/test/kotlin/org/fit4j/async/FireAndForgetIT.kt#L75) and the [Java Maven example](../verification/consumers/maven/src/test/java/example/AsyncMavenConsumerTest.java#L23).
+
+## Select workers and propagate the execution ID
+
+With `@EnableFit4jAsync` alone, FIT4J discovers local singleton `ThreadPoolTaskExecutor` beans with Spring's application role. Parent-context beans, prototypes and beans marked as support or infrastructure are excluded from discovery. Framework beans sometimes use the application role too. To limit coverage to specific workers, list their bean names.
+
+```kotlin
+@FIT
+@EnableFit4jAsync(executors = ["notificationExecutor", "auditExecutor"])
+class PaymentNotificationFIT
+```
+
+A nonempty annotation list takes precedence over `fit4j.async.executors`. An empty list falls back to the property, then to discovery. Explicit names must resolve to local `ThreadPoolTaskExecutor` beans. If discovery finds no eligible executor, probes remain available.
+
+Selected workers always capture the submitting execution ID and restore the previous ID on exit. In a FIT, this lets a worker [resolve a trained HTTP response](../src/test/kotlin/org/fit4j/async/AsyncHttpFIT.kt#L38) and [report untrained calls](../src/test/kotlin/org/fit4j/async/AsyncHttpFIT.kt#L55) to the originating test. The application owns transaction, security and MDC propagation. FIT4J preserves the executor's existing task decorator.
+
+Automatic integration covers `execute`, `submit` and `submitCompletable` through the Spring bean, including calls from `@Async`. Native pool access, unmanaged threads and the common pool bypass this integration. For a worker outside the selection that supports a Spring task decorator, install `async.taskDecorator()` before initialization. Use `CompositeTaskDecorator` to combine it with existing decoration. Manual decoration carries the ID only.
+
+## Wait for tracked work before cleanup
+
+In a tracked `@FIT`, FIT4J waits after the test method returns, before failed-call verification, user `@AfterEach`, scope disposal and database cleanup. The wait includes [children submitted by active tasks](../src/test/kotlin/org/fit4j/async/AsyncFinalizationFIT.kt#L43). Submit work before finalization closes registration. An `@IT` alone provides probes without this JUnit finalization step.
+
+If you need an effect **inside the test method**, wait for the relevant future or observable result before asserting it. The cleanup wait happens later. Cancelling a running future leaves the task pending until its body exits. A timeout reports [outstanding tasks](../src/test/kotlin/org/fit4j/async/AsyncTaskTimeoutFIT.kt#L41) and leaves application work running. If the test already failed, inspect its [suppressed exceptions](../src/test/kotlin/org/fit4j/async/AsyncTaskTimeoutFIT.kt#L91).
+
+Tracking supports the standard JDK `AbortPolicy` and `CallerRunsPolicy`. With a full pool, caller-runs execution can complete inline and fail a probe's thread check. During shutdown, the policy can silently discard work and leave its future incomplete. FIT4J records that rejection. Use bounded waits on application futures. For discard or custom policies, narrow the selection or set `fit4j.async.tracking.enabled=false` to keep propagation without tracking.
+
+| Symptom | What to check |
+|---|---|
+| [Inline execution](../src/test/kotlin/org/fit4j/async/AsyncProbeTest.kt#L234) | Check proxy activation, self-invocation and caller-runs saturation. |
+| [Caller blocked](../src/test/kotlin/org/fit4j/async/AsyncProbeTest.kt#L246) | Look for `join()` or `get()` inside the shell. |
+| [Premature completion](../src/test/kotlin/org/fit4j/async/AsyncProbeTest.kt#L260) | Check that the returned future represents the submitted work. |
+| [No core entry](../src/test/kotlin/org/fit4j/async/AsyncProbeTest.kt#L306) | Check fake arguments, executor selection and queue capacity. |
+
+See the [configuration reference](#fit4j-configuration-properties) for timeout budgets and defaults.
 
 # How to Define Request-Response Trainings for External Services?
 
@@ -1766,6 +1871,13 @@ The FIT4J library exposes and uses various configuration properties starting wit
 | `fit4j.testClass.simpleName`                                   | String | *Auto-set* | Simple name of the current test class. Set automatically when using `@IT` or `@FIT` annotations. |
 | `fit4j.testClass.isIntegrationTest`                            | Boolean | `true` | Flag indicating that the test class is an integration test. Set automatically when using `@IT` annotation. |
 | `fit4j.testClass.isFunctionalIntegrationTest`                  | Boolean | `true` | Flag indicating that the test class is a functional integration test. Set automatically when using `@FIT` annotation. |
+| **[Async execution](#testing-async-execution)** |
+| `fit4j.async.enabled` | Boolean | `false` | Enables async support in an IT or FIT. `@EnableFit4jAsync` also enables it independently of this flag. |
+| `fit4j.async.executors` | String list | Automatic discovery | Comma-separated worker bean names. A nonempty annotation list takes precedence. |
+| `fit4j.async.timeout` | Duration | `5s` | Shared budget for caller return, core entry and future completion. Override with `probe(Duration)`. |
+| `fit4j.async.probe-release-timeout` | Duration | `15s` | Safety limit for a held worker. The effective limit is at least the probe timeout plus one second. |
+| `fit4j.async.tracking.enabled` | Boolean | `true` | Tracks tasks on selected executors in an async-enabled FIT. Disabling tracking preserves execution ID propagation. |
+| `fit4j.async.tracking.await-timeout` | Duration | `10s` | Shared wait budget for all pending tasks during FIT finalization. |
 | **MockWebServer Properties**                                   |
 | `fit4j.mockWebServer.host`                                     | String | *Auto-set* | Hostname of the MockWebServer instance. Set automatically when HTTP mocking is enabled. |
 | `fit4j.mockWebServer.port`                                     | Integer | *Auto-set* | Port number of the MockWebServer instance. Set automatically when HTTP mocking is enabled. |

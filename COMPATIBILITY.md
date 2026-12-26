@@ -57,6 +57,7 @@ tests, and dependency upgrades for that feature.
 
 | Feature or surface | Status | 1.x contract |
 |---|---|---|
+| [Async execution testing](docs/USER_GUIDE.md#testing-async-execution) (since 1.1) | Stable API | `org.fit4j.async` exposes `@EnableFit4jAsync`, `AsyncTestSupport`, `AsyncProbe`, `AsyncExecution`, `AsyncFailure` and `AsyncThreadInfo`. The documented `fit4j.async.*` properties and defaults are covered. Executor instrumentation and tracking internals are private implementation details. |
 | `@FIT`, `@IT`, `@FixtureForFIT` and JUnit integration | Stable API | Annotation names, targets, documented attributes, defaults, and lifecycle behavior are covered. |
 | Programmatic and declarative fixtures | Stable API | Public builders plus the documented `fit4j-fixtures.yml` structure and matching rules are covered. |
 | HTTP mocking, tracing, and HTTP DSL | Stable API | Documented DSL entry points, request/response models, extension interfaces, and behavior are covered. |
@@ -115,6 +116,10 @@ If experimental APIs are introduced later, they must be explicitly documented an
 a 1.x minor release without the stable deprecation window. Internal implementation can change in any release.
 
 ## Concurrency and process model
+
+An individual FIT can submit concurrent work to selected Spring `ThreadPoolTaskExecutor` beans.
+Tracking supports `AbortPolicy` and `CallerRunsPolicy`. A task that runs inline under saturation
+is still tracked, but fails a probe that requires a distinct worker. Direct native pool submissions bypass tracking.
 
 JUnit parallel execution of `@FIT`/`@IT` classes or methods inside one JVM is unsupported because FIT4J still
 has context-associated shared state. Tests must execute sequentially within each test JVM. Multiple isolated

@@ -1,6 +1,6 @@
 # fit4j — Async Execution Testing Support
 
-**Status** — Steps 1–22 provide automatic tracking for selected executors and JUnit finalization for FIT tests, `AsyncProbe.verifyFireAndForget()`, `AsyncTestSupport.probe()`, `AsyncProbe.verifyFuture()`, `AsyncProbe.verifyFailure()` and explicit worker context propagation via `AsyncTestSupport.taskDecorator()`. Use `@EnableFit4jAsync` or `fit4j.async.enabled=true` in an `@IT` or `@FIT` context.
+**Status** — Steps 1–23 provide automatic tracking for selected executors and JUnit finalization for FIT tests, `AsyncProbe.verifyFireAndForget()`, `AsyncTestSupport.probe()`, `AsyncProbe.verifyFuture()`, `AsyncProbe.verifyFailure()` and explicit worker context propagation via `AsyncTestSupport.taskDecorator()`. Use `@EnableFit4jAsync` or `fit4j.async.enabled=true` in an `@IT` or `@FIT` context.
 
 ## 1. Scope and architecture
 
@@ -525,7 +525,7 @@ The H2 lifecycle test in section 8 covers successful completion of nested work b
 
 - [x] 21. Run full API, dependency and compatibility checks.
 - [x] 22. Verify Java and Kotlin examples through external consumers.
-- [ ] 23. Update the English guide, README, compatibility inventory, diagrams and test links.
+- [x] 23. Update the [English guide](USER_GUIDE.md#testing-async-execution), README, compatibility inventory, [diagrams](ARCHITECTURE.md#async-probe-coordination) and test links.
 - [ ] 24. Run the shared contracts against the reference POC after resolving platform compatibility separately.
 
 Build fixtures on fit4j's supported Spring Boot 4.1.0 and Kotlin 2.3.21 baseline. The inspected POC uses Spring Boot 4.2.1 and Kotlin 2.4.21. Do not infer support for those lines from a POC run or upgrade fit4j implicitly.
