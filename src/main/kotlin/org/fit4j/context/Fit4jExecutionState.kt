@@ -1,9 +1,9 @@
 package org.fit4j.context
 
-import org.fit4j.async.internal.AsyncTaskRecord
+import org.fit4j.async.internal.AsyncTaskTracker
 import org.springframework.context.ApplicationContext
 import java.lang.reflect.Method
-import java.util.concurrent.ConcurrentLinkedQueue
+import java.time.Duration
 import java.util.concurrent.CopyOnWriteArrayList
 
 /**
@@ -17,5 +17,7 @@ class Fit4jExecutionState(
     var applicationContext: ApplicationContext? = null,
     val failedCalls: CopyOnWriteArrayList<FailedCall> = CopyOnWriteArrayList(),
 ) {
-    internal val asyncTasks by lazy { ConcurrentLinkedQueue<AsyncTaskRecord>() }
+    internal var asyncAwaitTimeout: Duration? = null
+    internal val asyncTracker by lazy { AsyncTaskTracker() }
+    internal val asyncTasks get() = asyncTracker.tasks
 }

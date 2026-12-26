@@ -1,6 +1,6 @@
 # fit4j — Async Execution Testing Support
 
-**Status** — Steps 1–17 provide opt-in task tracking, `AsyncProbe.verifyFireAndForget()`, `AsyncTestSupport.probe()`, `AsyncProbe.verifyFuture()`, `AsyncProbe.verifyFailure()` and explicit worker context propagation via `AsyncTestSupport.taskDecorator()`. Use `@EnableFit4jAsync` or `fit4j.async.enabled=true` in an `@IT` or `@FIT` context.
+**Status** — Steps 1–18 provide automatic tracking for selected executors and JUnit finalization for FIT tests, `AsyncProbe.verifyFireAndForget()`, `AsyncTestSupport.probe()`, `AsyncProbe.verifyFuture()`, `AsyncProbe.verifyFailure()` and explicit worker context propagation via `AsyncTestSupport.taskDecorator()`. Use `@EnableFit4jAsync` or `fit4j.async.enabled=true` in an `@IT` or `@FIT` context.
 
 ## 1. Scope and architecture
 
@@ -40,7 +40,7 @@ The pending check is a snapshot. It cannot prove a causal relationship between a
 
 1. A single-use probe coordinates the caller and a controlled core invocation.
 2. Execution ID propagation lets real workers use fit4j without a probe.
-3. Optional task tracking supports completion checks for fire-and-forget work in a later delivery.
+3. Discovered and explicitly selected executors enable tracking by default. FIT finalization waits for their tracked work.
 
 Ship the first two capabilities together. Reactive streams, coroutines, scheduling, distributed messaging, retries, transaction propagation and load testing remain outside this scope. Preserve sequential FIT/IT execution within each JVM.
 
@@ -213,11 +213,11 @@ Accept either event order. Test ordering through observable shell behavior witho
 
 ## 6. Execution ID propagation
 
-The fit4j caller automatically captures the submitting thread's execution ID. For manual propagation, install `async.taskDecorator()` when configuring that executor in the test context. The [decorator](../src/main/kotlin/org/fit4j/async/internal/Fit4jTaskDecorator.kt) captures the ID on each submission, including submissions made directly without a probe. Section 7 describes automatic propagation by bean name.
+The fit4j caller automatically captures the submitting thread's execution ID. For manual propagation, install `async.taskDecorator()` when configuring that executor in the test context. The [decorator](../src/main/kotlin/org/fit4j/async/internal/Fit4jTaskDecorator.kt) captures the ID on each submission, including submissions made directly without a probe. Section 7 describes automatic discovery and explicit selection. Use manual decoration only for workers outside that selection.
 
 ```kotlin
 @Bean
-fun notificationExecutor(async: AsyncTestSupport) = ThreadPoolTaskExecutor().apply {
+fun notificationExecutor(async: AsyncTestSupport) = SimpleAsyncTaskExecutor().apply {
     setTaskDecorator(async.taskDecorator())
 }
 ```
@@ -248,12 +248,26 @@ Spring Boot discovers [TestAsyncAutoConfiguration](../src/main/kotlin/org/fit4j/
 |---|---|---|
 | Ordinary Spring Boot application | Any value | No fit4j async beans |
 | `@IT` or `@FIT` | Missing or false | No fit4j async beans |
-| `@IT` or `@FIT` | True | One support bean and a dedicated caller pool |
+| `@IT` or `@FIT` | True | One support bean, a dedicated caller pool and automatic worker discovery |
 | `@IT` or `@FIT` with a custom `AsyncTestSupport` | True | Keep the custom bean and skip the default caller pool |
 
 The table assumes no annotation. `org.fit4j.async.EnableFit4jAsync` on an integration test enables the same configuration even when the flag is false. A custom support bean also disables automatic executor wrapping. The application still owns its worker executors and Spring `@Async` activation.
 
-### Executor selection and timeouts
+### Executor discovery and selection
+
+```kotlin
+@FIT
+@EnableFit4jAsync
+class PaymentNotificationFIT
+```
+
+With no executor names configured, [AsyncExecutorPostProcessor](../src/main/kotlin/org/fit4j/async/internal/AsyncExecutorPostProcessor.kt) selects each local `ThreadPoolTaskExecutor` as Spring initializes it. The merged bean definition must be a singleton with `BeanDefinition.ROLE_APPLICATION`. This includes Spring Boot's `applicationTaskExecutor` when it uses that type. Spring continues to route default and qualified `@Async` calls. Discovery does not eagerly instantiate beans or create an application worker.
+
+Parent-context beans, prototypes, `ROLE_SUPPORT` and `ROLE_INFRASTRUCTURE` definitions are outside automatic discovery. The private caller pool is not an executor bean. Framework components can also use the default application role. To limit coverage, supply local bean names as shown below. Explicit selection replaces discovery and can include support or infrastructure beans. Unknown names and unsupported types fail startup. If discovery finds no eligible worker, probes remain available.
+
+All selected executors propagate the execution ID. This applies to both annotation and property activation. To disable tracking while keeping propagation, set `fit4j.async.tracking.enabled=false`.
+
+### Explicit selection and timeouts
 
 ```kotlin
 @FIT
@@ -264,17 +278,14 @@ class PaymentServiceIT
 ```properties
 fit4j.async.timeout=5s
 fit4j.async.probe-release-timeout=15s
-fit4j.async.context-propagation.enabled=true
 fit4j.async.executors=notificationExecutor
 ```
 
-In Java, use `@EnableFit4jAsync(executors = {"notificationExecutor"})`. A nonempty annotation list overrides `fit4j.async.executors`. An empty list falls back to the property. With neither list configured, only the probe and manual decorator are available. Spring Test discovers `AsyncContextCustomizerFactory` through `META-INF/spring.factories`. For annotated IT and FIT classes, `AsyncContextCustomizer` applies the annotation settings before auto-configuration. Its equality and hash code include the annotation so different executor selections use separate cached contexts.
+In Java, use `@EnableFit4jAsync(executors = {"notificationExecutor"})`. A nonempty annotation list overrides `fit4j.async.executors`. An empty list falls back to the property. With neither list configured, fit4j discovers executors automatically. Spring Test discovers `AsyncContextCustomizerFactory` through `META-INF/spring.factories`. For annotated IT and FIT classes, `AsyncContextCustomizer` applies the annotation settings before auto-configuration. Its equality and hash code include the annotation so different executor selections use separate cached contexts.
 
-Specify local `ThreadPoolTaskExecutor` bean names. Unknown names and unsupported types fail startup. Automatic propagation defaults to true for selected beans. Set `fit4j.async.context-propagation.enabled=false` to keep the probe without wrapping workers. Explicit decorators remain under application control.
+A Spring class proxy wraps Runnable and Callable arguments to `execute`, `submit` and `submitCompletable` on selected beans. The target retains its task decorator and queue. Section 8 describes how tracking preserves the behavior of supported rejection policies. Direct calls to the underlying native pool bypass the proxy. Use manual decoration for executors that cannot be proxied.
 
-A Spring class proxy wraps Runnable and Callable arguments to `execute`, `submit` and `submitCompletable` on selected beans. The target retains its task decorator, queue and rejection policy. Direct calls to the underlying native pool bypass the proxy. Use manual decoration for executors that cannot be proxied.
-
-Both timeouts must be positive and fit in nanoseconds. The verification budget must also leave room for the one-second safety margin. A per-probe timeout overrides the global verification budget. The release timeout is a lower bound on the worker safety limit described in section 5. Section 8 describes opt-in submission recording.
+Both timeouts must be positive and fit in nanoseconds. The verification budget must also leave room for the one-second safety margin. A per-probe timeout overrides the global verification budget. The release timeout is a lower bound on the worker safety limit described in section 5. Section 8 describes submission recording and how to disable it.
 
 A Spring-managed internal component owns, initializes and shuts down a dedicated `ThreadPoolTaskExecutor`. Keep the owner out of application executor resolution. Share it within the context and bound its capacity. Preserve default @Async selection, application queue settings, rejection policies and decorators. Never create a pool per test.
 
@@ -284,7 +295,24 @@ The [caller executor](../src/main/kotlin/org/fit4j/async/internal/AsyncCallerExe
 
 ### Submission records (step 15)
 
-Set `fit4j.async.tracking.enabled=true` alongside async activation to record submissions. Tracking defaults to false. It requires context propagation and at least one selected Spring-managed `ThreadPoolTaskExecutor`. Only the standard `ThreadPoolExecutor.AbortPolicy` is supported for tracking. It reports rejection to the submitter. Discard policies, caller-runs on shutdown and custom handlers can silently drop work. With tracking disabled, executor policy selection remains unrestricted.
+Tracking defaults to true. Only submissions through a selected proxy with an active execution state create records. Manual decoration alone does not enable tracking.
+
+| Selection | Tracking property | Worker behavior |
+|---|---|---|
+| Automatic discovery or explicit names | Missing or true | Propagation and tracking |
+| Automatic discovery or explicit names | False | Propagation only |
+| No eligible worker discovered | Any | No automatic worker integration |
+
+#### Rejection policies
+
+Tracking supports the standard JDK `AbortPolicy` and `CallerRunsPolicy`. A throwing rejection closes the submitting record as `REJECTED` and propagates the original exception. Discard policies and custom handlers fail startup for tracked executors. Disabling tracking leaves the original handler untouched.
+
+For `CallerRunsPolicy`, [TrackingCallerRunsPolicy](../src/main/kotlin/org/fit4j/async/internal/TrackingCallerRunsPolicy.kt) observes rejection on the submitting thread. A per-executor thread-local associates the submission with its record even when Spring wraps the task in a decorator or future. The handler makes the shutdown decision once and clears the association before running inline work. The proxy restores the previous association in `finally`.
+
+- On saturation, the handler runs the decorated task on the caller. The record reaches `COMPLETED` even if the task throws. A probe still rejects inline execution.
+- On shutdown, the handler silently drops the task and marks the record `REJECTED`. FIT finalization does not wait for it. As with the JDK policy, an application future returned for discarded work can remain incomplete. Use a bounded wait when consuming such futures.
+
+#### Submission paths
 
 The selected Spring bean proxy records `execute(Runnable)`, `submit(Runnable|Callable)` and `submitCompletable(Runnable|Callable)` before delegation. This includes Spring `@Async` and programmatic calls through the same proxy. The private probe caller, unselected beans, native pool calls and manual decorators alone do not participate.
 
@@ -303,7 +331,7 @@ Each attempt creates a distinct record with the executor bean name and submissio
 
 A worker can enter or exit before the submission returns. Only a record still in `SUBMITTING` moves to `QUEUED`. The wrapper records physical exit in `finally`. Completion describes the submitted body, independent of the business outcome, outer application decorators and downstream future continuations.
 
-For `submit`, a delegating `Future` observes successful calls to `cancel` and forwards the interruption flag. For `submitCompletable`, a completion callback observes cancellation on the original future. Cancellation and worker entry synchronize on the same record. Once running, the task retains its pending status until exit even when the caller already sees a cancelled future. Submission failures propagate unchanged. Test finalization and waiting remain separate steps.
+For `submit`, a delegating `Future` observes successful calls to `cancel` and forwards the interruption flag. For `submitCompletable`, a completion callback observes cancellation on the original future. Cancellation and worker entry synchronize on the same record. Once running, the task retains its pending status until exit even when the caller already sees a cancelled future. Submission failures propagate unchanged.
 
 ### Fire-and-forget verification (step 17)
 
@@ -320,24 +348,30 @@ In Java, use `probe.verifyFireAndForget(() -> service.sendNotification(123L))`. 
 
 [FireAndForgetIT](../src/test/kotlin/org/fit4j/async/FireAndForgetIT.kt) uses `holdThrowing` and checks the original failure after the single worker has processed it. Spring routes an annotated void method's exception to the application's `AsyncUncaughtExceptionHandler`. The programmatic shell catches it inside `execute` and invokes its own handler. The probe installs no handler and makes no assertion about error delivery.
 
-### Planned finalization
+### JUnit finalization (step 18)
 
-[Fit4JTestExtension](../src/main/kotlin/org/fit4j/context/Fit4JTestExtension.kt) checks failed calls on normal and exceptional paths. When tracking is enabled, share a single finalization operation across those paths. Preserve the original test failure and attach subsequent failures as suppressed.
+In a tracked `@FIT`, [Fit4JTestExtension](../src/main/kotlin/org/fit4j/context/Fit4JTestExtension.kt) finalizes the execution once. The exception handler finalizes a failed test before rethrowing the original exception. Otherwise `afterTestExecution` finalizes it. The `afterEach` callback provides a fallback when setup fails and always closes the scope. With tracking disabled, the original failed-call checks remain unchanged. An `@IT` alone does not install this extension.
+
+```properties
+fit4j.async.executors=notificationExecutor
+fit4j.async.tracking.await-timeout=10s
+```
+
+The default ten-second wait budget is shared across submissions. It must be positive and fit in nanoseconds. Probe verification releases its own gate on exit. Finalization waits for physical completion, including tasks added by running parents, before checking failed external calls. Registration and the final check for new records share a lock. The worker never needs that lock to signal completion. Once the wait ends, new tracked submissions in the same scope are rejected, including submissions from user teardown methods.
+
+A timeout or interruption ends the wait without cancelling application work. Failed-call verification still runs. Subsequent failures are suppressed on the first failure. Scope and database cleanup cannot prevent external effects from work that outlives a timeout. Detailed pending-task diagnostics belong to step 19.
+
+[AsyncFinalizationFIT](../src/test/kotlin/org/fit4j/async/AsyncFinalizationFIT.kt) releases a worker only after the test method returns. The worker writes an H2 row in the originating scope. The test verifies the following order with the standard `@FIT` extension registration.
 
 ```mermaid
 flowchart TD
-    A[Test method ends] --> B[Release open probes]
-    B --> C[Wait for tracked tasks within budget]
-    C --> D[Report pending tasks and observable worker failures]
-    D --> E[Verify failed external calls]
-    E --> F[Clean up fixtures and scope]
+    A[Test method returns] --> B[Worker writes row and exits]
+    B --> C[Check failed calls]
+    C --> D[User AfterEach sees row and active scope]
+    D --> E[Scope destruction callback sees row]
+    E --> F[Spring AfterTestMethod clears tables]
+    F --> G[AfterAll sees empty table and no scope]
 ```
-
-Verify the actual order of JUnit callbacks, Spring's database cleanup via `@AfterTestMethod` and scope disposal in an integration test. Workers must finish before failed-call checks and database cleanup in the successful path. Preserve existing behavior with tracking disabled.
-
-- Register children before parents finish. Make the zero-task check and closure atomic with respect to registration.
-- Report outstanding work after timeout. Never reopen a closed scope. Identity isolation cannot undo late writes to external systems.
-- Preserve the application's `AsyncUncaughtExceptionHandler`. A programmatic shell may consume a failure through its own handler. Test that handler explicitly. Do not double-report expected exceptional completion.
 
 ## 9. Diagnostics
 
@@ -366,7 +400,7 @@ Follow [API surface](API_SURFACE.md) and [compatibility](../COMPATIBILITY.md). M
 
 ## 11. Test strategy
 
-[AsyncActivationTest](../src/test/kotlin/org/fit4j/async/AsyncActivationTest.kt) checks default and explicit deactivation, the integration-test marker and custom support. [AsyncActivationFIT](../src/test/kotlin/org/fit4j/async/AsyncActivationFIT.kt) verifies property-based discovery in a full FIT context.
+[AsyncActivationTest](../src/test/kotlin/org/fit4j/async/AsyncActivationTest.kt) checks deactivation, the integration-test marker, custom support, bean roles, scope, parent exclusion and explicit selection. [AsyncActivationFIT](../src/test/kotlin/org/fit4j/async/AsyncActivationFIT.kt) verifies property-based discovery in a full FIT context.
 
 [AsyncProbeTest](../src/test/kotlin/org/fit4j/async/AsyncProbeTest.kt) injects `AsyncTestSupport` and the [existing Spring shell fixtures](../src/test/kotlin/org/fit4j/async/fixture/AsyncShellFixtures.kt) in an `@IT` context. The test controls only the processor answer. Each scenario calls `probe.verifyFuture { service.submit(id) }` or the corresponding invalid service method. Coordination, entry signals and thread capture stay private.
 
@@ -392,7 +426,7 @@ For overflow, the test holds the application's worker and fills its single queue
 
 [AsyncContextFIT](../src/test/kotlin/org/fit4j/async/AsyncContextFIT.kt) checks both propagation hops, direct submission without a probe, an unselected executor, submission-time capture, restoration and the absence of a submitting scope.
 
-The same FIT tests combine the application MDC decorator and the fit4j decorator through Spring's `CompositeTaskDecorator`. They verify both values on a worker, restoration of distinct pre-existing worker values after an exception, and restoration of the submitting thread after a failing overflow task runs under `CallerRunsPolicy`. The original exception reaches the caller in both failure scenarios.
+The same FIT tests exercise the application MDC decorator alongside automatic tracking and use Spring's `CompositeTaskDecorator` for explicit decoration. They verify both values on a worker, restoration of distinct pre-existing worker values after an exception, and restoration of the submitting thread after a failing overflow task runs under `CallerRunsPolicy`. The original exception reaches the caller in both failure scenarios.
 
 [AsyncScopeIsolationFIT](../src/test/kotlin/org/fit4j/async/AsyncScopeIsolationFIT.kt) runs successive execution scopes on the same Spring worker without relying on JUnit method order. It uses the same HTTP path in both scopes. A task paused in the first scope resumes while the second scope is active. Its stale ID resolves neither scope, so it cannot use the new stub or charge a failed call to the new test.
 
@@ -425,7 +459,7 @@ Link the user guide to actual test methods as they land.
 - [x] 11. Verify existing decorator composition, MDC restoration, exceptions and caller-runs behavior.
 - [x] 12. Exercise a real HTTP client with trained and untrained requests.
 - [x] 13. Verify scope isolation, worker reuse and late completion.
-- [x] 14. Add `@EnableFit4jAsync`, timeouts, executor selection and propagation settings. Verify precedence and validation, and preserve property-only activation and disabled defaults.
+- [x] 14. Add `@EnableFit4jAsync`, timeouts, automatic executor discovery, explicit selection and execution ID propagation. Verify precedence and validation, and preserve property-only activation and disabled defaults.
 
 **First delivery acceptance** — Both valid shells pass. Inline execution, blocking join and premature completion produce distinct diagnostics. The real HTTP worker resolves the correct stub and reports unexpected calls to the originating test. Preserve default executor selection, decorators and disabled FIT behavior. Verify Java and Kotlin usage without adding a mocking dependency.
 
@@ -434,7 +468,7 @@ Link the user guide to actual test methods as they land.
 - [x] 15. Define supported submission paths and associate task records with execution state.
 - [x] 16. Track submission, queueing, cancellation requests and physical completion.
 - [x] 17. Add fire-and-forget verification and test both error-routing models.
-- [ ] 18. Integrate once-only finalization with JUnit and verify database cleanup and scope ordering.
+- [x] 18. Integrate once-only finalization with JUnit and verify database cleanup and scope ordering.
 - [ ] 19. Report pending tasks and timeouts without masking the primary failure.
 - [ ] 20. Verify nested tasks, atomic closure, cancellation and rejection.
 

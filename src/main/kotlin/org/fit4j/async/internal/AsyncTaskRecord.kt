@@ -2,15 +2,24 @@ package org.fit4j.async.internal
 
 import java.util.concurrent.CancellationException
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Future
+import java.util.concurrent.TimeUnit.NANOSECONDS
 
 /** One submission attempt, owned by the submitting execution state. */
 internal class AsyncTaskRecord(val executorName: String, val submissionMethod: String) {
     enum class State { SUBMITTING, QUEUED, RUNNING, COMPLETED, CANCELLED, REJECTED }
 
+    private val finished = CountDownLatch(1)
+
+    fun awaitCompletion(remainingNanos: Long): Boolean = finished.await(remainingNanos, NANOSECONDS)
+
     @Volatile
     var state = State.SUBMITTING
-        private set
+        private set(value) {
+            field = value
+            if (!isPending) finished.countDown()
+        }
 
     @Volatile
     var cancellationRequested = false
@@ -22,13 +31,16 @@ internal class AsyncTaskRecord(val executorName: String, val submissionMethod: S
             else -> false
         }
 
+    @Synchronized
+    fun reject() {
+        if (state == State.SUBMITTING) state = State.REJECTED
+    }
+
     fun submit(submission: () -> Any?): Any? {
         val result = try {
             submission()
         } catch (failure: Throwable) {
-            synchronized(this) {
-                if (state == State.SUBMITTING) state = State.REJECTED
-            }
+            reject()
             throw failure
         }
         // A fast worker can start or finish before the executor returns.

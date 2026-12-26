@@ -1,11 +1,15 @@
 package org.fit4j.async
 
+import io.mockk.mockk
 import org.fit4j.annotation.FIT
 import org.fit4j.async.fixture.AnnotatedAsyncService
 import org.fit4j.async.fixture.AsyncShellConfiguration
 import org.fit4j.async.fixture.ExecutorBasedAsyncService
 import org.fit4j.async.fixture.TestProcessor
 import org.fit4j.async.internal.AsyncTaskRecord.State
+import org.fit4j.context.FailedCall
+import org.fit4j.context.Fit4JTestContextManager
+import org.fit4j.context.Fit4JTestExtension
 import org.fit4j.context.Fit4jTestExecutionRegistry
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -13,6 +17,8 @@ import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import org.junit.jupiter.api.extension.ExtensionContext
+import org.opentest4j.AssertionFailedError
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.boot.test.context.TestConfiguration
@@ -191,6 +197,23 @@ internal class AsyncTaskTrackingFIT @Autowired constructor(
         assertSame(failure, assertThrows<ExecutionException> { future.get(5, SECONDS) }.cause)
         assertEquals(State.COMPLETED, tasks.single().state)
         assertFalse(tasks.single().cancellationRequested)
+    }
+
+    @Test
+    fun `exception and completion callbacks should verify worker calls only once`() {
+        val extension = Fit4JTestExtension()
+        val context = mockk<ExtensionContext>()
+        val primary = IllegalArgumentException("test failure")
+        worker.execute { Fit4JTestContextManager.addFailedCall(FailedCall("HTTP", "/late", "POST")) }
+
+        val thrown = assertThrows<IllegalArgumentException> {
+            extension.handleTestExecutionException(context, primary)
+        }
+        assertSame(primary, thrown)
+        val verification = thrown.suppressed.single()
+        assertTrue(verification is AssertionFailedError)
+        assertTrue(verification.message.orEmpty().contains("/late"))
+        extension.afterTestExecution(context)
     }
 
     @TestConfiguration(proxyBeanMethods = false)

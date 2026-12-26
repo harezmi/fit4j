@@ -65,7 +65,7 @@ internal class AsyncHttpFIT @Autowired constructor(
             }
             assertTrue(report.message.orEmpty().contains(expected.toString()))
         } finally {
-            // The real afterTestExecution callback must still report any other unexpected calls.
+            // Remove only the expected call after explicitly exercising the once-only verification.
             scope.failedCalls.remove(expected)
         }
     }

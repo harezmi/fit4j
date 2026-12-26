@@ -2,6 +2,7 @@ package org.fit4j.async
 
 import org.fit4j.annotation.FIT
 import org.fit4j.async.fixture.MdcTaskDecorator
+import org.fit4j.async.internal.AsyncTaskRecord.State
 import org.fit4j.context.Fit4jTestExecutionRegistry
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -55,7 +56,7 @@ internal class AsyncContextFIT @Autowired constructor(
         val result = selected.submitCompletable(Callable { Fit4jTestExecutionRegistry.currentState() })
 
         assertSame(scope, result.get(5, SECONDS))
-        assertTrue(scope.asyncTasks.isEmpty())
+        assertEquals(State.COMPLETED, scope.asyncTasks.single().state)
     }
 
     @Test
@@ -161,6 +162,10 @@ internal class AsyncContextFIT @Autowired constructor(
                     }
                 }
                 assertSame(failure, thrown)
+                assertEquals(listOf(State.RUNNING, State.QUEUED, State.COMPLETED), scope.asyncTasks.map { it.state })
+                val inline = selected.submitCompletable(Callable { Thread.currentThread() })
+                assertSame(caller, inline.get(5, SECONDS))
+                assertEquals(State.COMPLETED, scope.asyncTasks.last().state)
                 assertSame(scope, Fit4jTestExecutionRegistry.currentState())
                 assertEquals("caller-request", MDC.get("requestId"))
             }

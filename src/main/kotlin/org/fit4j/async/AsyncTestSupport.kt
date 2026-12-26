@@ -20,7 +20,7 @@ interface AsyncTestSupport {
 
     /**
      * Captures the fit4j execution ID at submission and restores the worker's previous ID on exit.
-     * Install on selected executors during configuration. Compose with existing task decorators
+     * Install on workers outside automatic or explicit selection. Compose with existing task decorators
      * using Spring's CompositeTaskDecorator. No probe is required.
      */
     fun taskDecorator(): TaskDecorator = Fit4jTaskDecorator

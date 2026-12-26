@@ -1,5 +1,6 @@
 package org.fit4j.context
 
+import org.fit4j.async.internal.AsyncExecutorPostProcessor
 import org.fit4j.http.Fit4jTestRestTemplateSupport
 import org.junit.jupiter.api.Assertions
 import org.springframework.boot.resttestclient.TestRestTemplate
@@ -16,14 +17,22 @@ class Fit4JTestExtension : BeforeEachCallback, AfterEachCallback,
 
     override fun beforeEach(context: ExtensionContext) {
         Fit4jTestExecutionRegistry.beginTestMethod(context)
+        val state = checkNotNull(Fit4jTestExecutionRegistry.currentState())
+        state.asyncAwaitTimeout = state.applicationContext
+            ?.getBeanProvider(AsyncExecutorPostProcessor::class.java)?.ifAvailable?.awaitTimeout
     }
 
     override fun afterEach(context: ExtensionContext) {
-        Fit4jTestExecutionRegistry.endTestMethod(context)
+        try {
+            // Setup failures can skip afterTestExecution.
+            finalizeTrackedTest()
+        } finally {
+            Fit4jTestExecutionRegistry.endTestMethod(context)
+        }
     }
 
     override fun handleTestExecutionException(context: ExtensionContext, throwable: Throwable) {
-        failIfThereExistsFailedCalls()
+        if (!finalizeTrackedTest(throwable)) failIfThereExistsFailedCalls()
         throw throwable
     }
 
@@ -42,7 +51,26 @@ class Fit4JTestExtension : BeforeEachCallback, AfterEachCallback,
     }
 
     override fun afterTestExecution(context: ExtensionContext) {
-        failIfThereExistsFailedCalls()
+        if (!finalizeTrackedTest()) failIfThereExistsFailedCalls()
+    }
+
+    private fun finalizeTrackedTest(primary: Throwable? = null): Boolean {
+        val state = Fit4jTestExecutionRegistry.currentState() ?: return false
+        val timeout = state.asyncAwaitTimeout ?: return false
+        if (!state.asyncTracker.beginFinalization()) return true
+
+        var failure = primary
+        fun attempt(action: () -> Unit) {
+            try {
+                action()
+            } catch (ex: Throwable) {
+                if (failure == null) failure = ex else failure?.addSuppressed(ex)
+            }
+        }
+        attempt { state.asyncTracker.awaitCompletion(timeout) }
+        attempt { failIfThereExistsFailedCalls() }
+        if (primary == null) failure?.let { throw it }
+        return true
     }
 
     private fun failIfThereExistsFailedCalls() {

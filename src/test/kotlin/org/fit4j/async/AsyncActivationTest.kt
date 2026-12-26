@@ -2,15 +2,23 @@ package org.fit4j.async
 
 import io.mockk.mockk
 import org.fit4j.async.internal.AsyncCallerExecutor
+import org.fit4j.async.internal.AsyncTaskRecord.State
 import org.fit4j.autoconfigure.TestAsyncAutoConfiguration
 import org.fit4j.context.Fit4jTestExecutionRegistry
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import org.springframework.beans.factory.config.BeanDefinition
 import org.springframework.boot.autoconfigure.AutoConfigurations
+import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.boot.test.context.runner.ApplicationContextRunner
+import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Role
+import org.springframework.context.annotation.Scope
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor
 import java.time.Duration
 import java.util.concurrent.Callable
@@ -89,28 +97,62 @@ internal class AsyncActivationTest {
     }
 
     @Test
-    fun `should leave workers untouched when no executor names are configured`() {
-        assertWorkerUntouched(enabled)
-    }
-
-    @Test
-    fun `should keep probes available when worker propagation is disabled`() {
-        assertWorkerUntouched(
-            enabled.withPropertyValues("fit4j.async.executors=worker", "fit4j.async.context-propagation.enabled=false")
-        )
-    }
-
-    @Test
-    fun `tracking should require selected executors and propagation`() {
-        val tracking = enabled.withPropertyValues("fit4j.async.tracking.enabled=true")
-        for (configuration in listOf(
-            tracking,
-            tracking.withPropertyValues("fit4j.async.executors=worker", "fit4j.async.context-propagation.enabled=false")
-        )) {
-            configuration.run { context ->
-                val failure = checkNotNull(context.startupFailure)
-                assertTrue(failure.stackTraceToString().contains("fit4j.async.tracking.enabled requires"))
+    fun `discovery should propagate and track only local application singletons`() {
+        ApplicationContextRunner().withBean("parentWorker", ThreadPoolTaskExecutor::class.java, { ThreadPoolTaskExecutor() })
+            .run { parent ->
+                enabled.withParent(parent).withUserConfiguration(Workers::class.java).run { context ->
+                    Fit4jTestExecutionRegistry.beginExecutionScope()
+                    try {
+                        val scope = checkNotNull(Fit4jTestExecutionRegistry.currentState())
+                        for (name in listOf("first", "second", "infrastructure", "support", "prototype", "parentWorker")) {
+                            val worker = context.getBean(name, ThreadPoolTaskExecutor::class.java)
+                            try {
+                                val observed = worker.submitCompletable(Callable { Fit4jTestExecutionRegistry.currentState() })
+                                val expected = if (name == "first" || name == "second") scope else null
+                                assertSame(expected, observed.get(5, SECONDS), name)
+                            } finally {
+                                if (name == "prototype") worker.destroy()
+                            }
+                        }
+                        assertEquals(listOf("first", "second"), scope.asyncTasks.map { it.executorName })
+                    } finally {
+                        Fit4jTestExecutionRegistry.endExecutionScope()
+                    }
+                }
             }
+    }
+
+    @Test
+    fun `explicit selection should override discovery and allow infrastructure executors`() {
+        enabled.withPropertyValues("fit4j.async.executors=infrastructure")
+            .withUserConfiguration(Workers::class.java).run { context ->
+                Fit4jTestExecutionRegistry.runWithExecutionId("test") {
+                    fun observedId(name: String) = context.getBean(name, ThreadPoolTaskExecutor::class.java)
+                        .submitCompletable(Callable { Fit4jTestExecutionRegistry.currentExecutionId() }).get(5, SECONDS)
+                    assertEquals("test", observedId("infrastructure"))
+                    assertNull(observedId("first"))
+                }
+            }
+    }
+
+    @Test
+    fun `tracking should reject a nonpositive finalization timeout`() {
+        enabled.withBean("worker", ThreadPoolTaskExecutor::class.java, { ThreadPoolTaskExecutor() })
+            .withPropertyValues(
+                "fit4j.async.executors=worker",
+                "fit4j.async.tracking.enabled=true",
+                "fit4j.async.tracking.await-timeout=0s",
+            ).run { context ->
+                val failure = checkNotNull(context.startupFailure)
+                assertTrue(failure.stackTraceToString().contains("fit4j.async.tracking.await-timeout"))
+            }
+    }
+
+    @Test
+    fun `probes should remain available without a discoverable executor`() {
+        enabled.withPropertyValues("fit4j.async.tracking.enabled=true").run { context ->
+            assertNull(context.startupFailure)
+            context.getBean(AsyncTestSupport::class.java).probe<String>()
         }
     }
 
@@ -120,22 +162,87 @@ internal class AsyncActivationTest {
             .withBean("worker", ThreadPoolTaskExecutor::class.java, {
                 ThreadPoolTaskExecutor().apply { setRejectedExecutionHandler(ThreadPoolExecutor.DiscardPolicy()) }
             })
-        configuration.run { assertNull(it.startupFailure) }
-        configuration.withPropertyValues("fit4j.async.tracking.enabled=true").run { context ->
+        configuration.withPropertyValues("fit4j.async.tracking.enabled=false").run { assertNull(it.startupFailure) }
+        configuration.run { context ->
             val failure = checkNotNull(context.startupFailure)
-            assertTrue(failure.stackTraceToString().contains("AbortPolicy on 'worker'"))
+            assertTrue(failure.stackTraceToString().contains("AbortPolicy or CallerRunsPolicy on 'worker'"))
         }
     }
 
-    private fun assertWorkerUntouched(contextRunner: ApplicationContextRunner) {
-        contextRunner.withBean("worker", ThreadPoolTaskExecutor::class.java, { ThreadPoolTaskExecutor() })
-            .run { context ->
-                context.getBean(AsyncTestSupport::class.java).probe<String>()
+    @Test
+    fun `disabling tracking should preserve propagation and the original caller runs policy`() {
+        val policy = ThreadPoolExecutor.CallerRunsPolicy()
+        enabled.withPropertyValues("fit4j.async.tracking.enabled=false")
+            .withBean("worker", ThreadPoolTaskExecutor::class.java, {
+                ThreadPoolTaskExecutor().apply { setRejectedExecutionHandler(policy) }
+            }).run { context ->
                 val worker = context.getBean(ThreadPoolTaskExecutor::class.java)
-                Fit4jTestExecutionRegistry.runWithExecutionId("test") {
-                    assertNull(worker.submitCompletable(Callable { Fit4jTestExecutionRegistry.currentExecutionId() }).get(5, SECONDS))
+                assertSame(policy, worker.threadPoolExecutor.rejectedExecutionHandler)
+                Fit4jTestExecutionRegistry.beginExecutionScope()
+                try {
+                    val scope = checkNotNull(Fit4jTestExecutionRegistry.currentState())
+                    val result = worker.submitCompletable(Callable { Fit4jTestExecutionRegistry.currentState() })
+                    assertSame(scope, result.get(5, SECONDS))
+                    assertTrue(scope.asyncTasks.isEmpty())
+                } finally {
+                    Fit4jTestExecutionRegistry.endExecutionScope()
                 }
             }
+    }
+
+    @Test
+    fun `caller runs shutdown should silently reject all submission paths without pending records`() {
+        enabled.withPropertyValues("fit4j.async.executors=worker")
+            .withBean("worker", ThreadPoolTaskExecutor::class.java, {
+                ThreadPoolTaskExecutor().apply {
+                    setRejectedExecutionHandler(ThreadPoolExecutor.CallerRunsPolicy())
+                    setTaskDecorator { task -> Runnable { task.run() } }
+                }
+            }).run { context ->
+                val worker = context.getBean(ThreadPoolTaskExecutor::class.java)
+                Fit4jTestExecutionRegistry.beginExecutionScope()
+                try {
+                    val scope = checkNotNull(Fit4jTestExecutionRegistry.currentState())
+                    worker.submit(Runnable {}).get(5, SECONDS)
+                    worker.threadPoolExecutor.shutdown()
+                    val task = Runnable { error("Shutdown must discard the task") }
+                    worker.execute(task)
+                    val submitted = worker.submit(task)
+                    val completable = worker.submitCompletable(Callable { task.run() })
+
+                    // CallerRunsPolicy leaves the application futures incomplete on shutdown.
+                    assertFalse(submitted.isDone)
+                    assertFalse(completable.isDone)
+                    assertEquals(
+                        listOf(State.COMPLETED, State.REJECTED, State.REJECTED, State.REJECTED),
+                        scope.asyncTasks.map { it.state },
+                    )
+                    assertTrue(scope.asyncTasks.none { it.isPending })
+                } finally {
+                    Fit4jTestExecutionRegistry.endExecutionScope()
+                }
+            }
+    }
+
+    @TestConfiguration(proxyBeanMethods = false)
+    class Workers {
+        @Bean
+        fun first() = ThreadPoolTaskExecutor()
+
+        @Bean
+        fun second() = ThreadPoolTaskExecutor()
+
+        @Bean
+        @Role(BeanDefinition.ROLE_INFRASTRUCTURE)
+        fun infrastructure() = ThreadPoolTaskExecutor()
+
+        @Bean
+        @Role(BeanDefinition.ROLE_SUPPORT)
+        fun support() = ThreadPoolTaskExecutor()
+
+        @Bean
+        @Scope("prototype")
+        fun prototype() = ThreadPoolTaskExecutor()
     }
 
     private fun assertDisabled(contextRunner: ApplicationContextRunner) {

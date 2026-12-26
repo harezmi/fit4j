@@ -4,12 +4,14 @@ import org.aopalliance.intercept.MethodInterceptor
 import org.fit4j.context.Fit4jTestExecutionRegistry
 import org.springframework.aop.framework.ProxyFactory
 import org.springframework.beans.factory.SmartInitializingSingleton
+import org.springframework.beans.factory.config.BeanDefinition
 import org.springframework.beans.factory.config.BeanPostProcessor
 import org.springframework.beans.factory.config.ConfigurableListableBeanFactory
 import org.springframework.boot.context.properties.bind.Bindable
 import org.springframework.boot.context.properties.bind.Binder
 import org.springframework.core.env.Environment
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor
+import java.time.Duration
 import java.util.concurrent.Callable
 import java.util.concurrent.ThreadPoolExecutor
 
@@ -20,13 +22,15 @@ internal class AsyncExecutorPostProcessor(
     private val binder = Binder.get(environment)
     private val names = binder.bind("fit4j.async.executors", Bindable.listOf(String::class.java))
         .orElse(null).orEmpty().toSet()
-    private val propagate = binder.bind("fit4j.async.context-propagation.enabled", Boolean::class.java).orElse(null) ?: true
+    private val tracking = binder.bind("fit4j.async.tracking.enabled", Boolean::class.java).orElse(null) ?: true
 
-    private val tracking = binder.bind("fit4j.async.tracking.enabled", Boolean::class.java).orElse(null) ?: false
+    val awaitTimeout = if (tracking) {
+        binder.bind("fit4j.async.tracking.await-timeout", Duration::class.java).orElse(null) ?: Duration.ofSeconds(10)
+    } else null
 
     init {
-        require(!tracking || (propagate && names.isNotEmpty())) {
-            "fit4j.async.tracking.enabled requires selected executors and context propagation"
+        require(awaitTimeout == null || (awaitTimeout > Duration.ZERO && awaitTimeout <= Duration.ofNanos(Long.MAX_VALUE))) {
+            "fit4j.async.tracking.await-timeout must be positive and fit in nanoseconds"
         }
     }
 
@@ -38,16 +42,19 @@ internal class AsyncExecutorPostProcessor(
         }
     }
 
+    private fun isSelectedExecutor(beanName: String): Boolean {
+        if (!factory.containsBeanDefinition(beanName)) return false
+        if (names.isNotEmpty()) return beanName in names
+
+        val definition = factory.getMergedBeanDefinition(beanName)
+        return definition.isSingleton && definition.role == BeanDefinition.ROLE_APPLICATION
+    }
+
     override fun postProcessAfterInitialization(bean: Any, beanName: String): Any {
-        if (!propagate || beanName !in names || bean !is ThreadPoolTaskExecutor) return bean
+        if (bean !is ThreadPoolTaskExecutor || !isSelectedExecutor(beanName)) return bean
 
-        if (tracking) {
-            require(bean.threadPoolExecutor.rejectedExecutionHandler.javaClass == ThreadPoolExecutor.AbortPolicy::class.java) {
-                "Async tracking requires AbortPolicy on '$beanName' so rejected submissions are observable"
-            }
-        }
+        val callerRuns = if (tracking) configureRejectionHandling(bean.threadPoolExecutor, beanName) else null
 
-        // Wrap submissions without replacing the application's TaskDecorator or executor policies.
         return ProxyFactory(bean).apply {
             isProxyTargetClass = true
             addAdvice(MethodInterceptor { invocation ->
@@ -66,11 +73,24 @@ internal class AsyncExecutorPostProcessor(
                     else -> return@MethodInterceptor invocation.proceed()
                 }
                 if (record == null) return@MethodInterceptor invocation.proceed()
-                scope.asyncTasks.add(record)
-                record.submit { invocation.proceed() }
+                scope.asyncTracker.register(record)
+                record.submit {
+                    if (callerRuns == null) invocation.proceed() else callerRuns.submit(record, invocation::proceed)
+                }
             })
         }.proxy
     }
+
+    private fun configureRejectionHandling(pool: ThreadPoolExecutor, beanName: String): TrackingCallerRunsPolicy? =
+        when (pool.rejectedExecutionHandler.javaClass) {
+            ThreadPoolExecutor.AbortPolicy::class.java -> null
+            ThreadPoolExecutor.CallerRunsPolicy::class.java ->
+                TrackingCallerRunsPolicy().also { pool.rejectedExecutionHandler = it }
+            else -> throw IllegalArgumentException(
+                "Async tracking requires AbortPolicy or CallerRunsPolicy on '$beanName'. " +
+                    "Set fit4j.async.tracking.enabled=false to use other rejection policies."
+            )
+        }
 
     private fun <T> runTask(record: AsyncTaskRecord?, id: String?, task: () -> T): T {
         if (record == null) return Fit4jTestExecutionRegistry.withExecutionId(id, task)
