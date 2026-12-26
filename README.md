@@ -122,7 +122,7 @@ For fire-and-forget calls, it checks that the caller returns while the core is h
 In a FIT, selected Spring executors also carry the test execution ID and track work through teardown.
 Async support is off by default.
 
-See the [async guide](docs/USER_GUIDE.md#testing-async-execution) and runnable
+See the [async guide](docs/USER_GUIDE.md#testing-async-execution), the [payment notification example](examples/example-async/README.md) and runnable
 [Java](verification/consumers/gradle/java-consumer/src/test/java/example/AsyncJavaConsumerTest.java) and
 [Kotlin](verification/consumers/gradle/kotlin-consumer/src/test/kotlin/example/AsyncKotlinConsumerTest.kt) tests.
 
