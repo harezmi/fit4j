@@ -1,6 +1,6 @@
 # Async Task Synchronization & Execution History API implementation plan
 
-**Status** — B6.2 complete. B6.3 is next.
+**Status** — B6 complete. B7.1 is next.
 
 This plan follows the [completed simplification](ASYNC_EXECUTION_SIMPLIFICATION_PLAN.md).
 Read the [design](ASYNC_TASK_SYNCHRONIZATION_DESIGN.md) first. Work through the 17 steps in order.
@@ -105,9 +105,13 @@ under the contributor's control. Use controlled workers and bounded waits for co
   Java and Kotlin compilation fixtures cover both waits and typed history. JVM inspection confirmed
   both checked exceptions on each wait. On Java 17 and 25, all 103 async tests and four API tests
   passed on each runtime. The build also passed `apiCheck`.
-- [ ] B6.3. Compile and execute Java and Kotlin consumers against the packaged candidate through
+- [x] B6.3. Compile and execute Java and Kotlin consumers against the packaged candidate through
   Gradle and Maven. Cover both wait overloads, Java list immutability, history getters and custom
   support implementations. Check runtime dependency isolation.
+  The isolated candidate passed 11 tests across four Gradle projects and three Maven tests.
+  Java forwarding and Kotlin delegation cover custom support. All 103 async and four API tests
+  passed on JDK 25. API, artifact, publication metadata and runtime SBOM checks passed.
+  The 154 runtime components include neither MockK nor Mockito.
 
 ## B7. Example, documentation and regression
 

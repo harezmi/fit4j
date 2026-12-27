@@ -381,7 +381,7 @@ Use `@FIT` when you need per-test stubs or automatic waiting before cleanup.
 
 Inject `org.fit4j.async.AsyncTestSupport` and create one probe per invocation. Give the shell a processor that calls `holdReturning` when the worker enters the core. The probe releases the worker after it sees the caller return a pending future. No mocking library is required.
 
-This Java example runs inside an `@FIT` class annotated with `@EnableFit4jAsync(executors = {"applicationTaskExecutor"})`. The [complete Java test](../verification/consumers/gradle/java-consumer/src/test/java/example/AsyncJavaConsumerTest.java#L26) includes imports and Spring injection.
+This Java example runs inside an `@FIT` class annotated with `@EnableFit4jAsync(executors = {"applicationTaskExecutor"})`. The [complete Java test](../verification/consumers/gradle/java-consumer/src/test/java/example/AsyncJavaConsumerTest.java#L32) includes imports and Spring injection.
 
 ```java
 private record Notifications(AsyncTaskExecutor executor, LongFunction<String> processor) {
@@ -436,7 +436,7 @@ probe.verifyFireAndForget { service.sendAndForget(73L) }
 assertEquals("sent 73", sent.get(5, TimeUnit.SECONDS))
 ```
 
-Check error delivery through the application's own handler. See [Spring's uncaught exception handler](../src/test/kotlin/org/fit4j/async/FireAndForgetIT.kt#L60), [programmatic error handling](../src/test/kotlin/org/fit4j/async/FireAndForgetIT.kt#L75) and the [Java Maven example](../verification/consumers/maven/src/test/java/example/AsyncMavenConsumerTest.java#L23).
+Check error delivery through the application's own handler. See [Spring's uncaught exception handler](../src/test/kotlin/org/fit4j/async/FireAndForgetIT.kt#L60), [programmatic error handling](../src/test/kotlin/org/fit4j/async/FireAndForgetIT.kt#L75) and the [Java Maven example](../verification/consumers/maven/src/test/java/example/AsyncMavenConsumerTest.java#L28).
 
 ## Select workers and propagate the execution ID
 
