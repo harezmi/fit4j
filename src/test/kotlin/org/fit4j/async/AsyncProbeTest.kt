@@ -312,6 +312,7 @@ internal class AsyncProbeTest @Autowired constructor(
         }
 
         assertTrue(failure.message.orEmpty().contains("Caller returned but the business operation did not start"))
+        assertTrue(failure.message.orEmpty().contains("worker: not observed"))
         assertTrue(failure.cause is TimeoutException)
         assertThrows(IllegalStateException::class.java) { probe.holdReturning("late") }
     }
@@ -327,6 +328,8 @@ internal class AsyncProbeTest @Autowired constructor(
         }
 
         assertTrue(failure.message.orEmpty().contains("Service future did not complete after"))
+        assertTrue(failure.message.orEmpty().contains("Caller: fit4j-caller-"))
+        assertTrue(failure.message.orEmpty().contains("worker: fixture-worker-"))
         assertTrue(failure.cause is TimeoutException)
     }
 

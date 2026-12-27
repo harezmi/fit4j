@@ -20,13 +20,19 @@ internal class DefaultAsyncProbe<T>(
     releaseTimeout: Duration,
 ) : AsyncProbe<T> {
 
-    private val timeoutNanos = timeout.toNanos()
     private val gate = ProbeGate(releaseTimeout)
     private val used = AtomicBoolean()
     private val entered = CompletableFuture<AsyncThreadInfo>()
 
+    // Only the coordinating thread updates these during the single verification.
+    private var deadlineNanos = 0L
+    private var workerThread: AsyncThreadInfo? = null
+
     @Volatile
     private var callerThread: AsyncThreadInfo? = null
+
+    private val invokingThread: AsyncThreadInfo
+        get() = checkNotNull(callerThread) { "Service invocation has not started" }
 
     override fun holdReturning(result: T): T {
         hold()
@@ -48,7 +54,7 @@ internal class DefaultAsyncProbe<T>(
     }
 
     private fun checkSeparateThread(worker: AsyncThreadInfo) {
-        val invoking = checkNotNull(callerThread) { "Service invocation has not started" }
+        val invoking = invokingThread
         check(worker.id != invoking.id) {
             "Business operation ran inline on the caller thread. " +
                 "Caller: ${invoking.name} (id=${invoking.id}), worker: ${worker.name} (id=${worker.id}). " +
@@ -58,57 +64,57 @@ internal class DefaultAsyncProbe<T>(
 
     override fun verifyFuture(invocation: Callable<CompletableFuture<T>>): AsyncExecution<T> {
         val result = verifyCompletion(invocation).getOrElse { throw ExecutionException(it) }
-        return AsyncExecution(result, checkNotNull(callerThread), entered.join())
+        return AsyncExecution(result, invokingThread, checkNotNull(workerThread))
     }
 
     override fun verifyFailure(invocation: Callable<CompletableFuture<T>>): AsyncFailure {
         val cause = checkNotNull(verifyCompletion(invocation).exceptionOrNull()) {
             "Expected exceptional completion but the service future completed successfully"
         }
-        return AsyncFailure(cause, checkNotNull(callerThread), entered.join())
+        return AsyncFailure(cause, invokingThread, checkNotNull(workerThread))
     }
 
     override fun verifyFireAndForget(invocation: Runnable) {
-        runOnce { start ->
-            gate.use { verifyInvocation(start) { invocation.run() } }
+        runOnce {
+            gate.use { verifyInvocation { invocation.run() } }
         }
     }
 
-    private fun verifyCompletion(invocation: Callable<CompletableFuture<T>>): Result<T> = runOnce { start ->
+    private fun verifyCompletion(invocation: Callable<CompletableFuture<T>>): Result<T> = runOnce {
         val future = gate.use {
-            verifyInvocation(start) {
+            verifyInvocation {
                 checkNotNull(invocation.call()) { "Service invocation returned a null future" }
             }.also(::checkPending)
         }
-        awaitCompletion(future, start)
+        awaitCompletion(future)
     }
 
-    private fun <R> runOnce(verification: (Long) -> R): R {
+    private fun <R> runOnce(verification: () -> R): R {
         check(used.compareAndSet(false, true)) { "An async probe can only be verified once" }
         try {
-            return verification(System.nanoTime())
+            deadlineNanos = System.nanoTime() + timeout.toNanos()
+            return verification()
         } catch (ex: InterruptedException) {
             Thread.currentThread().interrupt()
             throw ex
         }
     }
 
-    private fun <R> CompletableFuture<R>.awaitInvocation(start: Long): R =
+    private fun <R> CompletableFuture<R>.awaitInvocation(): R =
         try {
-            awaitUntilDeadline(start)
+            awaitUntilDeadline()
         } catch (ex: ExecutionException) {
             // Translate before the gate closes so cleanup failures reach the caller as suppressed exceptions.
             throw ExecutionException("Service invocation failed synchronously", ex.serviceCause())
         }
 
-    private fun awaitCompletion(future: CompletableFuture<T>, start: Long): Result<T> =
+    private fun awaitCompletion(future: CompletableFuture<T>): Result<T> =
         try {
-            Result.success(future.awaitUntilDeadline(start))
+            Result.success(future.awaitUntilDeadline())
         } catch (ex: TimeoutException) {
             throw timeoutFailure(
                 "Service future did not complete after the business operation was released",
                 ex,
-                entered.join(),
             )
         } catch (ex: ExecutionException) {
             Result.failure(ex.serviceCause())
@@ -121,25 +127,20 @@ internal class DefaultAsyncProbe<T>(
         return failure
     }
 
-    private fun <R> CompletableFuture<R>.awaitUntilDeadline(start: Long): R {
-        val remaining = timeoutNanos - (System.nanoTime() - start)
+    private fun <R> CompletableFuture<R>.awaitUntilDeadline(): R {
+        val remaining = deadlineNanos - System.nanoTime()
         if (remaining <= 0) throw TimeoutException()
         return get(remaining, NANOSECONDS)
     }
 
-    private fun timeoutFailure(
-        message: String,
-        cause: TimeoutException,
-        worker: AsyncThreadInfo? = null,
-    ): IllegalStateException {
-        return IllegalStateException(
+    private fun timeoutFailure(message: String, cause: TimeoutException) =
+        IllegalStateException(
             "$message. Timeout: $timeout. Caller: ${callerThread?.name ?: "not started"}, " +
-                "worker: ${worker?.name ?: "not observed"}.",
+                "worker: ${workerThread?.name ?: "not observed"}.",
             cause,
         )
-    }
 
-    private fun <R> verifyInvocation(start: Long, invocation: () -> R): R {
+    private fun <R> verifyInvocation(invocation: () -> R): R {
         val returned = caller.submit {
             callerThread = currentThreadInfo()
             invocation()
@@ -147,8 +148,8 @@ internal class DefaultAsyncProbe<T>(
         returned.whenComplete { _, failure ->
             if (failure != null) entered.completeExceptionally(failure)
         }
-        val worker = try {
-            entered.awaitInvocation(start).also(::checkSeparateThread)
+        workerThread = try {
+            entered.awaitInvocation().also(::checkSeparateThread)
         } catch (ex: TimeoutException) {
             val message = when {
                 returned.isDone -> "Caller returned but the business operation did not start. " +
@@ -159,13 +160,12 @@ internal class DefaultAsyncProbe<T>(
             throw timeoutFailure(message, ex)
         }
         return try {
-            returned.awaitInvocation(start)
+            returned.awaitInvocation()
         } catch (ex: TimeoutException) {
             throw timeoutFailure(
                 "Business operation started but the caller did not return while processing was held. " +
                     "Check for join(), get(), or other blocking operations",
                 ex,
-                worker,
             )
         }
     }
