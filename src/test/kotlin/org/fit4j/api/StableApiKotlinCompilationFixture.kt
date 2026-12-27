@@ -14,6 +14,7 @@ import org.fit4j.mock.MockResponseProvider
 import org.fit4j.postgres.EmbeddedPostgresServer
 import org.fit4j.testcontainers.TestContainerDataPopulator
 import org.springframework.core.io.Resource
+import java.time.Duration
 import java.util.concurrent.CompletableFuture
 
 /** Compile-only coverage for supported Kotlin call sites. */
@@ -29,6 +30,11 @@ class StableApiKotlinCompilationFixture {
         }
         tracker.getMessagesPublishedAt("events")
         postgres.builder
+    }
+
+    fun awaitAndReadHistory(async: AsyncTestSupport, timeout: Duration? = null): List<AsyncTaskInfo> {
+        if (timeout == null) async.awaitCompletion() else async.awaitCompletion(timeout = timeout)
+        return async.executionHistory()
     }
 
     fun completedWorker(task: AsyncTaskInfo): String? =

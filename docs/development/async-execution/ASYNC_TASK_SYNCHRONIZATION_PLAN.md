@@ -1,6 +1,6 @@
 # Async Task Synchronization & Execution History API implementation plan
 
-**Status** — B6.1 complete. B6.2 is next.
+**Status** — B6.2 complete. B6.3 is next.
 
 This plan follows the [completed simplification](ASYNC_EXECUTION_SIMPLIFICATION_PLAN.md).
 Read the [design](ASYNC_TASK_SYNCHRONIZATION_DESIGN.md) first. Work through the 17 steps in order.
@@ -94,10 +94,17 @@ under the contributor's control. Use controlled workers and bounded waits for co
   AsyncTaskTimeoutFIT matches both timeout paths against history and verifies primary and suppressed
   failures. Activation tests check guidance for both wait overloads and history access.
   All 103 async tests passed on JDK 25.
-- [ ] B6.2. Review the [API inventory](../../API_SURFACE.md) and [compatibility contract](../../../COMPATIBILITY.md).
+- [x] B6.2. Review the [API inventory](../../API_SURFACE.md) and [compatibility contract](../../../COMPATIBILITY.md).
   Before the first async release, revise signatures and in-repository implementations together. Avoid
   adapters solely for old development snapshots. Preserve released contracts. Review the API diff,
   update the candidate baseline deliberately and run `apiCheck`.
+  The generated API matches the reviewed candidate baseline. All 144 type declarations from
+  `v1.0.0` are unchanged. The eight additions are in `org.fit4j.async`. Relative to A6.2, the
+  candidate adds two task types and three abstract methods on the unreleased `AsyncTestSupport`.
+  The default implementation covers all three. No compatibility adapter was added.
+  Java and Kotlin compilation fixtures cover both waits and typed history. JVM inspection confirmed
+  both checked exceptions on each wait. On Java 17 and 25, all 103 async tests and four API tests
+  passed on each runtime. The build also passed `apiCheck`.
 - [ ] B6.3. Compile and execute Java and Kotlin consumers against the packaged candidate through
   Gradle and Maven. Cover both wait overloads, Java list immutability, history getters and custom
   support implementations. Check runtime dependency isolation.

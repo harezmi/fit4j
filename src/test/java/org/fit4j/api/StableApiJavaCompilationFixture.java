@@ -17,8 +17,10 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.core.io.Resource;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import java.time.Duration;
+import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeoutException;
 
 /** Compile-only coverage for supported Java call sites. */
 @FIT(fixtureFilePath = "fixtures.yml", webEnvironment = SpringBootTest.WebEnvironment.MOCK)
@@ -32,6 +34,16 @@ class StableApiJavaCompilationFixture {
         Fit4J.http(http -> http.path("/health").respond(response -> response.status(200)));
         tracker.getMessagesPublishedAt("events");
         postgres.getBuilder();
+    }
+
+    List<AsyncTaskInfo> awaitAndReadHistory(AsyncTestSupport async, Duration timeout)
+            throws TimeoutException, InterruptedException {
+        if (timeout == null) {
+            async.awaitCompletion();
+        } else {
+            async.awaitCompletion(timeout);
+        }
+        return async.executionHistory();
     }
 
     boolean isRejectedSubmission(AsyncTaskInfo task, long id, String executor) {

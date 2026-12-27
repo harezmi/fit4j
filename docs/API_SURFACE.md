@@ -22,7 +22,7 @@ parameters reject Java `null` according to Kotlin's generated runtime checks unl
 
 ### Async execution testing
 
-The 1.1 development build exposes six types in `org.fit4j.async`. Their first release establishes the
+The 1.1 development build exposes eight types in `org.fit4j.async`. Their first release establishes the
 compatibility contract. See the [usage guide](USER_GUIDE.md#testing-async-execution) and
 [reviewed JVM signatures](../verification/api/fit4j.api).
 
@@ -38,6 +38,9 @@ compatibility contract. See the [usage guide](USER_GUIDE.md#testing-async-execut
 | `AsyncTaskInfo` | Read-only `id`, `executorName`, `state`, nullable `worker` and `cancellationRequested` |
 
 FIT4J supplies the support and probe interfaces for callers. They carry no extension SPI guarantee.
+Custom implementations built against earlier development snapshots must implement both
+`awaitCompletion` overloads and `executionHistory()` before use with this candidate.
+Java callers must catch or declare `TimeoutException` and `InterruptedException` for either wait.
 `executionHistory()` returns an immutable list of `AsyncTaskInfo` entries. Live task records and submission methods remain internal.
 
 ## Stable extension SPI
