@@ -52,11 +52,16 @@ internal class AsyncHttpFIT @Autowired constructor(
     }
 
     @Test
-    fun `untrained worker request should fail the originating FIT verification`() {
+    fun `untrained worker request should fail the originating FIT verification`(
+        @Autowired async: AsyncTestSupport,
+    ) {
         val scope = checkNotNull(Fit4jTestExecutionRegistry.currentState())
         val expected = FailedCall("HTTP", "/async/payments/73/notification", "POST")
         try {
-            val failure = assertThrows<ExecutionException> { service.submit(73L).get(5, SECONDS) }
+            val response = service.submit(73L)
+            async.awaitCompletion()
+
+            val failure = assertThrows<ExecutionException> { response.get(5, SECONDS) }
             assertTrue(failure.cause is HttpServerErrorException.InternalServerError)
             assertEquals(listOf(expected), scope.failedCalls)
 

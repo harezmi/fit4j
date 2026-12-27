@@ -1,6 +1,6 @@
 # Async Task Synchronization & Execution History API implementation plan
 
-**Status** — B3.2 complete. B3.3 is next.
+**Status** — B3 complete. B4.1 is next.
 
 This plan follows the [completed simplification](ASYNC_EXECUTION_SIMPLIFICATION_PLAN.md).
 Read the [design](ASYNC_TASK_SYNCHRONIZATION_DESIGN.md) first. Work through the 17 steps in order.
@@ -52,9 +52,12 @@ under the contributor's control. Use controlled workers and bounded waits for co
   Verify one budget across nested work and no change to later waits, probe settings or finalization.
   On JDK 25, 99 async tests and four API tests passed. The reviewed baseline adds only the duration
   overload. Both Java signatures declare the checked exceptions and `apiCheck` passed.
-- [ ] B3.3. Exercise repeated waits through the public API in a FIT. Assert a visible business effect
+- [x] B3.3. Exercise repeated waits through the public API in a FIT. Assert a visible business effect
   after each wait. Confirm that a later submission is accepted and failed external calls remain available
   to the normal JUnit callbacks.
+  AsyncActivationFIT reads the persisted payment status after each overload. AsyncHttpFIT confirms
+  that an explicit wait leaves an untrained request for JUnit verification. All 100 async tests
+  passed on JDK 25.
 
 ## B4. Define immutable history entries
 
