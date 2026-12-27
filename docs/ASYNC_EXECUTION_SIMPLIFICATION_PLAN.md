@@ -16,7 +16,7 @@ For evaluation steps, retaining the existing code is a valid outcome when the al
   A manual scope inherits its Spring context's tracking setting. Only the FIT extension finalizes automatically.
 - [x] A1.2. Remove the extension's direct lookup of the executor post-processor. Share the effective
   tracking setting and timeout without adding a lifecycle service. Verify disabled and custom support.
-- [ ] A1.3. Consolidate repeated binding, defaults and duration validation where useful.
+- [x] A1.3. Consolidate repeated binding, defaults and duration validation where useful.
   Keep early post-processor initialization safe and preserve property names and failure diagnostics.
 
 ## A2. Probe implementation

@@ -7,22 +7,16 @@ import org.springframework.beans.factory.SmartInitializingSingleton
 import org.springframework.beans.factory.config.BeanDefinition
 import org.springframework.beans.factory.config.BeanPostProcessor
 import org.springframework.beans.factory.config.ConfigurableListableBeanFactory
-import org.springframework.boot.context.properties.bind.Bindable
-import org.springframework.boot.context.properties.bind.Binder
-import org.springframework.core.env.Environment
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor
 import java.util.concurrent.Callable
 import java.util.concurrent.ThreadPoolExecutor
 
 internal class AsyncExecutorPostProcessor(
     private val factory: ConfigurableListableBeanFactory,
-    environment: Environment,
-    settings: AsyncTrackingSettings,
+    settings: AsyncSettings,
 ) : BeanPostProcessor, SmartInitializingSingleton {
-    private val binder = Binder.get(environment)
-    private val names = binder.bind("fit4j.async.executors", Bindable.listOf(String::class.java))
-        .orElse(null).orEmpty().toSet()
-    private val tracking = settings.enabled
+    private val names = settings.executorNames
+    private val tracking = settings.trackingEnabled
 
     override fun afterSingletonsInstantiated() {
         for (name in names) {

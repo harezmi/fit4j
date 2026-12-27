@@ -71,10 +71,10 @@ internal class AsyncActivationTest {
     }
 
     @Test
-    fun `should reject invalid verification and release timeouts at startup`() {
-        for (key in listOf("timeout", "probe-release-timeout")) {
-            for (value in listOf("0s", "-1s", "invalid")) {
-                enabled.withPropertyValues("fit4j.async.$key=$value").run { context ->
+    fun `should identify invalid async timeouts at startup`() {
+        for (key in listOf("timeout", "probe-release-timeout", "tracking.await-timeout")) {
+            for (value in listOf("0s", "-1s", "invalid", "9223372037s")) {
+                fit.withPropertyValues("fit4j.async.$key=$value").run { context ->
                     val failure = checkNotNull(context.startupFailure)
                     assertTrue(failure.stackTraceToString().contains("fit4j.async.$key"))
                 }
@@ -137,16 +137,18 @@ internal class AsyncActivationTest {
     }
 
     @Test
-    fun `tracking should reject a nonpositive finalization timeout`() {
-        fit.withBean("worker", ThreadPoolTaskExecutor::class.java, { ThreadPoolTaskExecutor() })
-            .withPropertyValues(
-                "fit4j.async.executors=worker",
-                "fit4j.async.tracking.enabled=true",
-                "fit4j.async.tracking.await-timeout=0s",
-            ).run { context ->
-                val failure = checkNotNull(context.startupFailure)
-                assertTrue(failure.stackTraceToString().contains("fit4j.async.tracking.await-timeout"))
-            }
+    fun `only the probe timeout needs room for the worker safety margin`() {
+        val max = Duration.ofNanos(Long.MAX_VALUE)
+        fit.withPropertyValues(
+            "fit4j.async.timeout=${max.minusSeconds(1)}",
+            "fit4j.async.probe-release-timeout=$max",
+            "fit4j.async.tracking.await-timeout=$max",
+        ).run { context ->
+            assertNull(context.startupFailure)
+            val async = context.getBean(AsyncTestSupport::class.java)
+            async.probe<String>()
+            assertThrows<IllegalArgumentException> { async.probe<String>(max.minusSeconds(1).plusNanos(1)) }
+        }
     }
 
     @Test

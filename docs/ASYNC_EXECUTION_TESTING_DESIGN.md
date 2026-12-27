@@ -255,6 +255,8 @@ Spring Boot discovers [TestAsyncAutoConfiguration](../src/main/kotlin/org/fit4j/
 
 The table assumes no annotation. `org.fit4j.async.EnableFit4jAsync` on an integration test enables the same configuration even when the flag is false. A custom support bean also disables automatic executor wrapping. The application still owns its worker executors and Spring `@Async` activation.
 
+[AsyncSettings](../src/main/kotlin/org/fit4j/async/internal/AsyncSettings.kt) binds executor names, probe budgets and tracking settings once per Spring context. This infrastructure bean reads the environment directly through Spring's binder so it is available during executor post-processor initialization. Configured and per-call probe timeouts share the same safety margin validation.
+
 ### Executor discovery and selection
 
 ```kotlin
@@ -353,7 +355,7 @@ In Java, use `probe.verifyFireAndForget(() -> service.sendNotification(123L))`. 
 
 ### JUnit finalization (step 18)
 
-[AsyncTrackingSettings](../src/main/kotlin/org/fit4j/async/internal/AsyncTrackingSettings.kt) resolves the effective tracking flag and wait budget once per Spring context. The executor post-processor reads the flag. The JUnit extension reads the optional timeout directly from the same settings when a test starts. Disabled tracking skips timeout binding and validation. A custom `AsyncTestSupport` bean causes the default auto-configuration to back off, so the extension receives no tracking timeout.
+The executor post-processor reads the tracking flag from `AsyncSettings`. The JUnit extension reads the optional timeout directly from the same settings when a test starts. Disabled tracking skips timeout binding and validation. A custom `AsyncTestSupport` bean causes the default auto-configuration to back off, so the extension receives no tracking timeout.
 
 In a tracked `@FIT`, [Fit4JTestExtension](../src/main/kotlin/org/fit4j/context/Fit4JTestExtension.kt) finalizes the execution once. The exception handler finalizes a failed test before rethrowing the original exception. Otherwise `afterTestExecution` finalizes it. The `afterEach` callback provides a fallback when setup fails and always closes the scope. With tracking disabled, the original failed-call checks remain unchanged. An `@IT` alone does not install this extension.
 
