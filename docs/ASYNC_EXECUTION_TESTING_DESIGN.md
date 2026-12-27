@@ -329,7 +329,9 @@ thread-local would leave the outer record pending.
 
 The selected Spring bean proxy records `execute(Runnable)`, `submit(Runnable|Callable)` and `submitCompletable(Runnable|Callable)` before delegation. This includes Spring `@Async` and programmatic calls through the same proxy. The private probe caller, unselected beans, native pool calls and manual decorators alone do not participate.
 
-Each attempt creates a distinct record with the executor bean name and submission method in the submitting `Fit4jExecutionState`. The collection is allocated on first use. A missing or expired execution ID creates no record. [AsyncTaskTrackingFIT](../src/test/kotlin/org/fit4j/async/AsyncTaskTrackingFIT.kt) exercises both shells, queued submissions and scope isolation. Records include rejected attempts and completed work. Their count is not a pending-task count. Use `isPending` to distinguish active work from terminal records.
+The submitting `Fit4jExecutionState` allocates its tracker on first use. Each tracked attempt appends one record under the registration lock. A missing or expired execution ID creates no record. [AsyncTaskTrackingFIT](../src/test/kotlin/org/fit4j/async/AsyncTaskTrackingFIT.kt) verifies that completed, cancelled and rejected attempts retain their registration order even when they finish in a different order. Use `isPending` to identify outstanding work.
+
+History stores the executor and method names, submission time, worker name, lifecycle state, cancellation flag and completion signal. Records hold no application task, future, result, exception or thread object. Scope disposal removes the execution state from the registry. A late worker can still finish its own record. [AsyncScopeIsolationFIT](../src/test/kotlin/org/fit4j/async/AsyncScopeIsolationFIT.kt) verifies that this completion leaves the next scope's history untouched.
 
 ### Task lifecycle (step 16)
 

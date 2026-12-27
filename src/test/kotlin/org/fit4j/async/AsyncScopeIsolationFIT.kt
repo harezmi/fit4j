@@ -71,14 +71,18 @@ internal class AsyncScopeIsolationFIT @Autowired constructor(
                     assertTrue(first.failedCalls.isEmpty())
                 })
                 assertTrue(started.await(5, SECONDS))
+                assertEquals("submitCompletable", first.asyncTasks.single().submissionMethod)
             }
 
             inScope { second ->
                 train("second")
+                assertTrue(second.asyncTasks.isEmpty())
+                val current = worker.submit(Callable { processor.process(42L) })
                 resume.countDown()
                 late.get(5, SECONDS)
+                assertEquals("second", current.get(5, SECONDS))
                 assertTrue(second.failedCalls.isEmpty())
-                assertEquals("second", worker.submitCompletable(Callable { processor.process(42L) }).get(5, SECONDS))
+                assertEquals("submit", second.asyncTasks.single().submissionMethod)
             }
         } finally {
             resume.countDown()

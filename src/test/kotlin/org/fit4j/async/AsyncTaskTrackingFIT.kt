@@ -235,9 +235,10 @@ internal class AsyncTaskTrackingFIT @Autowired constructor(
         parent.get(5, SECONDS)
         assertTrue(failure.message.orEmpty().contains("/child"))
         assertEquals(1L, unexpected.count)
-        assertEquals(1, tasks.count { it.state == State.CANCELLED })
-        assertEquals(1, tasks.count { it.state == State.REJECTED })
-        assertTrue(tasks.none { it.isPending })
+        // Rejection happens before cancellation, but history follows registration order.
+        val expected = listOf(State.COMPLETED, State.CANCELLED) +
+            List(worker.queueCapacity - 1) { State.COMPLETED } + State.REJECTED
+        assertEquals(expected, tasks.map { it.state })
     }
 
     @Test
