@@ -369,7 +369,7 @@ Included in the FIT4J 1.1 development build. Add `org.fit4j.async.EnableFit4jAsy
 | Background work finishes before FIT cleanup | Leave tracking enabled. Use a separate assertion for the business effect. |
 
 Choose `@IT` for a focused shell test like the [payment notification example](../examples/example-async/README.md).
-Use `@FIT` when you need per-test stubs or automatic waiting before cleanup.
+Use `@FIT` for per-test stubs, explicit waits, execution history or automatic waiting before cleanup.
 
 | Async-enabled context | Selected workers | Automatic wait | Rejection handler |
 |---|---|---|---|
@@ -454,11 +454,40 @@ Selected workers always capture the submitting execution ID and restore the prev
 
 Automatic integration covers `execute`, `submit` and `submitCompletable` through the Spring bean, including calls from `@Async`. Native pool access, unmanaged threads and the common pool bypass this integration. For a worker outside the selection that supports a Spring task decorator, install `async.taskDecorator()` before initialization. Use `CompositeTaskDecorator` to combine it with existing decoration. Manual decoration carries the ID only.
 
+## Verify a fire-and-forget result in a FIT
+
+The [payment delivery test](../examples/example-async/src/test/kotlin/org/fit4j/examples/async/PaymentNotificationFIT.kt#L23) uses a synchronous processor that writes to H2.
+The shell returns no future. Wait for the worker before querying the row.
+
+```kotlin
+service.notifyPaymentCompletedAndForget(123L)
+async.awaitCompletion()
+
+val status = jdbc.queryForObject(
+    "SELECT status FROM payment_notification WHERE payment_id = ?", String::class.java, 123L
+)
+assertEquals("DELIVERED", status)
+```
+
+The worker must commit its change before it exits, and the test transaction must be able to see it.
+A worker that exits exceptionally also counts as complete, so check the business result directly.
+
 ## Inspect tracked submissions
 
 In an active tracked `@FIT`, call `async.executionHistory()` to inspect routing or investigate a rejected submission. It returns an immutable list in registration order across selected executors, including earlier work in the same test. With no submissions the list is empty. An ordinary `@IT`, disabled tracking or an expired scope raises `IllegalStateException`.
 
-The call does not wait for tasks. Each entry captures a consistent state, but workers can progress between entries. Read again for updated results. A task ID matches its number in timeout diagnostics. The worker is available once the body starts, and `COMPLETED` includes exceptional exits.
+The [routing test](../examples/example-async/src/test/kotlin/org/fit4j/examples/async/PaymentNotificationFIT.kt#L34) requires one submission to a dedicated executor.
+Both the default and dedicated executors are tracked, so routing to either is observable.
+
+```kotlin
+service.notifyPaymentCompletedAndForget(456L)
+async.awaitCompletion(Duration.ofSeconds(5))
+
+val submission = async.executionHistory().single()
+assertEquals("notificationExecutor", submission.executorName)
+```
+
+The call to `executionHistory()` does not wait for tasks. Each entry captures a consistent state, but workers can progress between entries. Read again for updated results. A task ID matches its number in timeout diagnostics. The worker is available once the body starts, and `COMPLETED` includes exceptional exits.
 
 ## Wait for tracked work before cleanup
 
@@ -466,7 +495,7 @@ In a tracked `@FIT`, FIT4J waits after the test method returns, before failed-ca
 
 FIT4J keeps an internal record of each tracked submission until the execution scope closes. A new test starts with an empty history even if it reuses the same worker. Waiting covers the task body, including its cleanup. Assert business success separately. A downstream future continuation is only tracked if submitted separately through a selected executor.
 
-For fire-and-forget work, call `async.awaitCompletion()` on the test thread after submission and before asserting the business effect. It returns immediately when no tracked work remains. The default wait uses `fit4j.async.tracking.await-timeout` (default `10s`). To override it for one call, use `async.awaitCompletion(Duration.ofSeconds(2))`. Supply a positive duration that fits in nanoseconds. All tracked tasks, including nested submissions, share that budget. Later waits, probes and automatic finalization keep their own timeouts.
+Call `async.awaitCompletion()` from the test thread. It returns immediately when no tracked work remains. The default wait uses `fit4j.async.tracking.await-timeout` (default `10s`). To override it for one call, use `async.awaitCompletion(Duration.ofSeconds(2))`. Supply a positive duration that fits in nanoseconds. All tracked tasks, including nested submissions, share that budget. Later waits, probes and automatic finalization keep their own timeouts.
 
 Both overloads leave registration open for more work. Java callers must catch or declare `TimeoutException` and `InterruptedException`. An interrupted wait restores the interrupt flag. An active `@FIT` with async tracking enabled is required.
 

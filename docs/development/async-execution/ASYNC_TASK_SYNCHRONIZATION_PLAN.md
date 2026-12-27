@@ -1,6 +1,6 @@
 # Async Task Synchronization & Execution History API implementation plan
 
-**Status** — B6 complete. B7.1 is next.
+**Status** — B7.1 complete. B7.2 is next.
 
 This plan follows the [completed simplification](ASYNC_EXECUTION_SIMPLIFICATION_PLAN.md).
 Read the [design](ASYNC_TASK_SYNCHRONIZATION_DESIGN.md) first. Work through the 17 steps in order.
@@ -115,10 +115,13 @@ under the contributor's control. Use controlled workers and bounded waits for co
 
 ## B7. Example, documentation and regression
 
-- [ ] B7.1. Add a payment notification FIT to the [async example](../../../examples/example-async/README.md).
+- [x] B7.1. Add a payment notification FIT to the [async example](../../../examples/example-async/README.md).
   Wait for fire-and-forget work and verify a persisted business effect. Demonstrate history separately
   for a routing requirement. Keep the existing IT shell examples. Update the guide, architecture,
   example README and API documentation to match implemented behavior.
+  PaymentNotificationFIT checks the H2 delivery row and dedicated executor routing in separate tests.
+  A clean example build against the candidate passed both FITs and all six existing ITs.
+  On JDK 25, 103 async tests, four API tests and `apiCheck` passed.
 - [ ] B7.2. Run the full Java 17 and 25 checks, examples, external consumers and runtime SBOM checks
   using the [A6.2 procedure](ASYNC_EXECUTION_SIMPLIFICATION_PLAN.md#a62-verification-results).
   Record failures and skips, verify documentation links and update the feature status.

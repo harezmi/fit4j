@@ -41,7 +41,10 @@ FIT4J supplies the support and probe interfaces for callers. They carry no exten
 Custom implementations built against earlier development snapshots must implement both
 `awaitCompletion` overloads and `executionHistory()` before use with this candidate.
 Java callers must catch or declare `TimeoutException` and `InterruptedException` for either wait.
-`executionHistory()` returns an immutable list of `AsyncTaskInfo` entries. Live task records and submission methods remain internal.
+Both waits and `executionHistory()` require an active tracked FIT. The duration override applies to
+one call. History returns an immutable `List<AsyncTaskInfo>` in registration order without waiting.
+The worker is available after task entry. `COMPLETED` covers normal and exceptional exits.
+Live task records and submission methods remain internal. See the [delivery and routing examples](USER_GUIDE.md#verify-a-fire-and-forget-result-in-a-fit).
 
 ## Stable extension SPI
 

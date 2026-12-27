@@ -61,6 +61,21 @@ sequenceDiagram
 
 See the [probe examples](USER_GUIDE.md#verify-a-future-returning-shell) for the application-facing contract.
 
+## Explicit waits and execution history
+
+[DefaultAsyncTestSupport](../src/main/kotlin/org/fit4j/async/internal/DefaultAsyncTestSupport.kt)
+resolves the active tracked FIT on each call. Both `awaitCompletion` overloads use the same tracker
+loop as finalization. Each call has one monotonic deadline across the tasks already registered and
+children registered before the tracker observes no outstanding work. The tracker releases the
+registration lock while waiting. An explicit wait leaves registration open even on timeout or
+interruption. Only finalization closes registration and verifies failed calls.
+
+`executionHistory()` copies the registration order under the tracker lock, then snapshots each
+[task record](../src/main/kotlin/org/fit4j/async/internal/AsyncTaskRecord.kt) under its own lock.
+Each entry captures state, worker identity and cancellation together. Tasks can advance between
+entries. The immutable list retains the task numbers used in timeout diagnostics. User
+`@AfterEach` can read history before scope disposal. Previously returned snapshots remain readable after disposal.
+
 ## Tracked FIT finalization
 
 [AsyncExecutorPostProcessor](../src/main/kotlin/org/fit4j/async/internal/AsyncExecutorPostProcessor.kt)
@@ -73,7 +88,7 @@ adding it to a subsequent test's history.
 
 The diagram shows the normal test-method callbacks. If setup skips those callbacks, the extension's
 `afterEach` callback attempts tracked finalization before releasing the scope. The tracker admits only
-one finalization attempt. Interrupting the wait restores the interrupt flag and closes registration.
+one finalization attempt. Interrupting the finalization wait restores the interrupt flag and closes registration.
 Neither a timeout nor an interruption cancels application work.
 
 ```mermaid

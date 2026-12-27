@@ -119,7 +119,8 @@ Run it with `./gradlew test` or `mvn test`.
 From 1.1, add `@EnableFit4jAsync` to an `@IT` or `@FIT` to test an asynchronous shell with a fake business core.
 A probe holds the core while it checks that the shell returns control on a separate thread with the future still pending.
 For fire-and-forget calls, it checks that the caller returns while the core is held.
-In a FIT, selected Spring executors also carry the test execution ID and track work through teardown.
+In a FIT, use `async.awaitCompletion()` before checking a background task's business effect.
+Use `async.executionHistory()` to inspect submissions to selected Spring executors.
 Async support is off by default.
 
 See the [async guide](docs/USER_GUIDE.md#testing-async-execution), the [payment notification example](examples/example-async/README.md) and runnable
