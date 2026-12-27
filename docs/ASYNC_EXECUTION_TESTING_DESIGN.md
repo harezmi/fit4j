@@ -344,9 +344,9 @@ History stores the executor and method names, submission time, worker name, life
 | CANCELLED | Cancellation was observed before task entry | No |
 | REJECTED | Submission failed before task entry | No |
 
-A worker can enter or exit before the submission returns. Only a record still in `SUBMITTING` moves to `QUEUED`. The wrapper records physical exit in `finally`. Completion describes the submitted body, independent of the business outcome, outer application decorators and downstream future continuations.
+A worker can enter or exit before submission returns. `AsyncTaskRecord.resolveSubmission` applies `QUEUED` or `REJECTED` only while the record is still `SUBMITTING`. This preserves the outcome of inline work even when the task throws. Worker entry, cancellation, submission resolution and physical exit synchronize on the same record. The wrapper runs the application task outside the lock and records completion in `finally`. Completion describes the submitted body, independent of the business outcome, outer application decorators and downstream future continuations.
 
-For `submit`, a delegating `Future` observes successful calls to `cancel` and forwards the interruption flag. For `submitCompletable`, a completion callback observes cancellation on the original future. Cancellation and worker entry synchronize on the same record. Once running, the task retains its pending status until exit even when the caller already sees a cancelled future. Submission failures propagate unchanged.
+For `submit`, a delegating `Future` observes successful calls to `cancel` and forwards the interruption flag. For `submitCompletable`, a completion callback observes cancellation on the original future. Once running, the task retains its pending status until exit even when the caller already sees a cancelled future. The completed record retains the cancellation request. Submission failures propagate unchanged.
 
 ### Fire-and-forget verification (step 17)
 

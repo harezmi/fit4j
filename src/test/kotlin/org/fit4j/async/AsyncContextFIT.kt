@@ -154,6 +154,7 @@ internal class AsyncContextFIT @Autowired constructor(
             MDC.putCloseable("requestId", "caller-request").use {
                 val thrown = assertThrows(IllegalStateException::class.java) {
                     selected.execute {
+                        assertEquals(State.RUNNING, scope.asyncTasks.last().state)
                         assertSame(caller, Thread.currentThread())
                         assertSame(scope, Fit4jTestExecutionRegistry.currentState())
                         assertEquals("caller-request", MDC.get("requestId"))

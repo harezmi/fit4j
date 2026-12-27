@@ -138,6 +138,7 @@ internal class AsyncTaskTrackingFIT @Autowired constructor(
                 worker.submit(Runnable {}).get(5, SECONDS)
             }
             assertEquals(State.COMPLETED, record.state)
+            assertTrue(record.cancellationRequested)
             assertFalse(record.isPending)
         }
     }

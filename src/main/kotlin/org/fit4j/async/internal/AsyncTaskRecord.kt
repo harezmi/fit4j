@@ -45,9 +45,12 @@ internal class AsyncTaskRecord(val executorName: String, val submissionMethod: S
         }
     }
 
+    fun reject() = resolveSubmission(State.REJECTED)
+
+    // A worker may already be running or finished when submission returns or throws.
     @Synchronized
-    fun reject() {
-        if (state == State.SUBMITTING) state = State.REJECTED
+    private fun resolveSubmission(outcome: State) {
+        if (state == State.SUBMITTING) state = outcome
     }
 
     fun submit(submission: () -> Any?): Any? {
@@ -57,10 +60,7 @@ internal class AsyncTaskRecord(val executorName: String, val submissionMethod: S
             reject()
             throw failure
         }
-        // A fast worker can start or finish before the executor returns.
-        synchronized(this) {
-            if (state == State.SUBMITTING) state = State.QUEUED
-        }
+        resolveSubmission(State.QUEUED)
         return when (result) {
             is CompletableFuture<*> -> result.also { future ->
                 future.whenComplete { _, _ -> if (future.isCancelled) cancelled() }
@@ -84,18 +84,24 @@ internal class AsyncTaskRecord(val executorName: String, val submissionMethod: S
         if (state == State.QUEUED) state = State.CANCELLED
     }
 
+    @Synchronized
+    private fun start() {
+        if (state == State.CANCELLED) throw CancellationException()
+        workerName = Thread.currentThread().name
+        state = State.RUNNING
+    }
+
+    @Synchronized
+    private fun complete() {
+        state = State.COMPLETED
+    }
+
     fun <T> run(task: () -> T): T {
-        synchronized(this) {
-            if (state == State.CANCELLED) throw CancellationException()
-            workerName = Thread.currentThread().name
-            state = State.RUNNING
-        }
+        start()
         try {
             return task()
         } finally {
-            synchronized(this) {
-                state = State.COMPLETED
-            }
+            complete()
         }
     }
 }

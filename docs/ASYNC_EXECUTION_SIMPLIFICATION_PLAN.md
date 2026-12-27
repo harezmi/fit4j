@@ -42,7 +42,7 @@ For evaluation steps, retaining the existing code is a valid outcome when the al
 
 - [x] A4.1. Retain one ordered record per submission attempt until scope disposal. Verify isolation
   and avoid retaining application tasks, results, exceptions or thread objects in history.
-- [ ] A4.2. Simplify synchronized transitions while retaining submitting, queued, running, completed,
+- [x] A4.2. Simplify synchronized transitions while retaining submitting, queued, running, completed,
   cancelled and rejected states. Exercise fast starts and cancellation before and after worker entry.
 - [ ] A4.3. Compare per-record latches with tracker-level waiting. Keep the current latches unless
   shared coordination simplifies the code and preserves nested registration, deadlines and physical exit.
