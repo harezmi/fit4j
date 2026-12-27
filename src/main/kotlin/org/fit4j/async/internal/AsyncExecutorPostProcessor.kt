@@ -22,7 +22,8 @@ internal class AsyncExecutorPostProcessor(
     private val binder = Binder.get(environment)
     private val names = binder.bind("fit4j.async.executors", Bindable.listOf(String::class.java))
         .orElse(null).orEmpty().toSet()
-    private val tracking = binder.bind("fit4j.async.tracking.enabled", Boolean::class.java).orElse(null) ?: true
+    private val tracking = environment.getProperty("fit4j.testClass.isFunctionalIntegrationTest", Boolean::class.java, false) &&
+        (binder.bind("fit4j.async.tracking.enabled", Boolean::class.java).orElse(null) ?: true)
 
     val awaitTimeout = if (tracking) {
         binder.bind("fit4j.async.tracking.await-timeout", Duration::class.java).orElse(null) ?: Duration.ofSeconds(10)

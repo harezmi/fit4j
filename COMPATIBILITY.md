@@ -118,7 +118,8 @@ a 1.x minor release without the stable deprecation window. Internal implementati
 ## Concurrency and process model
 
 An individual FIT can submit concurrent work to selected Spring `ThreadPoolTaskExecutor` beans.
-Tracking supports `AbortPolicy` and `CallerRunsPolicy`. A task that runs inline under saturation
+An `@IT` preserves the original rejection handler and propagates execution IDs without tracking.
+FIT tracking supports `AbortPolicy` and `CallerRunsPolicy`. A task that runs inline under saturation
 is still tracked, but fails a probe that requires a distinct worker. Direct native pool submissions bypass tracking.
 
 JUnit parallel execution of `@FIT`/`@IT` classes or methods inside one JVM is unsupported because FIT4J still

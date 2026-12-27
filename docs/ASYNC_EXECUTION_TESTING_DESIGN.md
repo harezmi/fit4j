@@ -2,6 +2,8 @@
 
 **Status** — Steps 1–24 provide automatic tracking for selected executors and JUnit finalization for FIT tests, `AsyncProbe.verifyFireAndForget()`, `AsyncTestSupport.probe()`, `AsyncProbe.verifyFuture()`, `AsyncProbe.verifyFailure()` and explicit worker context propagation via `AsyncTestSupport.taskDecorator()`. Use `@EnableFit4jAsync` or `fit4j.async.enabled=true` in an `@IT` or `@FIT` context.
 
+Follow-up work is tracked in the [simplification plan](ASYNC_EXECUTION_SIMPLIFICATION_PLAN.md) and the [task assertions design](ASYNC_TASK_ASSERTIONS_DESIGN.md). The assertion API is proposed for the first async release.
+
 ## 1. Scope and architecture
 
 The Business Core decides what to do and how to interpret the outcome. The Execution Shell selects an executor and delivers the result or failure. Keep orchestration out of the core and domain knowledge out of fit4j.
@@ -40,7 +42,7 @@ The pending check is a snapshot. It cannot prove a causal relationship between a
 
 1. A single-use probe coordinates the caller and a controlled core invocation.
 2. Execution ID propagation lets real workers use fit4j without a probe.
-3. Discovered and explicitly selected executors enable tracking by default. FIT finalization waits for their tracked work.
+3. In a FIT, discovered and explicitly selected executors enable tracking by default. FIT finalization waits for their tracked work.
 
 Ship the first two capabilities together. Reactive streams, coroutines, scheduling, distributed messaging, retries, transaction propagation and load testing remain outside this scope. Preserve sequential FIT/IT execution within each JVM.
 
@@ -295,12 +297,13 @@ The [caller executor](../src/main/kotlin/org/fit4j/async/internal/AsyncCallerExe
 
 ### Submission records (step 15)
 
-Tracking defaults to true. Only submissions through a selected proxy with an active execution state create records. Manual decoration alone does not enable tracking.
+Tracking defaults to true in a FIT. An IT preserves the original rejection handler even when tracking is explicitly requested. Manually opening a scope allows ID propagation but does not change the context's tracking setting or install a JUnit finalizer. Only submissions through a selected proxy with an active execution state create records. Manual decoration alone does not enable tracking.
 
 | Selection | Tracking property | Worker behavior |
 |---|---|---|
-| Automatic discovery or explicit names | Missing or true | Propagation and tracking |
-| Automatic discovery or explicit names | False | Propagation only |
+| IT, selected executor | Any | Propagation only |
+| FIT, selected executor | Missing or true | Propagation and tracking |
+| FIT, selected executor | False | Propagation only |
 | No eligible worker discovered | Any | No automatic worker integration |
 
 #### Rejection policies

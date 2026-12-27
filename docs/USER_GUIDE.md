@@ -447,7 +447,7 @@ Automatic integration covers `execute`, `submit` and `submitCompletable` through
 
 ## Wait for tracked work before cleanup
 
-In a tracked `@FIT`, FIT4J waits after the test method returns, before failed-call verification, user `@AfterEach`, scope disposal and database cleanup. The wait includes [children submitted by active tasks](../src/test/kotlin/org/fit4j/async/AsyncFinalizationFIT.kt#L43). Submit work before finalization closes registration. An `@IT` alone provides probes without this JUnit finalization step.
+In a tracked `@FIT`, FIT4J waits after the test method returns, before failed-call verification, user `@AfterEach`, scope disposal and database cleanup. The wait includes [children submitted by active tasks](../src/test/kotlin/org/fit4j/async/AsyncFinalizationFIT.kt#L43). Submit work before finalization closes registration. An `@IT` provides probes and propagates an available execution ID. It leaves rejection handlers untouched and skips task tracking and finalization even if `fit4j.async.tracking.enabled=true`.
 
 If you need an effect **inside the test method**, wait for the relevant future or observable result before asserting it. The cleanup wait happens later. Cancelling a running future leaves the task pending until its body exits. A timeout reports [outstanding tasks](../src/test/kotlin/org/fit4j/async/AsyncTaskTimeoutFIT.kt#L41) and leaves application work running. If the test already failed, inspect its [suppressed exceptions](../src/test/kotlin/org/fit4j/async/AsyncTaskTimeoutFIT.kt#L91).
 
@@ -1876,7 +1876,7 @@ The FIT4J library exposes and uses various configuration properties starting wit
 | `fit4j.async.executors` | String list | Automatic discovery | Comma-separated worker bean names. A nonempty annotation list takes precedence. |
 | `fit4j.async.timeout` | Duration | `5s` | Shared budget for caller return, core entry and future completion. Override with `probe(Duration)`. |
 | `fit4j.async.probe-release-timeout` | Duration | `15s` | Safety limit for a held worker. The effective limit is at least the probe timeout plus one second. |
-| `fit4j.async.tracking.enabled` | Boolean | `true` | Tracks tasks on selected executors in an async-enabled FIT. Disabling tracking preserves execution ID propagation. |
+| `fit4j.async.tracking.enabled` | Boolean | `true` | Applies only to selected executors in an async-enabled FIT. Disabling tracking preserves execution ID propagation. |
 | `fit4j.async.tracking.await-timeout` | Duration | `10s` | Shared wait budget for all pending tasks during FIT finalization. |
 | **MockWebServer Properties**                                   |
 | `fit4j.mockWebServer.host`                                     | String | *Auto-set* | Hostname of the MockWebServer instance. Set automatically when HTTP mocking is enabled. |

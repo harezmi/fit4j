@@ -57,6 +57,7 @@ internal class AsyncActivationTest {
     }
 
     private val enabled = runner.withPropertyValues("fit4j.testClass.isIntegrationTest=true", "fit4j.async.enabled=true")
+    private val fit = enabled.withPropertyValues("fit4j.testClass.isFunctionalIntegrationTest=true")
 
     @Test
     fun `should reject unknown executor names and non-executor beans at startup`() {
@@ -100,7 +101,7 @@ internal class AsyncActivationTest {
     fun `discovery should propagate and track only local application singletons`() {
         ApplicationContextRunner().withBean("parentWorker", ThreadPoolTaskExecutor::class.java, { ThreadPoolTaskExecutor() })
             .run { parent ->
-                enabled.withParent(parent).withUserConfiguration(Workers::class.java).run { context ->
+                fit.withParent(parent).withUserConfiguration(Workers::class.java).run { context ->
                     Fit4jTestExecutionRegistry.beginExecutionScope()
                     try {
                         val scope = checkNotNull(Fit4jTestExecutionRegistry.currentState())
@@ -137,7 +138,7 @@ internal class AsyncActivationTest {
 
     @Test
     fun `tracking should reject a nonpositive finalization timeout`() {
-        enabled.withBean("worker", ThreadPoolTaskExecutor::class.java, { ThreadPoolTaskExecutor() })
+        fit.withBean("worker", ThreadPoolTaskExecutor::class.java, { ThreadPoolTaskExecutor() })
             .withPropertyValues(
                 "fit4j.async.executors=worker",
                 "fit4j.async.tracking.enabled=true",
@@ -162,8 +163,10 @@ internal class AsyncActivationTest {
             .withBean("worker", ThreadPoolTaskExecutor::class.java, {
                 ThreadPoolTaskExecutor().apply { setRejectedExecutionHandler(ThreadPoolExecutor.DiscardPolicy()) }
             })
-        configuration.withPropertyValues("fit4j.async.tracking.enabled=false").run { assertNull(it.startupFailure) }
-        configuration.run { context ->
+        configuration.run { assertNull(it.startupFailure) }
+        val tracked = configuration.withPropertyValues("fit4j.testClass.isFunctionalIntegrationTest=true")
+        tracked.withPropertyValues("fit4j.async.tracking.enabled=false").run { assertNull(it.startupFailure) }
+        tracked.run { context ->
             val failure = checkNotNull(context.startupFailure)
             assertTrue(failure.stackTraceToString().contains("AbortPolicy or CallerRunsPolicy on 'worker'"))
         }
@@ -171,8 +174,17 @@ internal class AsyncActivationTest {
 
     @Test
     fun `disabling tracking should preserve propagation and the original caller runs policy`() {
+        verifyPropagationOnly(fit.withPropertyValues("fit4j.async.tracking.enabled=false"))
+    }
+
+    @Test
+    fun `IT should preserve the caller runs policy and propagate a manual scope even when tracking is requested`() {
+        verifyPropagationOnly(enabled.withPropertyValues("fit4j.async.tracking.enabled=true"))
+    }
+
+    private fun verifyPropagationOnly(configuration: ApplicationContextRunner) {
         val policy = ThreadPoolExecutor.CallerRunsPolicy()
-        enabled.withPropertyValues("fit4j.async.tracking.enabled=false")
+        configuration
             .withBean("worker", ThreadPoolTaskExecutor::class.java, {
                 ThreadPoolTaskExecutor().apply { setRejectedExecutionHandler(policy) }
             }).run { context ->
@@ -192,7 +204,7 @@ internal class AsyncActivationTest {
 
     @Test
     fun `caller runs shutdown should silently reject all submission paths without pending records`() {
-        enabled.withPropertyValues("fit4j.async.executors=worker")
+        fit.withPropertyValues("fit4j.async.executors=worker")
             .withBean("worker", ThreadPoolTaskExecutor::class.java, {
                 ThreadPoolTaskExecutor().apply {
                     setRejectedExecutionHandler(ThreadPoolExecutor.CallerRunsPolicy())
