@@ -33,6 +33,7 @@ import java.util.concurrent.TimeoutException
     "spring.task.execution.pool.max-size=1",
 ])
 internal class AsyncTaskTimeoutFIT @Autowired constructor(
+    private val async: AsyncTestSupport,
     @param:Qualifier("applicationTaskExecutor") private val worker: AsyncTaskExecutor,
 ) {
     private val extension = Fit4JTestExtension()
@@ -54,17 +55,30 @@ internal class AsyncTaskTimeoutFIT @Autowired constructor(
             assertTrue(running.cancel(false))
             assertTrue(worker.submit(Runnable {}).cancel(false))
 
-            val failure = assertThrows<TimeoutException> { extension.afterTestExecution(context) }
-            val message = checkNotNull(failure.message)
-            assertTrue(message.contains("PT0.05S"))
-            assertTrue(message.contains("Execution ID: $id"))
-            assertTrue(message.contains("Pending tasks (2)"))
-            val active = message.lineSequence().single { it.startsWith("Task #2:") }
-            assertTrue(active.contains("executor=applicationTaskExecutor, method=submit, state=RUNNING, elapsed=PT"))
-            assertTrue(active.contains("worker=$thread, cancellation requested"))
-            assertTrue(message.contains("Task #3: executor=applicationTaskExecutor, method=submitCompletable, state=QUEUED"))
-            assertFalse(message.contains("Task #1:"))
-            assertFalse(message.contains("Task #4:"))
+            val (finished, active, waiting, cancelled) = async.executionHistory()
+            assertEquals(AsyncTaskState.COMPLETED, finished.state)
+            assertEquals(AsyncTaskState.RUNNING, active.state)
+            assertEquals(thread, active.worker?.name)
+            assertTrue(active.cancellationRequested)
+            assertEquals(AsyncTaskState.WAITING, waiting.state)
+            assertEquals(AsyncTaskState.CANCELLED, cancelled.state)
+
+            val explicit = assertThrows<TimeoutException> { async.awaitCompletion() }
+            val finalization = assertThrows<TimeoutException> { extension.afterTestExecution(context) }
+            for (failure in listOf(explicit, finalization)) {
+                val message = checkNotNull(failure.message)
+                assertTrue(message.contains("PT0.05S"))
+                assertTrue(message.contains("Execution ID: $id"))
+                assertTrue(message.contains("Pending tasks (2)"))
+                val runningLine = message.lineSequence().single { it.startsWith("Task #${active.id}:") }
+                assertTrue(runningLine.contains("executor=${active.executorName}, method=submit, state=RUNNING, elapsed=PT"))
+                assertTrue(runningLine.contains("worker=$thread, cancellation requested"))
+                val queuedLine = message.lineSequence().single { it.startsWith("Task #${waiting.id}:") }
+                assertTrue(queuedLine.contains("executor=${waiting.executorName}, method=submitCompletable, state=QUEUED"))
+                assertFalse(queuedLine.contains("cancellation requested"))
+                assertFalse(message.contains("Task #${finished.id}:"))
+                assertFalse(message.contains("Task #${cancelled.id}:"))
+            }
         } finally {
             release.countDown()
             assertEquals("sent", queued.get(5, SECONDS))
@@ -95,6 +109,7 @@ internal class AsyncTaskTimeoutFIT @Autowired constructor(
         val pending = worker.submit(Callable { check(release.await(10, SECONDS)) })
         try {
             Fit4JTestContextManager.addFailedCall(FailedCall("HTTP", "/payment", "POST"))
+            assertThrows<TimeoutException> { async.awaitCompletion() }
             val thrown = assertThrows<AssertionError> {
                 extension.handleTestExecutionException(context, primary)
             }
@@ -113,9 +128,7 @@ internal class AsyncTaskTimeoutFIT @Autowired constructor(
     }
 
     @Test
-    fun `awaitCompletion should use the configured tracking timeout without cancelling work`(
-        @Autowired async: AsyncTestSupport,
-    ) {
+    fun `awaitCompletion should use the configured tracking timeout without cancelling work`() {
         val release = CountDownLatch(1)
         val pending = worker.submit(Callable {
             check(release.await(10, SECONDS))
@@ -133,9 +146,7 @@ internal class AsyncTaskTimeoutFIT @Autowired constructor(
     }
 
     @Test
-    fun `a wait override should leave the configured budget for later waits and finalization`(
-        @Autowired async: AsyncTestSupport,
-    ) {
+    fun `a wait override should leave the configured budget for later waits and finalization`() {
         val release = CountDownLatch(1)
         val pending = worker.submit(Callable { check(release.await(10, SECONDS)) })
         try {
@@ -149,5 +160,29 @@ internal class AsyncTaskTimeoutFIT @Autowired constructor(
             release.countDown()
             pending.get(5, SECONDS)
         }
+    }
+
+    @Test
+    fun `an explicit timeout should remain primary when finalization reports a failed call`() {
+        val release = CountDownLatch(1)
+        val pending = worker.submit(Callable { check(release.await(10, SECONDS)) })
+        val timeout = try {
+            Fit4JTestContextManager.addFailedCall(FailedCall("HTTP", "/refund", "POST"))
+            assertThrows<TimeoutException> { async.awaitCompletion() }
+        } finally {
+            release.countDown()
+            pending.get(5, SECONDS)
+        }
+
+        val thrown = assertThrows<TimeoutException> {
+            extension.handleTestExecutionException(context, timeout)
+        }
+        extension.afterTestExecution(context)
+
+        assertSame(timeout, thrown)
+        val verification = thrown.suppressed.single()
+        assertTrue(verification is AssertionFailedError)
+        assertTrue(verification.message.orEmpty().contains("/refund"))
+        assertThrows<IllegalStateException> { worker.execute {} }
     }
 }

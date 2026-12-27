@@ -1,6 +1,6 @@
 # Async Task Synchronization & Execution History API implementation plan
 
-**Status** — B5 complete. B6.1 is next.
+**Status** — B6.1 complete. B6.2 is next.
 
 This plan follows the [completed simplification](ASYNC_EXECUTION_SIMPLIFICATION_PLAN.md).
 Read the [design](ASYNC_TASK_SYNCHRONIZATION_DESIGN.md) first. Work through the 17 steps in order.
@@ -88,9 +88,12 @@ under the contributor's control. Use controlled workers and bounded waits for co
 
 ## B6. Diagnostics and compatibility
 
-- [ ] B6.1. Reuse pending-task diagnostics. Match task numbers to history and cover worker names,
+- [x] B6.1. Reuse pending-task diagnostics. Match task numbers to history and cover worker names,
   cancellation requests, missing scopes and disabled tracking. Verify that an explicit timeout cannot
   consume the original failure or prevent finalization.
+  AsyncTaskTimeoutFIT matches both timeout paths against history and verifies primary and suppressed
+  failures. Activation tests check guidance for both wait overloads and history access.
+  All 103 async tests passed on JDK 25.
 - [ ] B6.2. Review the [API inventory](../../API_SURFACE.md) and [compatibility contract](../../../COMPATIBILITY.md).
   Before the first async release, revise signatures and in-repository implementations together. Avoid
   adapters solely for old development snapshots. Preserve released contracts. Review the API diff,

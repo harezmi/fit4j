@@ -51,10 +51,17 @@ internal class AsyncActivationFIT @Autowired constructor(private val async: Asyn
         async.awaitCompletion()
         for (id in listOf(null, "expired-execution")) {
             Fit4jTestExecutionRegistry.runWithExecutionId(id) {
-                val failure = assertThrows<IllegalStateException> { async.awaitCompletion() }
-                assertTrue(failure.message.orEmpty().contains("@FIT"))
-                val historyFailure = assertThrows<IllegalStateException> { async.executionHistory() }
-                assertTrue(historyFailure.message.orEmpty().contains("@FIT"))
+                val failures = listOf(
+                    assertThrows<IllegalStateException> { async.awaitCompletion() },
+                    assertThrows<IllegalStateException> { async.awaitCompletion(Duration.ofSeconds(1)) },
+                    assertThrows<IllegalStateException> { async.executionHistory() },
+                )
+                for (failure in failures) {
+                    val message = checkNotNull(failure.message)
+                    assertTrue(message.contains("No active FIT execution"))
+                    assertTrue(message.contains("@FIT"))
+                    assertTrue(message.contains("@EnableFit4jAsync"))
+                }
             }
         }
         async.awaitCompletion()
