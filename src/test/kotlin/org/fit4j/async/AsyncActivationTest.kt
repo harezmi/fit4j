@@ -47,7 +47,7 @@ internal class AsyncActivationTest {
     @Test
     fun `should preserve custom support without creating a caller pool`() {
         val custom = mockk<AsyncTestSupport>()
-        runner.withPropertyValues("fit4j.testClass.isIntegrationTest=true", "fit4j.async.enabled=true")
+        fit.withPropertyValues("fit4j.async.tracking.await-timeout=0s")
             .withBean("customSupport", AsyncTestSupport::class.java, { custom })
             .run { context ->
                 assertNull(context.startupFailure)
@@ -174,7 +174,9 @@ internal class AsyncActivationTest {
 
     @Test
     fun `disabling tracking should preserve propagation and the original caller runs policy`() {
-        verifyPropagationOnly(fit.withPropertyValues("fit4j.async.tracking.enabled=false"))
+        verifyPropagationOnly(
+            fit.withPropertyValues("fit4j.async.tracking.enabled=false", "fit4j.async.tracking.await-timeout=0s")
+        )
     }
 
     @Test

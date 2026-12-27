@@ -1,6 +1,6 @@
 package org.fit4j.context
 
-import org.fit4j.async.internal.AsyncExecutorPostProcessor
+import org.fit4j.async.internal.AsyncTrackingSettings
 import org.fit4j.http.Fit4jTestRestTemplateSupport
 import org.junit.jupiter.api.Assertions
 import org.springframework.boot.resttestclient.TestRestTemplate
@@ -19,7 +19,7 @@ class Fit4JTestExtension : BeforeEachCallback, AfterEachCallback,
         Fit4jTestExecutionRegistry.beginTestMethod(context)
         val state = checkNotNull(Fit4jTestExecutionRegistry.currentState())
         state.asyncAwaitTimeout = state.applicationContext
-            ?.getBeanProvider(AsyncExecutorPostProcessor::class.java)?.ifAvailable?.awaitTimeout
+            ?.getBeanProvider(AsyncTrackingSettings::class.java)?.ifAvailable?.awaitTimeout
     }
 
     override fun afterEach(context: ExtensionContext) {

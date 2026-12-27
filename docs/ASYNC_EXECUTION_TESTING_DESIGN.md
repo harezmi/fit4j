@@ -353,6 +353,8 @@ In Java, use `probe.verifyFireAndForget(() -> service.sendNotification(123L))`. 
 
 ### JUnit finalization (step 18)
 
+[AsyncTrackingSettings](../src/main/kotlin/org/fit4j/async/internal/AsyncTrackingSettings.kt) resolves the effective tracking flag and wait budget once per Spring context. The executor post-processor reads the flag. The JUnit extension reads the optional timeout directly from the same settings when a test starts. Disabled tracking skips timeout binding and validation. A custom `AsyncTestSupport` bean causes the default auto-configuration to back off, so the extension receives no tracking timeout.
+
 In a tracked `@FIT`, [Fit4JTestExtension](../src/main/kotlin/org/fit4j/context/Fit4JTestExtension.kt) finalizes the execution once. The exception handler finalizes a failed test before rethrowing the original exception. Otherwise `afterTestExecution` finalizes it. The `afterEach` callback provides a fallback when setup fails and always closes the scope. With tracking disabled, the original failed-call checks remain unchanged. An `@IT` alone does not install this extension.
 
 ```properties

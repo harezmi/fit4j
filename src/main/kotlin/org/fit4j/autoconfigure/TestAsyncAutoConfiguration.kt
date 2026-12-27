@@ -3,6 +3,7 @@ package org.fit4j.autoconfigure
 import org.fit4j.async.AsyncTestSupport
 import org.fit4j.async.internal.AsyncCallerExecutor
 import org.fit4j.async.internal.AsyncExecutorPostProcessor
+import org.fit4j.async.internal.AsyncTrackingSettings
 import org.fit4j.async.internal.DefaultAsyncTestSupport
 import org.springframework.boot.autoconfigure.AutoConfiguration
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
@@ -15,7 +16,7 @@ import java.time.Duration
 
 @AutoConfiguration
 @EnableOnIT
-@Import(AsyncExecutorPostProcessor::class)
+@Import(AsyncTrackingSettings::class, AsyncExecutorPostProcessor::class)
 @ConditionalOnProperty(name = ["fit4j.async.enabled"], havingValue = "true")
 @ConditionalOnMissingBean(AsyncTestSupport::class)
 class TestAsyncAutoConfiguration {

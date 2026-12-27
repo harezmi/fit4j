@@ -11,29 +11,18 @@ import org.springframework.boot.context.properties.bind.Bindable
 import org.springframework.boot.context.properties.bind.Binder
 import org.springframework.core.env.Environment
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor
-import java.time.Duration
 import java.util.concurrent.Callable
 import java.util.concurrent.ThreadPoolExecutor
 
 internal class AsyncExecutorPostProcessor(
     private val factory: ConfigurableListableBeanFactory,
     environment: Environment,
+    settings: AsyncTrackingSettings,
 ) : BeanPostProcessor, SmartInitializingSingleton {
     private val binder = Binder.get(environment)
     private val names = binder.bind("fit4j.async.executors", Bindable.listOf(String::class.java))
         .orElse(null).orEmpty().toSet()
-    private val tracking = environment.getProperty("fit4j.testClass.isFunctionalIntegrationTest", Boolean::class.java, false) &&
-        (binder.bind("fit4j.async.tracking.enabled", Boolean::class.java).orElse(null) ?: true)
-
-    val awaitTimeout = if (tracking) {
-        binder.bind("fit4j.async.tracking.await-timeout", Duration::class.java).orElse(null) ?: Duration.ofSeconds(10)
-    } else null
-
-    init {
-        require(awaitTimeout == null || (awaitTimeout > Duration.ZERO && awaitTimeout <= Duration.ofNanos(Long.MAX_VALUE))) {
-            "fit4j.async.tracking.await-timeout must be positive and fit in nanoseconds"
-        }
-    }
+    private val tracking = settings.enabled
 
     override fun afterSingletonsInstantiated() {
         for (name in names) {
