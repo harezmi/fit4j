@@ -275,10 +275,15 @@ internal class AsyncActivationTest {
                     worker.execute { error("Shutdown must discard the outer task") }
                 }).get(5, SECONDS)
 
-                assertEquals(
-                    listOf(State.COMPLETED, State.REJECTED, State.COMPLETED),
-                    scope.asyncTracker.tasks.map { it.state },
-                )
+                val history = scope.asyncTracker.snapshot()
+                assertEquals(listOf(1L, 2L, 3L), history.map { it.id })
+                val (parent, outer, inline) = history
+                assertEquals(AsyncTaskState.COMPLETED, parent.state)
+                assertEquals(AsyncTaskState.REJECTED, outer.state)
+                assertNull(outer.worker)
+                assertEquals(AsyncTaskState.COMPLETED, inline.state)
+                assertEquals(checkNotNull(parent.worker).id, inline.worker?.id)
+                assertEquals(parent.worker.name, inline.worker?.name)
             } finally {
                 Fit4jTestExecutionRegistry.endExecutionScope()
             }

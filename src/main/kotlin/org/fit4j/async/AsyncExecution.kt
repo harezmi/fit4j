@@ -16,5 +16,8 @@ class AsyncFailure internal constructor(
     val worker: AsyncThreadInfo,
 )
 
-/** Immutable thread identity and diagnostic name captured during verification. */
+/** Immutable thread identity and diagnostic name captured at execution time. */
 class AsyncThreadInfo internal constructor(val id: Long, val name: String)
+
+@Suppress("DEPRECATION") // Thread.threadId() is unavailable on Java 17.
+internal fun currentThreadInfo() = Thread.currentThread().let { AsyncThreadInfo(it.id, it.name) }

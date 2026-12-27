@@ -1,6 +1,8 @@
 package org.fit4j.async.internal
 
+import org.fit4j.async.AsyncTaskInfo
 import java.time.Duration
+import java.util.Collections
 import java.util.concurrent.TimeoutException
 
 /** One test's submissions. Never hold the registration lock while waiting for a worker. */
@@ -10,6 +12,10 @@ internal class AsyncTaskTracker(private val executionId: String) {
     private var closed = false
 
     val tasks: List<AsyncTaskRecord> get() = synchronized(this) { records.toList() }
+
+    // Copy registration order first, then lock only one record at a time.
+    fun snapshot(): List<AsyncTaskInfo> =
+        Collections.unmodifiableList(tasks.mapIndexed { index, record -> record.snapshot(index + 1L) })
 
     @Synchronized
     fun register(record: AsyncTaskRecord) {

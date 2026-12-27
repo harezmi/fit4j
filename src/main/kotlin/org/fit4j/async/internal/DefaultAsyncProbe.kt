@@ -4,6 +4,7 @@ import org.fit4j.async.AsyncExecution
 import org.fit4j.async.AsyncFailure
 import org.fit4j.async.AsyncProbe
 import org.fit4j.async.AsyncThreadInfo
+import org.fit4j.async.currentThreadInfo
 import java.time.Duration
 import java.util.concurrent.Callable
 import java.util.concurrent.CancellationException
@@ -180,7 +181,4 @@ internal class DefaultAsyncProbe<T>(
             "Future completed while the business operation was held (state: $state)"
         }
     }
-
-    @Suppress("DEPRECATION") // Thread.threadId() is unavailable on Java 17.
-    private fun currentThreadInfo() = Thread.currentThread().let { AsyncThreadInfo(it.id, it.name) }
 }

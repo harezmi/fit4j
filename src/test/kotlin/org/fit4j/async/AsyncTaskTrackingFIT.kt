@@ -17,6 +17,7 @@ import org.fit4j.context.Fit4JTestExtension
 import org.fit4j.context.Fit4jTestExecutionRegistry
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -108,8 +109,18 @@ internal class AsyncTaskTrackingFIT @Autowired constructor(
                 worker.submit(Runnable { executed.countDown() }),
                 worker.submitCompletable(Callable { executed.countDown() }),
             )
+            val waiting = tracker.snapshot().drop(1)
             queued.forEach { assertTrue(it.cancel(false)) }
-            assertEquals(listOf(State.CANCELLED, State.CANCELLED), tasks.drop(1).map { it.state })
+            val cancelled = tracker.snapshot().drop(1)
+
+            assertEquals(listOf(2L, 3L), waiting.map { it.id })
+            assertEquals(waiting.map { it.id }, cancelled.map { it.id })
+            assertTrue(waiting.all { it.state == AsyncTaskState.WAITING && !it.cancellationRequested })
+            cancelled.forEach {
+                assertEquals(AsyncTaskState.CANCELLED, it.state)
+                assertTrue(it.cancellationRequested)
+                assertNull(it.worker)
+            }
         } finally {
             release.countDown()
             busy.get(5, SECONDS)
@@ -129,20 +140,25 @@ internal class AsyncTaskTrackingFIT @Autowired constructor(
                 check(release.await(10, SECONDS))
             }
             val future = if (completable) worker.submitCompletable(task) else worker.submit(task)
-            val record = tasks.last()
+            val running: AsyncTaskInfo
             try {
                 assertTrue(started.await(5, SECONDS))
                 assertTrue(future.cancel(false))
                 assertTrue(future.isCancelled)
-                assertTrue(record.cancellationRequested)
-                assertEquals(State.RUNNING, record.state)
+                running = tracker.snapshot().last()
+                assertTrue(running.cancellationRequested)
+                assertEquals(AsyncTaskState.RUNNING, running.state)
                 assertThrows<TimeoutException> { tracker.awaitCompletion(Duration.ofMillis(50)) }
             } finally {
                 release.countDown()
             }
             tracker.awaitCompletion(Duration.ofSeconds(5))
-            assertEquals(State.COMPLETED, record.state)
-            assertTrue(record.cancellationRequested)
+            val completed = tracker.snapshot().last()
+            assertEquals(running.id, completed.id)
+            assertEquals(AsyncTaskState.COMPLETED, completed.state)
+            assertTrue(completed.cancellationRequested)
+            assertEquals(checkNotNull(running.worker).id, completed.worker?.id)
+            assertEquals(running.worker.name, completed.worker?.name)
         }
     }
 
@@ -186,7 +202,11 @@ internal class AsyncTaskTrackingFIT @Autowired constructor(
             assertTrue(started.await(5, SECONDS))
             val queued = List(worker.queueCapacity) { worker.submit(Runnable {}) }
             assertThrows<TaskRejectedException> { worker.execute {} }
-            assertEquals(State.REJECTED, tasks.last().state)
+            val rejected = tracker.snapshot().last()
+            assertEquals(AsyncTaskState.REJECTED, rejected.state)
+            assertEquals("fixtureWorker", rejected.executorName)
+            assertNull(rejected.worker)
+            assertFalse(rejected.cancellationRequested)
             assertEquals(queued.size + 1, tasks.count { it.isPending })
             release.countDown()
             tracker.awaitCompletion(Duration.ofSeconds(5))

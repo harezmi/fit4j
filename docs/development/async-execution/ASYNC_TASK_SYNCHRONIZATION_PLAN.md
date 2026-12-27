@@ -1,6 +1,6 @@
 # Async Task Synchronization & Execution History API implementation plan
 
-**Status** — B4.1 complete. B4.2 is next.
+**Status** — B4 complete. B5.1 is next.
 
 This plan follows the [completed simplification](ASYNC_EXECUTION_SIMPLIFICATION_PLAN.md).
 Read the [design](ASYNC_TASK_SYNCHRONIZATION_DESIGN.md) first. Work through the 17 steps in order.
@@ -66,9 +66,11 @@ under the contributor's control. Use controlled workers and bounded waits for co
   Java and Kotlin compilation fixtures exercise the model. A temporary check verified all six
   internal state mappings. On JDK 25, 100 async tests, four API tests and `apiCheck` passed.
   The reviewed baseline adds only the two task types.
-- [ ] B4.2. Capture worker identity and cancellation consistently at record level. Verify stable task
+- [x] B4.2. Capture worker identity and cancellation consistently at record level. Verify stable task
   numbers, inline completion, rejection, cancellation before entry and cancellation followed by exit.
   Keep application objects and live threads out of retained history.
+  AsyncTaskTrackingFIT and AsyncActivationTest now verify record snapshots for cancellation,
+  rejection and inline execution. On JDK 25, 100 async tests, four API tests and `apiCheck` passed.
 
 ## B5. Expose execution history
 
