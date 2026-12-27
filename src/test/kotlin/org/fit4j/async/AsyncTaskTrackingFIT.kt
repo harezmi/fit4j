@@ -1,6 +1,7 @@
 package org.fit4j.async
 
 import io.mockk.mockk
+import org.awaitility.Awaitility.await
 import org.fit4j.annotation.FIT
 import org.fit4j.async.fixture.AnnotatedAsyncService
 import org.fit4j.async.fixture.AsyncShellConfiguration
@@ -31,6 +32,7 @@ import java.time.Duration
 import java.util.concurrent.Callable
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ExecutionException
+import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit.SECONDS
 import java.util.concurrent.TimeoutException
 
@@ -236,6 +238,63 @@ internal class AsyncTaskTrackingFIT @Autowired constructor(
         val expected = listOf(State.COMPLETED, State.CANCELLED) +
             List(worker.queueCapacity - 1) { State.COMPLETED } + State.REJECTED
         assertEquals(expected, tasks.map { it.state })
+    }
+
+    @Test
+    fun `explicit wait should include a child submitted while waiting for its parent`() {
+        val tracker = checkNotNull(Fit4jTestExecutionRegistry.currentState()).asyncTracker
+        val allowSubmission = CountDownLatch(1)
+        val childStarted = CountDownLatch(1)
+        val releaseChild = CountDownLatch(1)
+        val parent = worker.submit(Callable {
+            check(allowSubmission.await(10, SECONDS))
+            worker.submit(Callable {
+                childStarted.countDown()
+                check(releaseChild.await(10, SECONDS))
+                "sent"
+            })
+        })
+        val completion = FutureTask { tracker.awaitCompletion(Duration.ofSeconds(10)) }
+        val waiter = Thread(completion)
+        try {
+            waiter.start()
+            // Register the child only after the wait has reached the parent.
+            await().atMost(5, SECONDS).until { waiter.state == Thread.State.TIMED_WAITING }
+            allowSubmission.countDown()
+            val child = parent.get(5, SECONDS)
+
+            // The single worker cannot start the child until the parent has exited.
+            assertTrue(childStarted.await(5, SECONDS))
+            await().atMost(5, SECONDS).until { completion.isDone || waiter.state == Thread.State.TIMED_WAITING }
+            assertFalse(completion.isDone)
+            releaseChild.countDown()
+            completion.get(5, SECONDS)
+            assertEquals("sent", child.get(5, SECONDS))
+        } finally {
+            allowSubmission.countDown()
+            releaseChild.countDown()
+            waiter.join(5000)
+        }
+    }
+
+    @Test
+    fun `a second explicit wait should include work submitted after the first wait returned`() {
+        val tracker = checkNotNull(Fit4jTestExecutionRegistry.currentState()).asyncTracker
+        worker.execute {}
+        tracker.awaitCompletion(Duration.ofSeconds(5))
+
+        val release = CountDownLatch(1)
+        val second = worker.submit(Callable {
+            check(release.await(10, SECONDS))
+            "sent"
+        })
+        try {
+            val timeout = assertThrows<TimeoutException> { tracker.awaitCompletion(Duration.ofMillis(50)) }
+            assertTrue(timeout.message.orEmpty().contains("Task #2:"))
+        } finally {
+            release.countDown()
+        }
+        assertEquals("sent", second.get(5, SECONDS))
     }
 
     @Test
