@@ -57,33 +57,33 @@ internal class DefaultAsyncProbe<T>(
     }
 
     override fun verifyFuture(invocation: Callable<CompletableFuture<T>>): AsyncExecution<T> {
-        val result = verify(invocation).getOrElse { throw ExecutionException(it) }
+        val result = verifyCompletion(invocation).getOrElse { throw ExecutionException(it) }
         return AsyncExecution(result, checkNotNull(callerThread), entered.join())
     }
 
     override fun verifyFailure(invocation: Callable<CompletableFuture<T>>): AsyncFailure {
-        val cause = checkNotNull(verify(invocation).exceptionOrNull()) {
+        val cause = checkNotNull(verifyCompletion(invocation).exceptionOrNull()) {
             "Expected exceptional completion but the service future completed successfully"
         }
         return AsyncFailure(cause, checkNotNull(callerThread), entered.join())
     }
 
     override fun verifyFireAndForget(invocation: Runnable) {
-        verifyOnce { start ->
-            gate.use { invokeAndVerifyAsyncExecution(start) { invocation.run() } }
+        runOnce { start ->
+            gate.use { verifyInvocation(start) { invocation.run() } }
         }
     }
 
-    private fun verify(invocation: Callable<CompletableFuture<T>>): Result<T> = verifyOnce { start ->
+    private fun verifyCompletion(invocation: Callable<CompletableFuture<T>>): Result<T> = runOnce { start ->
         val future = gate.use {
-            invokeAndVerifyAsyncExecution(start) {
+            verifyInvocation(start) {
                 checkNotNull(invocation.call()) { "Service invocation returned a null future" }
             }.also(::checkPending)
         }
         awaitCompletion(future, start)
     }
 
-    private fun <R> verifyOnce(verification: (Long) -> R): R {
+    private fun <R> runOnce(verification: (Long) -> R): R {
         check(used.compareAndSet(false, true)) { "An async probe can only be verified once" }
         try {
             return verification(System.nanoTime())
@@ -134,7 +134,7 @@ internal class DefaultAsyncProbe<T>(
         )
     }
 
-    private fun <R> invokeAndVerifyAsyncExecution(start: Long, invocation: () -> R): R {
+    private fun <R> verifyInvocation(start: Long, invocation: () -> R): R {
         val returned = caller.submit {
             callerThread = currentThreadInfo()
             invocation()

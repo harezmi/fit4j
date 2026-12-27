@@ -21,7 +21,7 @@ For evaluation steps, retaining the existing code is a valid outcome when the al
 
 ## A2. Probe implementation
 
-- [ ] A2.1. Clarify private method names for single use, invocation and completion.
+- [x] A2.1. Clarify private method names for single use, invocation and completion.
   Run the public probe and fire-and-forget tests.
 - [ ] A2.2. Preserve suppressed gate failures across synchronous exception translation.
   Test rejection, cancellation, interruption and domain failure identity through the public API where possible.

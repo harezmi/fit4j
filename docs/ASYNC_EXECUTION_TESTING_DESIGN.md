@@ -180,6 +180,8 @@ Reject repeated verification. Preserve the first core entry when a second invoca
 
 ## 5. Coordination
 
+In [DefaultAsyncProbe](../src/main/kotlin/org/fit4j/async/internal/DefaultAsyncProbe.kt), `runOnce` enforces single use and starts the shared timeout budget. Both verification paths use `verifyInvocation` to observe worker entry and caller return. For future-returning shells, `verifyCompletion` also checks that the future is pending before release and awaits its outcome afterwards.
+
 ```mermaid
 sequenceDiagram
     participant T as Test
