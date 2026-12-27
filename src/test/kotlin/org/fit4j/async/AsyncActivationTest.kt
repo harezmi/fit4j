@@ -204,6 +204,8 @@ internal class AsyncActivationTest {
                     val failure = assertThrows<IllegalStateException> { async.awaitCompletion() }
                     assertTrue(failure.message.orEmpty().contains("@FIT"))
                     assertTrue(failure.message.orEmpty().contains("fit4j.async.tracking.enabled=true"))
+                    val historyFailure = assertThrows<IllegalStateException> { async.executionHistory() }
+                    assertTrue(historyFailure.message.orEmpty().contains("fit4j.async.tracking.enabled=true"))
                 } finally {
                     Fit4jTestExecutionRegistry.endExecutionScope()
                 }

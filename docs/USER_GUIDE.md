@@ -454,6 +454,12 @@ Selected workers always capture the submitting execution ID and restore the prev
 
 Automatic integration covers `execute`, `submit` and `submitCompletable` through the Spring bean, including calls from `@Async`. Native pool access, unmanaged threads and the common pool bypass this integration. For a worker outside the selection that supports a Spring task decorator, install `async.taskDecorator()` before initialization. Use `CompositeTaskDecorator` to combine it with existing decoration. Manual decoration carries the ID only.
 
+## Inspect tracked submissions
+
+In an active tracked `@FIT`, call `async.executionHistory()` to inspect routing or investigate a rejected submission. It returns an immutable list in registration order across selected executors, including earlier work in the same test. With no submissions the list is empty. An ordinary `@IT`, disabled tracking or an expired scope raises `IllegalStateException`.
+
+The call does not wait for tasks. Each entry captures a consistent state, but workers can progress between entries. Read again for updated results. A task ID matches its number in timeout diagnostics. The worker is available once the body starts, and `COMPLETED` includes exceptional exits.
+
 ## Wait for tracked work before cleanup
 
 In a tracked `@FIT`, FIT4J waits after the test method returns, before failed-call verification, user `@AfterEach`, scope disposal and database cleanup. The wait includes [children submitted by active tasks](../src/test/kotlin/org/fit4j/async/AsyncFinalizationFIT.kt#L41). Submit work before finalization closes registration.

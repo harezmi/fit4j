@@ -1,6 +1,6 @@
 # Async Task Synchronization & Execution History API implementation plan
 
-**Status** — B4 complete. B5.1 is next.
+**Status** — B5.1 complete. B5.2 is next.
 
 This plan follows the [completed simplification](ASYNC_EXECUTION_SIMPLIFICATION_PLAN.md).
 Read the [design](ASYNC_TASK_SYNCHRONIZATION_DESIGN.md) first. Work through the 17 steps in order.
@@ -74,8 +74,11 @@ under the contributor's control. Use controlled workers and bounded waits for co
 
 ## B5. Expose execution history
 
-- [ ] B5.1. Add `executionHistory()` with the same scope checks as explicit waiting. Verify immediate,
+- [x] B5.1. Add `executionHistory()` with the same scope checks as explicit waiting. Verify immediate,
   ordered reads across selected executors and immutable snapshots before and after task completion.
+  AsyncContextFIT verifies snapshots across two selected executors. Activation tests cover
+  unavailable tracking and missing scopes. On JDK 25, 101 async tests, four API tests and
+  `apiCheck` passed. The reviewed baseline adds only `executionHistory()`.
 - [ ] B5.2. Verify history survives repeated waits and remains readable in user teardown. Check isolation
   across scopes and late completions. Exclude the private caller, unselected workers, native pool calls
   and manually decorated tasks outside selected proxies.

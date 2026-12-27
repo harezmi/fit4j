@@ -29,7 +29,7 @@ compatibility contract. See the [usage guide](USER_GUIDE.md#testing-async-execut
 | Type | Application-facing members |
 |---|---|
 | `@EnableFit4jAsync` | `executors` defaults to an empty array. Explicit names take precedence over the property. |
-| `AsyncTestSupport` | `probe()`, `probe(Duration)`, `awaitCompletion()`, `awaitCompletion(Duration)`, `taskDecorator()` |
+| `AsyncTestSupport` | `probe()`, `probe(Duration)`, `awaitCompletion()`, `awaitCompletion(Duration)`, `executionHistory()`, `taskDecorator()` |
 | `AsyncProbe<T>` | `holdReturning(T)`, `holdThrowing(Throwable)`, `verifyFuture(Callable)`, `verifyFailure(Callable)`, `verifyFireAndForget(Runnable)` |
 | `AsyncExecution<T>` | Read-only `result`, `caller`, `worker` |
 | `AsyncFailure` | Read-only `cause`, `caller`, `worker` |
@@ -38,7 +38,7 @@ compatibility contract. See the [usage guide](USER_GUIDE.md#testing-async-execut
 | `AsyncTaskInfo` | Read-only `id`, `executorName`, `state`, nullable `worker` and `cancellationRequested` |
 
 FIT4J supplies the support and probe interfaces for callers. They carry no extension SPI guarantee.
-The public task model is available. Live task records and submission methods remain internal. History access is pending.
+`executionHistory()` returns an immutable list of `AsyncTaskInfo` entries. Live task records and submission methods remain internal.
 
 ## Stable extension SPI
 

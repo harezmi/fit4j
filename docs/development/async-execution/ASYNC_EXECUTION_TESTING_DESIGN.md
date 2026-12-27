@@ -176,7 +176,7 @@ class AsyncFailure internal constructor(
 )
 ```
 
-Use `java.time.Duration` and `java.util.concurrent.Callable` for Java and Kotlin callers. `holdThrowing` always throws after release. Its declared return type fits typed Java answers. Immutable snapshots avoid exposing live threads, generated copy methods and destructuring contracts. The [API inventory](../../API_SURFACE.md#async-execution-testing) lists the current signatures. Explicit waiting and history access remain [proposed additions](ASYNC_TASK_SYNCHRONIZATION_DESIGN.md).
+Use `java.time.Duration` and `java.util.concurrent.Callable` for Java and Kotlin callers. `holdThrowing` always throws after release. Its declared return type fits typed Java answers. Immutable snapshots avoid exposing live threads, generated copy methods and destructuring contracts. The [API inventory](../../API_SURFACE.md#async-execution-testing) lists the current signatures. See the [explicit waiting and history contracts](ASYNC_TASK_SYNCHRONIZATION_DESIGN.md).
 
 Reject repeated verification. Preserve the first core entry when a second invocation arrives. A snapshot cannot count calls that occur later. Leave exact counts to the fake or mock.
 

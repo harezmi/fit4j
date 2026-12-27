@@ -1,6 +1,7 @@
 package org.fit4j.async.internal
 
 import org.fit4j.async.AsyncProbe
+import org.fit4j.async.AsyncTaskInfo
 import org.fit4j.async.AsyncTestSupport
 import org.fit4j.context.Fit4jTestExecutionRegistry
 import java.time.Duration
@@ -17,21 +18,23 @@ internal class DefaultAsyncTestSupport(
         return createProbe(timeout)
     }
 
-    override fun awaitCompletion() = awaitTrackedTasks(null)
+    override fun awaitCompletion() = withTracking { tracker, timeout -> tracker.awaitCompletion(timeout) }
 
     override fun awaitCompletion(timeout: Duration) {
         settings.validateTimeout(timeout, "awaitCompletion timeout")
-        awaitTrackedTasks(timeout)
+        withTracking { tracker, _ -> tracker.awaitCompletion(timeout) }
     }
 
-    private fun awaitTrackedTasks(overrideTimeout: Duration?) {
+    override fun executionHistory(): List<AsyncTaskInfo> = withTracking { tracker, _ -> tracker.snapshot() }
+
+    private inline fun <T> withTracking(action: (AsyncTaskTracker, Duration) -> T): T {
         val state = checkNotNull(Fit4jTestExecutionRegistry.currentState()) {
-            "No active FIT execution. Call awaitCompletion() within an @FIT test with @EnableFit4jAsync."
+            "No active FIT execution. Use async tracking within an @FIT test with @EnableFit4jAsync."
         }
         val timeout = checkNotNull(state.asyncAwaitTimeout) {
             "Async tracking is unavailable. Use @FIT with @EnableFit4jAsync and fit4j.async.tracking.enabled=true."
         }
-        state.asyncTracker.awaitCompletion(overrideTimeout ?: timeout)
+        return action(state.asyncTracker, timeout)
     }
 
     private fun <T> createProbe(timeout: Duration): AsyncProbe<T> =

@@ -27,7 +27,7 @@ import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit.SECONDS
 
 @FIT
-@EnableFit4jAsync(executors = ["selectedWorker"])
+@EnableFit4jAsync(executors = ["selectedWorker", "notificationWorker"])
 @TestPropertySource(properties = ["fit4j.async.executors=unselectedWorker"])
 internal class AsyncContextFIT @Autowired constructor(
     private val async: AsyncTestSupport,
@@ -198,6 +198,41 @@ internal class AsyncContextFIT @Autowired constructor(
         assertTrue(scope.asyncTracker.tasks.isEmpty())
     }
 
+    @Test
+    fun `history should preserve registration order and earlier snapshots across selected executors`(
+        @Autowired @Qualifier("notificationWorker") notifications: ThreadPoolTaskExecutor,
+    ) {
+        val empty = async.executionHistory()
+        val started = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val first = selected.submit(Callable {
+            started.countDown()
+            check(release.await(10, SECONDS))
+        })
+        val pending: List<AsyncTaskInfo>
+        try {
+            assertTrue(started.await(5, SECONDS))
+            notifications.submit(Runnable {}).get(5, SECONDS)
+
+            pending = async.executionHistory()
+            assertEquals(listOf("selectedWorker", "notificationWorker"), pending.map { it.executorName })
+            assertEquals(listOf(AsyncTaskState.RUNNING, AsyncTaskState.COMPLETED), pending.map { it.state })
+            assertThrows(UnsupportedOperationException::class.java) {
+                (pending as MutableList).clear()
+            }
+        } finally {
+            release.countDown()
+            first.get(5, SECONDS)
+        }
+
+        selected.submit(Runnable {}).get(5, SECONDS)
+        val completed = async.executionHistory()
+        assertEquals(listOf(1L, 2L, 3L), completed.map { it.id })
+        assertTrue(completed.all { it.state == AsyncTaskState.COMPLETED })
+        assertEquals(listOf(AsyncTaskState.RUNNING, AsyncTaskState.COMPLETED), pending.map { it.state })
+        assertTrue(empty.isEmpty())
+    }
+
     @TestConfiguration(proxyBeanMethods = false)
     class Config {
         @Bean
@@ -207,6 +242,9 @@ internal class AsyncContextFIT @Autowired constructor(
             setRejectedExecutionHandler(ThreadPoolExecutor.CallerRunsPolicy())
             setTaskDecorator(MdcTaskDecorator())
         }
+
+        @Bean
+        fun notificationWorker() = ThreadPoolTaskExecutor()
 
         @Bean
         fun unselectedWorker() = ThreadPoolTaskExecutor()

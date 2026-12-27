@@ -6,7 +6,7 @@ import java.time.Duration
 import java.util.concurrent.TimeoutException
 import kotlin.jvm.JvmDefaultWithoutCompatibility
 
-/** Provides execution probes, tracked FIT waits and test context propagation. */
+/** Provides execution probes, tracked FIT waits, execution history and test context propagation. */
 @JvmDefaultWithoutCompatibility
 interface AsyncTestSupport {
 
@@ -45,6 +45,17 @@ interface AsyncTestSupport {
      */
     @Throws(TimeoutException::class, InterruptedException::class)
     fun awaitCompletion(timeout: Duration)
+
+    /**
+     * Returns an immutable snapshot of all tracked submissions in the current FIT, in registration
+     * order across selected executors. An execution with no submissions returns an empty list.
+     *
+     * Reading does not wait for completion or clear history. Each entry is consistent, but tasks
+     * can progress between entries. Later submissions and state changes leave this snapshot intact.
+     *
+     * @throws IllegalStateException if there is no active tracked FIT scope
+     */
+    fun executionHistory(): List<AsyncTaskInfo>
 
     /**
      * Captures the fit4j execution ID at submission and restores the worker's previous ID on exit.

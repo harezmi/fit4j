@@ -47,12 +47,14 @@ internal class AsyncActivationFIT @Autowired constructor(private val async: Asyn
     }
 
     @Test
-    fun `awaitCompletion should resolve the active scope on each call`() {
+    fun `waiting and history should resolve the active scope on each call`() {
         async.awaitCompletion()
         for (id in listOf(null, "expired-execution")) {
             Fit4jTestExecutionRegistry.runWithExecutionId(id) {
                 val failure = assertThrows<IllegalStateException> { async.awaitCompletion() }
                 assertTrue(failure.message.orEmpty().contains("@FIT"))
+                val historyFailure = assertThrows<IllegalStateException> { async.executionHistory() }
+                assertTrue(historyFailure.message.orEmpty().contains("@FIT"))
             }
         }
         async.awaitCompletion()

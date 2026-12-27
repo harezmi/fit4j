@@ -1,6 +1,6 @@
 # Async Task Synchronization & Execution History API
 
-**Status** — Both `AsyncTestSupport.awaitCompletion` overloads are available as of B3.2. B4.1 adds the public task types and state mapping. B4.2 captures immutable snapshots internally. Public history access is pending.
+**Status** — Both `AsyncTestSupport.awaitCompletion` overloads are available as of B3.2. B4.1 adds the public task types and state mapping. B4.2 captures immutable snapshots internally. B5.1 exposes snapshots through `executionHistory()`.
 See the [implementation plan](ASYNC_TASK_SYNCHRONIZATION_PLAN.md) and the
 [current API inventory](../../API_SURFACE.md#async-execution-testing).
 
@@ -22,9 +22,9 @@ This example assumes the tracked body commits the row before returning and the t
 For a future-returning operation, prefer its own future when that gives the required result or failure.
 Use a probe to verify that a shell returns while the core is held.
 
-## Proposed API
+## Public API
 
-The target `AsyncTestSupport` API retains the existing probe factories and manual decorator.
+The `AsyncTestSupport` API retains the existing probe factories and manual decorator.
 
 ```kotlin
 @Throws(TimeoutException::class, InterruptedException::class)
