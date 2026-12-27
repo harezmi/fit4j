@@ -30,7 +30,7 @@ For evaluation steps, retaining the existing code is a valid outcome when the al
 
 ## A3. Executor instrumentation
 
-- [ ] A3.1. Extract focused private methods for proxy creation, submission interception and task wrapping.
+- [x] A3.1. Extract focused private methods for proxy creation, submission interception and task wrapping.
   Cover both task types and all three submission methods, including Spring async proxies.
 - [ ] A3.2. Simplify propagation without a record. Verify ID restoration after exceptions, MDC composition,
   and unselected workers. Keep manual decoration independent of tracking.

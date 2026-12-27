@@ -1,6 +1,7 @@
 package org.fit4j.async.internal
 
 import org.aopalliance.intercept.MethodInterceptor
+import org.aopalliance.intercept.MethodInvocation
 import org.fit4j.context.Fit4jTestExecutionRegistry
 import org.springframework.aop.framework.ProxyFactory
 import org.springframework.beans.factory.SmartInitializingSingleton
@@ -36,33 +37,46 @@ internal class AsyncExecutorPostProcessor(
 
     override fun postProcessAfterInitialization(bean: Any, beanName: String): Any {
         if (bean !is ThreadPoolTaskExecutor || !isSelectedExecutor(beanName)) return bean
+        return createExecutorProxy(bean, beanName)
+    }
 
-        val callerRuns = if (tracking) configureRejectionHandling(bean.threadPoolExecutor, beanName) else null
-
-        return ProxyFactory(bean).apply {
+    private fun createExecutorProxy(executor: ThreadPoolTaskExecutor, beanName: String): Any {
+        val callerRuns = if (tracking) configureRejectionHandling(executor.threadPoolExecutor, beanName) else null
+        return ProxyFactory(executor).apply {
             isProxyTargetClass = true
-            addAdvice(MethodInterceptor { invocation ->
-                val method = invocation.method
-                if (method.name !in submissionMethods || method.parameterTypes.firstOrNull() !in taskTypes) {
-                    return@MethodInterceptor invocation.proceed()
-                }
-
-                val scope = if (tracking) Fit4jTestExecutionRegistry.currentState() else null
-                val record = scope?.let { AsyncTaskRecord(beanName, method.name) }
-                val id = Fit4jTestExecutionRegistry.currentExecutionId()
-                val args = invocation.arguments
-                args[0] = when (val task = args[0]) {
-                    is Runnable -> Runnable { runTask(record, id) { task.run() } }
-                    is Callable<*> -> Callable { runTask(record, id) { task.call() } }
-                    else -> return@MethodInterceptor invocation.proceed()
-                }
-                if (record == null) return@MethodInterceptor invocation.proceed()
-                scope.asyncTracker.register(record)
-                record.submit {
-                    if (callerRuns == null) invocation.proceed() else callerRuns.submit(record, invocation::proceed)
-                }
-            })
+            addAdvice(MethodInterceptor { interceptSubmission(it, beanName, callerRuns) })
         }.proxy
+    }
+
+    private fun interceptSubmission(
+        invocation: MethodInvocation,
+        beanName: String,
+        callerRuns: TrackingCallerRunsPolicy?,
+    ): Any? {
+        val method = invocation.method
+        if (method.name !in submissionMethods || method.parameterTypes.firstOrNull() !in taskTypes) {
+            return invocation.proceed()
+        }
+
+        val scope = if (tracking) Fit4jTestExecutionRegistry.currentState() else null
+        val record = scope?.let { AsyncTaskRecord(beanName, method.name) }
+        val args = invocation.arguments
+        args[0] = wrapTask(args[0], record) ?: return invocation.proceed()
+        if (record == null) return invocation.proceed()
+
+        scope.asyncTracker.register(record)
+        return record.submit {
+            if (callerRuns == null) invocation.proceed() else callerRuns.submit(record, invocation::proceed)
+        }
+    }
+
+    private fun wrapTask(task: Any?, record: AsyncTaskRecord?): Any? {
+        val id = Fit4jTestExecutionRegistry.currentExecutionId()
+        return when (task) {
+            is Runnable -> Runnable { runTask(record, id) { task.run() } }
+            is Callable<*> -> Callable { runTask(record, id) { task.call() } }
+            else -> null
+        }
     }
 
     private fun configureRejectionHandling(pool: ThreadPoolExecutor, beanName: String): TrackingCallerRunsPolicy? =
