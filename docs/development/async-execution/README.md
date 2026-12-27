@@ -10,8 +10,8 @@ holding a controlled core while checking that the caller returns on a separate t
 |---|---|---|
 | [Execution testing design](ASYNC_EXECUTION_TESTING_DESIGN.md) | Implemented | The original 24 steps explain the probe, executor selection and FIT lifecycle. |
 | [Simplification plan](ASYNC_EXECUTION_SIMPLIFICATION_PLAN.md) | Implemented | All 16 steps are complete. See the [regression and compatibility results](ASYNC_EXECUTION_SIMPLIFICATION_PLAN.md#a62-verification-results). |
-| [Task synchronization and history](ASYNC_TASK_SYNCHRONIZATION_DESIGN.md) | Proposed | Review explicit waits, scope boundaries and immutable snapshots. |
-| [B implementation plan](ASYNC_TASK_SYNCHRONIZATION_PLAN.md) | Proposed | Seven phases and 17 steps. Begin with B1 before changing code. |
+| [Task synchronization and history](ASYNC_TASK_SYNCHRONIZATION_DESIGN.md) | Under review | Explicit wait contract agreed. Scope and history review pending. |
+| [B implementation plan](ASYNC_TASK_SYNCHRONIZATION_PLAN.md) | In progress | B1.1 complete. Next up is B1.2. |
 
 The [API inventory](../../API_SURFACE.md#async-execution-testing) describes the current development build.
 Only automatic finalization waits for tracked tasks today. Explicit waits and history access are proposed. See the [user guide](../../USER_GUIDE.md#testing-async-execution)

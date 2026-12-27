@@ -1,6 +1,6 @@
 # Async Task Synchronization & Execution History API
 
-**Status** — Proposed. The signatures and examples below describe future behavior.
+**Status** — Explicit wait contract agreed in B1.1. History remains proposed. The signatures and examples below describe future behavior.
 See the [implementation plan](ASYNC_TASK_SYNCHRONIZATION_PLAN.md) and the
 [current API inventory](../../API_SURFACE.md#async-execution-testing).
 
@@ -27,7 +27,9 @@ Use a probe to verify that a shell returns while the core is held.
 Add three methods to `AsyncTestSupport`. Keep the existing probe factories and manual decorator.
 
 ```kotlin
+@Throws(TimeoutException::class, InterruptedException::class)
 fun awaitCompletion()
+@Throws(TimeoutException::class, InterruptedException::class)
 fun awaitCompletion(timeout: Duration)
 fun executionHistory(): List<AsyncTaskInfo>
 ```
@@ -48,6 +50,12 @@ unselected executors. Manual decoration provides ID propagation only.
 | Registration after success, timeout or interruption | Remains open during the test | Closed |
 | Failed external calls | Leave them for FIT verification | Verify even after a wait failure |
 | History | Preserve all records across waits | Keep records available through user teardown |
+
+For fire-and-forget work, call the wait after the shell has submitted the task. If the shell
+only schedules a future submission outside tracking, the wait can return before that submission.
+A tracked parent that submits a child before exiting keeps the wait open until the child also
+finishes. Two successive operations in the same FIT can each submit work and wait independently.
+Each wait covers the whole scope, including unfinished work from an earlier operation.
 
 Each wait has one monotonic deadline. The no-argument overload uses
 `fit4j.async.tracking.await-timeout` (default `10s`). A positive `java.time.Duration` that fits in
@@ -76,13 +84,29 @@ Do not wait while holding a resource that the worker needs, such as a database l
   until the body exits, even if the application future reports cancellation earlier.
 - Exceptional exit also completes the body. Inspect the service future, error handler or business effect
   for success. The wait neither rethrows arbitrary task failures nor consumes recorded external calls.
-- On timeout, report the budget, execution ID and outstanding task details using the existing diagnostic
-  format. On interruption, restore the interrupt flag. Neither path cancels work. A later explicit wait
-  or automatic finalization gets its own budget. Finalization retains its existing primary failure rules.
 - Tracking covers selected Spring executors. Independent schedulers, direct pool access, external brokers
   and downstream callbacks outside those executors can produce effects later. For example,
   [AsyncHttpFIT](../../../src/test/kotlin/org/fit4j/async/AsyncHttpFIT.kt) waits separately for a trace
   recorded after the response. Keep that observable-effect check.
+
+### Wait failures in Kotlin and Java
+
+Both overloads propagate the tracker's exceptions directly. Declare both with Kotlin `@Throws`
+on the interface so Java callers can catch them or declare
+`throws TimeoutException, InterruptedException` on a JUnit method. Kotlin callers need no
+declaration. An uncaught exception fails the test in either language.
+
+- Throw `java.util.concurrent.TimeoutException` when the budget expires with work outstanding.
+  Include the budget, execution ID and pending task details using the existing diagnostic format.
+  If work finishes during diagnostic collection, retain the timeout and explain the empty snapshot.
+- If interrupted while waiting, restore the caller's interrupt flag and rethrow the original
+  `java.lang.InterruptedException`. A retry on the same thread can immediately observe that flag.
+
+Neither failure closes registration, cancels work, clears records or consumes verification failures.
+A later submission can still register. A retry or automatic finalization gets a fresh budget.
+Only finalization closes registration, including on failure, and retains its primary failure rules.
+The current tracker closes even when collecting timeout diagnostics. B2 must separate that side
+effect from explicit waiting before either overload is exposed.
 
 ## Execution history
 
