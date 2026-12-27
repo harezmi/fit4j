@@ -97,10 +97,15 @@ internal class AsyncActivationFIT @Autowired constructor(private val async: Asyn
             worker.execute { jdbc.update("INSERT INTO async_payments VALUES (42, 'PAID')") }
             async.awaitCompletion()
             assertEquals("PAID", paymentStatus())
+            val payment = async.executionHistory().single()
+            assertEquals(AsyncTaskState.COMPLETED, payment.state)
 
             worker.execute { jdbc.update("UPDATE async_payments SET status = 'REFUNDED' WHERE id = 42") }
             async.awaitCompletion(Duration.ofSeconds(5))
             assertEquals("REFUNDED", paymentStatus())
+            val history = async.executionHistory()
+            assertEquals(listOf(payment.id, payment.id + 1), history.map { it.id })
+            assertTrue(history.all { it.state == AsyncTaskState.COMPLETED })
         } finally {
             jdbc.execute("DROP TABLE async_payments")
         }

@@ -29,6 +29,7 @@ import java.util.concurrent.TimeUnit.SECONDS
 internal class AsyncScopeIsolationFIT @Autowired constructor(
     @param:Qualifier("fixtureWorker") private val worker: ThreadPoolTaskExecutor,
     private val processor: TestProcessor,
+    private val async: AsyncTestSupport,
 ) {
     @Test
     fun `reused worker should resolve only the current scope's HTTP stub and failed calls`() {
@@ -59,6 +60,7 @@ internal class AsyncScopeIsolationFIT @Autowired constructor(
         val started = CountDownLatch(1)
         val resume = CountDownLatch(1)
         lateinit var late: CompletableFuture<Unit>
+        lateinit var original: AsyncTaskInfo
         try {
             inScope { first ->
                 train("first")
@@ -67,22 +69,30 @@ internal class AsyncScopeIsolationFIT @Autowired constructor(
                     started.countDown()
                     check(resume.await(10, SECONDS))
                     assertNull(Fit4jTestExecutionRegistry.currentState())
+                    assertThrows<IllegalStateException> { async.executionHistory() }
                     assertThrows<HttpServerErrorException.InternalServerError> { processor.process(42L) }
                     assertTrue(first.failedCalls.isEmpty())
                 })
                 assertTrue(started.await(5, SECONDS))
-                assertEquals("submitCompletable", first.asyncTracker.tasks.single().submissionMethod)
+                original = async.executionHistory().single()
+                assertEquals(AsyncTaskState.RUNNING, original.state)
             }
 
             inScope { second ->
                 train("second")
-                assertTrue(second.asyncTracker.tasks.isEmpty())
+                assertTrue(async.executionHistory().isEmpty())
                 val current = worker.submit(Callable { processor.process(42L) })
+                val queued = async.executionHistory().single()
+                assertEquals(1L, queued.id)
+                assertEquals(AsyncTaskState.WAITING, queued.state)
                 resume.countDown()
                 late.get(5, SECONDS)
                 assertEquals("second", current.get(5, SECONDS))
                 assertTrue(second.failedCalls.isEmpty())
-                assertEquals("submit", second.asyncTracker.tasks.single().submissionMethod)
+                val completed = async.executionHistory().single()
+                assertEquals(queued.id, completed.id)
+                assertEquals(AsyncTaskState.COMPLETED, completed.state)
+                assertEquals(AsyncTaskState.RUNNING, original.state)
             }
         } finally {
             resume.countDown()
@@ -117,10 +127,14 @@ internal class AsyncScopeIsolationFIT @Autowired constructor(
 
     // Exercise successive lifetimes without depending on JUnit method order or closing the enclosing FIT.
     private fun inScope(block: (Fit4jExecutionState) -> Unit) {
+        // Manual scopes bypass the JUnit callback that supplies the FIT tracking budget.
+        val timeout = checkNotNull(Fit4jTestExecutionRegistry.currentState()).asyncAwaitTimeout
         Fit4jTestExecutionRegistry.runWithExecutionId(null) {
             Fit4jTestExecutionRegistry.beginExecutionScope()
             try {
-                block(checkNotNull(Fit4jTestExecutionRegistry.currentState()))
+                val state = checkNotNull(Fit4jTestExecutionRegistry.currentState())
+                state.asyncAwaitTimeout = timeout
+                block(state)
             } finally {
                 Fit4jTestExecutionRegistry.endExecutionScope()
             }

@@ -48,6 +48,7 @@ internal class AsyncContextFIT @Autowired constructor(
         }
 
         assertEquals(scope.id, execution.result)
+        assertEquals("selectedWorker", async.executionHistory().single().executorName)
     }
 
     @Test
@@ -66,6 +67,22 @@ internal class AsyncContextFIT @Autowired constructor(
         val result = unselected.submitCompletable(Callable { Fit4jTestExecutionRegistry.currentExecutionId() })
 
         assertNull(result.get(5, SECONDS))
+        assertTrue(async.executionHistory().isEmpty())
+    }
+
+    @Test
+    fun `native pool access should bypass tracking even with manual context propagation`() {
+        val id = checkNotNull(Fit4jTestExecutionRegistry.currentExecutionId())
+        val pool = selected.threadPoolExecutor
+
+        val direct = pool.submit(Callable { Fit4jTestExecutionRegistry.currentExecutionId() })
+        assertNull(direct.get(5, SECONDS))
+        val decorated = async.taskDecorator().decorate {
+            assertEquals(id, Fit4jTestExecutionRegistry.currentExecutionId())
+        }
+        pool.submit(decorated).get(5, SECONDS)
+
+        assertTrue(async.executionHistory().isEmpty())
     }
 
     @Test

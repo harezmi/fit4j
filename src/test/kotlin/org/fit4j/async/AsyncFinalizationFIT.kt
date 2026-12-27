@@ -55,10 +55,14 @@ internal class AsyncFinalizationFIT @Autowired constructor(
     }
 
     @AfterEach
-    fun verifyBeforeCleanup() {
+    fun verifyBeforeCleanup(@Autowired async: AsyncTestSupport) {
         val state = checkNotNull(Fit4jTestExecutionRegistry.currentState())
         assertEquals(state.id, workerScope)
         assertEquals(1, countPayments())
+        assertEquals(
+            listOf(AsyncTaskState.COMPLETED, AsyncTaskState.COMPLETED),
+            async.executionHistory().map { it.state },
+        )
     }
 
     @AfterAll
