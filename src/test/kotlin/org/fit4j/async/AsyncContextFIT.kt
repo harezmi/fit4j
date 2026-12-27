@@ -22,6 +22,7 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor
 import org.springframework.test.context.TestPropertySource
 import java.util.concurrent.Callable
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.ExecutionException
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit.SECONDS
 
@@ -175,6 +176,26 @@ internal class AsyncContextFIT @Autowired constructor(
             busy.get(5, SECONDS)
         }
         assertNotSame(caller, queued.get(5, SECONDS))
+    }
+
+    @Test
+    fun `untracked failure should restore the selected worker execution ID`() {
+        val failure = IllegalStateException("Processing failed")
+        val scope = checkNotNull(Fit4jTestExecutionRegistry.currentState())
+
+        Fit4jTestExecutionRegistry.runWithExecutionId("unregistered") {
+            val result = selected.submit(Callable {
+                assertEquals("unregistered", Fit4jTestExecutionRegistry.currentExecutionId())
+                throw failure
+            })
+            val thrown = assertThrows(ExecutionException::class.java) { result.get(5, SECONDS) }
+            assertSame(failure, thrown.cause)
+        }
+
+        // Bypass the proxy to inspect the same single worker without installing another ID.
+        val restored = selected.threadPoolExecutor.submit(Callable { Fit4jTestExecutionRegistry.currentExecutionId() })
+        assertNull(restored.get(5, SECONDS))
+        assertTrue(scope.asyncTasks.isEmpty())
     }
 
     @TestConfiguration(proxyBeanMethods = false)

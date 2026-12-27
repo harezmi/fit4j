@@ -32,7 +32,7 @@ For evaluation steps, retaining the existing code is a valid outcome when the al
 
 - [x] A3.1. Extract focused private methods for proxy creation, submission interception and task wrapping.
   Cover both task types and all three submission methods, including Spring async proxies.
-- [ ] A3.2. Simplify propagation without a record. Verify ID restoration after exceptions, MDC composition,
+- [x] A3.2. Simplify propagation without a record. Verify ID restoration after exceptions, MDC composition,
   and unselected workers. Keep manual decoration independent of tracking.
 - [ ] A3.3. Review caller-runs handling after A1. Verify saturation, silent shutdown rejection,
   nested inline work and restoration of the previous submission.

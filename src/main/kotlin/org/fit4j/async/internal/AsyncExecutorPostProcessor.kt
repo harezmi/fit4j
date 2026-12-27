@@ -70,13 +70,16 @@ internal class AsyncExecutorPostProcessor(
         }
     }
 
-    private fun wrapTask(task: Any?, record: AsyncTaskRecord?): Any? {
-        val id = Fit4jTestExecutionRegistry.currentExecutionId()
-        return when (task) {
-            is Runnable -> Runnable { runTask(record, id) { task.run() } }
-            is Callable<*> -> Callable { runTask(record, id) { task.call() } }
-            else -> null
+    private fun wrapTask(task: Any?, record: AsyncTaskRecord?): Any? = when (task) {
+        is Runnable -> {
+            val decorated = Fit4jTaskDecorator.decorate(task)
+            if (record == null) decorated else Runnable { record.run { decorated.run() } }
         }
+        is Callable<*> -> {
+            val decorated = Fit4jTaskDecorator.decorate(task)
+            if (record == null) decorated else Callable { record.run { decorated.call() } }
+        }
+        else -> null
     }
 
     private fun configureRejectionHandling(pool: ThreadPoolExecutor, beanName: String): TrackingCallerRunsPolicy? =
@@ -89,11 +92,6 @@ internal class AsyncExecutorPostProcessor(
                     "Set fit4j.async.tracking.enabled=false to use other rejection policies."
             )
         }
-
-    private fun <T> runTask(record: AsyncTaskRecord?, id: String?, task: () -> T): T {
-        if (record == null) return Fit4jTestExecutionRegistry.withExecutionId(id, task)
-        return record.run { Fit4jTestExecutionRegistry.withExecutionId(id, task) }
-    }
 
     private val taskTypes = setOf<Class<*>>(Runnable::class.java, Callable::class.java)
     private val submissionMethods = setOf("execute", "submit", "submitCompletable")
