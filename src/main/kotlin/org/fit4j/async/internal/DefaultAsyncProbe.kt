@@ -87,14 +87,19 @@ internal class DefaultAsyncProbe<T>(
         check(used.compareAndSet(false, true)) { "An async probe can only be verified once" }
         try {
             return verification(System.nanoTime())
-        } catch (ex: ExecutionException) {
-            // Only the outer invocation can fail here. The service future is handled separately.
-            throw ExecutionException("Service invocation failed synchronously", ex.serviceCause())
         } catch (ex: InterruptedException) {
             Thread.currentThread().interrupt()
             throw ex
         }
     }
+
+    private fun <R> CompletableFuture<R>.awaitInvocation(start: Long): R =
+        try {
+            awaitUntilDeadline(start)
+        } catch (ex: ExecutionException) {
+            // Translate before the gate closes so cleanup failures reach the caller as suppressed exceptions.
+            throw ExecutionException("Service invocation failed synchronously", ex.serviceCause())
+        }
 
     private fun awaitCompletion(future: CompletableFuture<T>, start: Long): Result<T> =
         try {
@@ -143,7 +148,7 @@ internal class DefaultAsyncProbe<T>(
             if (failure != null) entered.completeExceptionally(failure)
         }
         val worker = try {
-            entered.awaitUntilDeadline(start).also(::checkSeparateThread)
+            entered.awaitInvocation(start).also(::checkSeparateThread)
         } catch (ex: TimeoutException) {
             val message = when {
                 returned.isDone -> "Caller returned but the business operation did not start. " +
@@ -154,7 +159,7 @@ internal class DefaultAsyncProbe<T>(
             throw timeoutFailure(message, ex)
         }
         return try {
-            returned.awaitUntilDeadline(start)
+            returned.awaitInvocation(start)
         } catch (ex: TimeoutException) {
             throw timeoutFailure(
                 "Business operation started but the caller did not return while processing was held. " +

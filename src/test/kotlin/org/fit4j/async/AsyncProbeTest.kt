@@ -360,6 +360,32 @@ internal class AsyncProbeTest @Autowired constructor(
         }
     }
 
+    @Test
+    fun `should suppress worker interruption on the synchronous invocation failure`() {
+        val probe = async.probe<String>()
+        val failure = IllegalStateException("Invocation failed")
+        every { processor.process(42L) } answers {
+            Thread.currentThread().interrupt()
+            try {
+                probe.holdReturning("processed")
+            } finally {
+                Thread.interrupted()
+            }
+        }
+
+        val thrown = assertThrows(ExecutionException::class.java) {
+            probe.verifyFuture {
+                // Finish the interrupted worker before failing the caller.
+                programmatic.submit(42L).exceptionally { "recovered" }.get(5, SECONDS)
+                throw failure
+            }
+        }
+
+        assertSame(failure, thrown.cause)
+        assertEquals(1, thrown.suppressed.size)
+        assertTrue(thrown.suppressed.single().cause is InterruptedException)
+    }
+
     @TestConfiguration(proxyBeanMethods = false)
     class Config {
         @Bean
