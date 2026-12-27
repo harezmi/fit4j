@@ -50,7 +50,7 @@ For evaluation steps, retaining the existing code is a valid outcome when the al
 
 ## A5. JUnit lifecycle and tests
 
-- [ ] A5.1. Simplify finalization control flow. Verify exactly-once failed-call checks, setup failure
+- [x] A5.1. Simplify finalization control flow. Verify exactly-once failed-call checks, setup failure
   fallback, primary failure preservation and completion before user teardown, scope disposal and database cleanup.
 - [ ] A5.2. Remove duplicated state assertions across integration tests. Review the execution state's
   history accessor. Retain focused coverage of the transitions needed by future history snapshots.

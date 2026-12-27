@@ -25,14 +25,14 @@ class Fit4JTestExtension : BeforeEachCallback, AfterEachCallback,
     override fun afterEach(context: ExtensionContext) {
         try {
             // Setup failures can skip afterTestExecution.
-            finalizeTrackedTest()
+            finalizeTest(trackedOnly = true)
         } finally {
             Fit4jTestExecutionRegistry.endTestMethod(context)
         }
     }
 
     override fun handleTestExecutionException(context: ExtensionContext, throwable: Throwable) {
-        if (!finalizeTrackedTest(throwable)) failIfThereExistsFailedCalls()
+        finalizeTest(throwable)
         throw throwable
     }
 
@@ -51,13 +51,17 @@ class Fit4JTestExtension : BeforeEachCallback, AfterEachCallback,
     }
 
     override fun afterTestExecution(context: ExtensionContext) {
-        if (!finalizeTrackedTest()) failIfThereExistsFailedCalls()
+        finalizeTest()
     }
 
-    private fun finalizeTrackedTest(primary: Throwable? = null): Boolean {
-        val state = Fit4jTestExecutionRegistry.currentState() ?: return false
-        val timeout = state.asyncAwaitTimeout ?: return false
-        if (!state.asyncTracker.beginFinalization()) return true
+    private fun finalizeTest(primary: Throwable? = null, trackedOnly: Boolean = false) {
+        val state = Fit4jTestExecutionRegistry.currentState() ?: return
+        val timeout = state.asyncAwaitTimeout
+        if (timeout == null) {
+            if (!trackedOnly) verifyFailedCalls(state.failedCalls)
+            return
+        }
+        if (!state.asyncTracker.beginFinalization()) return
 
         var failure = primary
         fun attempt(action: () -> Unit) {
@@ -68,23 +72,15 @@ class Fit4JTestExtension : BeforeEachCallback, AfterEachCallback,
             }
         }
         attempt { state.asyncTracker.awaitCompletion(timeout) }
-        attempt { failIfThereExistsFailedCalls() }
+        attempt { verifyFailedCalls(state.failedCalls) }
         if (primary == null) failure?.let { throw it }
-        return true
     }
 
-    private fun failIfThereExistsFailedCalls() {
-        val failedCalls = Fit4JTestContextManager.getFailedCalls()
-        if (!failedCalls.isNullOrEmpty()) {
-            Assertions.fail<String>("There are failed calls on the server side due to untrained external component interactions:\n${printFailedCalls(failedCalls)}")
-        }
-    }
-
-    private fun printFailedCalls(failedCalls: List<FailedCall>): String {
-        val builder = StringBuilder()
-        failedCalls.forEach {
-            builder.append(it.toString() + "\n")
-        }
-        return builder.toString()
+    private fun verifyFailedCalls(failedCalls: List<FailedCall>) {
+        if (failedCalls.isEmpty()) return
+        Assertions.fail<Unit>(
+            "There are failed calls on the server side due to untrained external component interactions:\n" +
+                failedCalls.joinToString(separator = "\n", postfix = "\n")
+        )
     }
 }

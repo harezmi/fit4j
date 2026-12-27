@@ -52,6 +52,22 @@ class Fit4JTestExtensionLifecycleTest {
     }
 
     @Test
+    fun `afterEach should not repeat failed call verification after tracked finalization fails`() {
+        val context = extensionContext("fixtureMethod")
+        extension.beforeEach(context)
+        try {
+            checkNotNull(Fit4jTestExecutionRegistry.currentState()).asyncAwaitTimeout = Duration.ofSeconds(1)
+            Fit4JTestContextManager.addFailedCall(FailedCall("HTTP", "/untrained", "GET"))
+
+            val failure = assertThrows<AssertionFailedError> { extension.afterTestExecution(context) }
+            assertTrue(failure.message.orEmpty().contains("/untrained"))
+        } finally {
+            extension.afterEach(context)
+        }
+        assertNull(Fit4jTestExecutionRegistry.currentState())
+    }
+
+    @Test
     fun `afterEach removes failed-call state after test execution fails`() {
         val context = extensionContext("fixtureMethod")
         extension.beforeEach(context)
