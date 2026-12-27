@@ -34,8 +34,9 @@ For evaluation steps, retaining the existing code is a valid outcome when the al
   Cover both task types and all three submission methods, including Spring async proxies.
 - [x] A3.2. Simplify propagation without a record. Verify ID restoration after exceptions, MDC composition,
   and unselected workers. Keep manual decoration independent of tracking.
-- [ ] A3.3. Review caller-runs handling after A1. Verify saturation, silent shutdown rejection,
-  nested inline work and restoration of the previous submission.
+- [x] A3.3. Review caller-runs handling after A1. Verify saturation, silent shutdown rejection,
+  nested inline work and restoration of the previous submission. Retain the per-executor thread-local
+  because a decorator can submit another task before the outer submission reaches the pool.
 
 ## A4. Tracking and history
 

@@ -314,7 +314,13 @@ Tracking defaults to true in a FIT. An IT preserves the original rejection handl
 
 Tracking supports the standard JDK `AbortPolicy` and `CallerRunsPolicy`. A throwing rejection closes the submitting record as `REJECTED` and propagates the original exception. Discard policies and custom handlers fail startup for tracked executors. Disabling tracking leaves the original handler untouched.
 
-For `CallerRunsPolicy`, [TrackingCallerRunsPolicy](../src/main/kotlin/org/fit4j/async/internal/TrackingCallerRunsPolicy.kt) observes rejection on the submitting thread. A per-executor thread-local associates the submission with its record even when Spring wraps the task in a decorator or future. The handler makes the shutdown decision once and clears the association before running inline work. The proxy restores the previous association in `finally`.
+For `CallerRunsPolicy`, [TrackingCallerRunsPolicy](../src/main/kotlin/org/fit4j/async/internal/TrackingCallerRunsPolicy.kt) observes rejection on the submitting thread. A per-executor thread-local associates the submission with its record even when Spring wraps the task in a decorator or future. The handler makes the shutdown decision once and clears the association before running inline work. `TrackingCallerRunsPolicy.submit` restores the previous association in `finally`.
+
+A task decorator can submit a child while the outer submission is still being prepared. The
+[nested submission test](../src/test/kotlin/org/fit4j/async/AsyncActivationTest.kt) occupies the only worker
+in a pool with no queue. The child runs inline and shuts down the pool. Restoring the outer record lets
+the handler mark that submission as rejected while the child remains completed. Simply clearing the
+thread-local would leave the outer record pending.
 
 - On saturation, the handler runs the decorated task on the caller. The record reaches `COMPLETED` even if the task throws. A probe still rejects inline execution.
 - On shutdown, the handler silently drops the task and marks the record `REJECTED`. FIT finalization does not wait for it. As with the JDK policy, an application future returned for discarded work can remain incomplete. Use a bounded wait when consuming such futures.

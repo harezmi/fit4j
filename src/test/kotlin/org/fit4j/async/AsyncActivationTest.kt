@@ -240,6 +240,48 @@ internal class AsyncActivationTest {
             }
     }
 
+    @Test
+    fun `caller runs should restore the outer submission after nested inline work`() {
+        var onNextDecoration: (() -> Unit)? = null
+        fit.withBean("worker", ThreadPoolTaskExecutor::class.java, {
+            ThreadPoolTaskExecutor().apply {
+                setMaxPoolSize(1)
+                setQueueCapacity(0)
+                setRejectedExecutionHandler(ThreadPoolExecutor.CallerRunsPolicy())
+                setTaskDecorator { task ->
+                    val action = onNextDecoration
+                    onNextDecoration = null
+                    action?.invoke()
+                    task
+                }
+            }
+        }).run { context ->
+            val worker = context.getBean(ThreadPoolTaskExecutor::class.java)
+            Fit4jTestExecutionRegistry.beginExecutionScope()
+            try {
+                val scope = checkNotNull(Fit4jTestExecutionRegistry.currentState())
+                worker.submit(Runnable {
+                    // The only worker is busy here. Decorating the outer task submits an inline child.
+                    val caller = Thread.currentThread()
+                    onNextDecoration = {
+                        worker.execute {
+                            assertSame(caller, Thread.currentThread())
+                            worker.threadPoolExecutor.shutdown()
+                        }
+                    }
+                    worker.execute { error("Shutdown must discard the outer task") }
+                }).get(5, SECONDS)
+
+                assertEquals(
+                    listOf(State.COMPLETED, State.REJECTED, State.COMPLETED),
+                    scope.asyncTasks.map { it.state },
+                )
+            } finally {
+                Fit4jTestExecutionRegistry.endExecutionScope()
+            }
+        }
+    }
+
     @TestConfiguration(proxyBeanMethods = false)
     class Workers {
         @Bean
