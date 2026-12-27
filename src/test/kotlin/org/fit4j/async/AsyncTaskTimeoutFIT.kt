@@ -18,6 +18,7 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.core.task.AsyncTaskExecutor
 import org.springframework.test.context.TestPropertySource
+import java.time.Duration
 import java.util.concurrent.Callable
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CountDownLatch
@@ -129,5 +130,24 @@ internal class AsyncTaskTimeoutFIT @Autowired constructor(
             release.countDown()
         }
         assertEquals("sent", pending.get(5, SECONDS))
+    }
+
+    @Test
+    fun `a wait override should leave the configured budget for later waits and finalization`(
+        @Autowired async: AsyncTestSupport,
+    ) {
+        val release = CountDownLatch(1)
+        val pending = worker.submit(Callable { check(release.await(10, SECONDS)) })
+        try {
+            val override = assertThrows<TimeoutException> { async.awaitCompletion(Duration.ofMillis(5)) }
+            assertTrue(override.message.orEmpty().contains("PT0.005S"))
+            val next = assertThrows<TimeoutException> { async.awaitCompletion() }
+            assertTrue(next.message.orEmpty().contains("PT0.05S"))
+            val finalization = assertThrows<TimeoutException> { extension.afterTestExecution(context) }
+            assertTrue(finalization.message.orEmpty().contains("PT0.05S"))
+        } finally {
+            release.countDown()
+            pending.get(5, SECONDS)
+        }
     }
 }

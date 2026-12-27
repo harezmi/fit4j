@@ -17,14 +17,21 @@ internal class DefaultAsyncTestSupport(
         return createProbe(timeout)
     }
 
-    override fun awaitCompletion() {
+    override fun awaitCompletion() = awaitTrackedTasks(null)
+
+    override fun awaitCompletion(timeout: Duration) {
+        settings.validateTimeout(timeout, "awaitCompletion timeout")
+        awaitTrackedTasks(timeout)
+    }
+
+    private fun awaitTrackedTasks(overrideTimeout: Duration?) {
         val state = checkNotNull(Fit4jTestExecutionRegistry.currentState()) {
             "No active FIT execution. Call awaitCompletion() within an @FIT test with @EnableFit4jAsync."
         }
         val timeout = checkNotNull(state.asyncAwaitTimeout) {
             "Async tracking is unavailable. Use @FIT with @EnableFit4jAsync and fit4j.async.tracking.enabled=true."
         }
-        state.asyncTracker.awaitCompletion(timeout)
+        state.asyncTracker.awaitCompletion(overrideTimeout ?: timeout)
     }
 
     private fun <T> createProbe(timeout: Duration): AsyncProbe<T> =

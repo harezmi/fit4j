@@ -41,6 +41,7 @@ public abstract interface class org/fit4j/async/AsyncProbe {
 
 public abstract interface class org/fit4j/async/AsyncTestSupport {
 	public abstract fun awaitCompletion ()V
+	public abstract fun awaitCompletion (Ljava/time/Duration;)V
 	public abstract fun probe ()Lorg/fit4j/async/AsyncProbe;
 	public abstract fun probe (Ljava/time/Duration;)Lorg/fit4j/async/AsyncProbe;
 	public fun taskDecorator ()Lorg/springframework/core/task/TaskDecorator;

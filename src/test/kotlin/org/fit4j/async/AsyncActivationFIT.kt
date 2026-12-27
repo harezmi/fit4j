@@ -12,6 +12,7 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.core.task.AsyncTaskExecutor
 import org.springframework.test.context.TestPropertySource
+import java.time.Duration
 import java.util.concurrent.Callable
 import java.util.concurrent.TimeUnit.SECONDS
 
@@ -54,5 +55,28 @@ internal class AsyncActivationFIT @Autowired constructor(private val async: Asyn
             }
         }
         async.awaitCompletion()
+    }
+
+    @Test
+    fun `explicit wait should accept the full positive nanosecond range and reject invalid budgets`() {
+        val max = Duration.ofNanos(Long.MAX_VALUE)
+        async.awaitCompletion(Duration.ofNanos(1))
+        async.awaitCompletion(max)
+
+        for (timeout in listOf(Duration.ZERO, Duration.ofNanos(-1), max.plusNanos(1))) {
+            assertThrows<IllegalArgumentException> { async.awaitCompletion(timeout) }
+        }
+    }
+
+    @Test
+    fun `a short wait override should leave the default probe timeout unchanged`(
+        @Autowired @Qualifier("applicationTaskExecutor") worker: AsyncTaskExecutor,
+    ) {
+        async.awaitCompletion(Duration.ofNanos(1))
+        val probe = async.probe<String>()
+        val execution = probe.verifyFuture {
+            worker.submitCompletable(Callable { probe.holdReturning("sent") })
+        }
+        assertEquals("sent", execution.result)
     }
 }

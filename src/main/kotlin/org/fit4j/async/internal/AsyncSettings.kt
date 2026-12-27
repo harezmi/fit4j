@@ -23,11 +23,13 @@ internal class AsyncSettings(environment: Environment) {
         binder.bind(key, Duration::class.java).orElse(null) ?: Duration.ofSeconds(defaultSeconds)
 
     private fun timeout(key: String, defaultSeconds: Long): Duration =
-        duration(key, defaultSeconds).also {
-            require(it > Duration.ZERO && it <= Duration.ofNanos(Long.MAX_VALUE)) {
-                "$key must be positive and fit in nanoseconds"
-            }
+        duration(key, defaultSeconds).also { validateTimeout(it, key) }
+
+    fun validateTimeout(timeout: Duration, name: String) {
+        require(timeout > Duration.ZERO && timeout <= Duration.ofNanos(Long.MAX_VALUE)) {
+            "$name must be positive and fit in nanoseconds"
         }
+    }
 
     fun validateProbeTimeout(timeout: Duration) {
         require(timeout > Duration.ZERO && timeout <= Duration.ofNanos(Long.MAX_VALUE).minusSeconds(1)) {

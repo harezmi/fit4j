@@ -1,6 +1,6 @@
 # Async Task Synchronization & Execution History API
 
-**Status** — `AsyncTestSupport.awaitCompletion()` is available as of B3.1. The duration overload and execution history remain proposed.
+**Status** — Both `AsyncTestSupport.awaitCompletion` overloads are available as of B3.2. Execution history remains proposed.
 See the [implementation plan](ASYNC_TASK_SYNCHRONIZATION_PLAN.md) and the
 [current API inventory](../../API_SURFACE.md#async-execution-testing).
 

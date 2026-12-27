@@ -10,8 +10,8 @@ holding a controlled core while checking that the caller returns on a separate t
 |---|---|---|
 | [Execution testing design](ASYNC_EXECUTION_TESTING_DESIGN.md) | Implemented | The original 24 steps explain the probe, executor selection and FIT lifecycle. |
 | [Simplification plan](ASYNC_EXECUTION_SIMPLIFICATION_PLAN.md) | Implemented | All 16 steps are complete. See the [regression and compatibility results](ASYNC_EXECUTION_SIMPLIFICATION_PLAN.md#a62-verification-results). |
-| [Task synchronization and history](ASYNC_TASK_SYNCHRONIZATION_DESIGN.md) | Contracts reviewed | Parameterless `awaitCompletion()` available. Duration overload and history pending. |
-| [B implementation plan](ASYNC_TASK_SYNCHRONIZATION_PLAN.md) | In progress | B3.1 complete. Next up is B3.2. |
+| [Task synchronization and history](ASYNC_TASK_SYNCHRONIZATION_DESIGN.md) | Contracts reviewed | Both wait overloads available. Execution history pending. |
+| [B implementation plan](ASYNC_TASK_SYNCHRONIZATION_PLAN.md) | In progress | B3.2 complete. Next up is B3.3. |
 
 The [API inventory](../../API_SURFACE.md#async-execution-testing) describes the current development build.
 Tracked FITs support explicit waits and automatic finalization. See the [user guide](../../USER_GUIDE.md#testing-async-execution)

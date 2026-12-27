@@ -29,7 +29,7 @@ compatibility contract. See the [usage guide](USER_GUIDE.md#testing-async-execut
 | Type | Application-facing members |
 |---|---|
 | `@EnableFit4jAsync` | `executors` defaults to an empty array. Explicit names take precedence over the property. |
-| `AsyncTestSupport` | `probe()`, `probe(Duration)`, `awaitCompletion()`, `taskDecorator()` |
+| `AsyncTestSupport` | `probe()`, `probe(Duration)`, `awaitCompletion()`, `awaitCompletion(Duration)`, `taskDecorator()` |
 | `AsyncProbe<T>` | `holdReturning(T)`, `holdThrowing(Throwable)`, `verifyFuture(Callable)`, `verifyFailure(Callable)`, `verifyFireAndForget(Runnable)` |
 | `AsyncExecution<T>` | Read-only `result`, `caller`, `worker` |
 | `AsyncFailure` | Read-only `cause`, `caller`, `worker` |

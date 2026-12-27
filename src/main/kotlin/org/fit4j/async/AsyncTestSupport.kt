@@ -35,6 +35,18 @@ interface AsyncTestSupport {
     fun awaitCompletion()
 
     /**
+     * Like [awaitCompletion], with one [timeout] shared by all tracked tasks, including nested work.
+     * This override applies only to this call. It leaves later waits, probes and finalization unchanged.
+     *
+     * @throws IllegalArgumentException if [timeout] is non-positive or cannot fit in nanoseconds
+     * @throws IllegalStateException if there is no active tracked FIT scope
+     * @throws TimeoutException if work remains when the budget expires
+     * @throws InterruptedException if interrupted while waiting, with the interrupt flag restored
+     */
+    @Throws(TimeoutException::class, InterruptedException::class)
+    fun awaitCompletion(timeout: Duration)
+
+    /**
      * Captures the fit4j execution ID at submission and restores the worker's previous ID on exit.
      * Install on workers outside automatic or explicit selection. Compose with existing task decorators
      * using Spring's CompositeTaskDecorator. No probe is required.

@@ -1,6 +1,6 @@
 # Async Task Synchronization & Execution History API implementation plan
 
-**Status** — B3.1 complete. B3.2 is next.
+**Status** — B3.2 complete. B3.3 is next.
 
 This plan follows the [completed simplification](ASYNC_EXECUTION_SIMPLIFICATION_PLAN.md).
 Read the [design](ASYNC_TASK_SYNCHRONIZATION_DESIGN.md) first. Work through the 17 steps in order.
@@ -48,8 +48,10 @@ under the contributor's control. Use controlled workers and bounded waits for co
   tracking budget. Verify immediate return for zero tasks and actionable errors for inaccessible tracking.
   On JDK 25, 95 async tests and four API tests passed. The reviewed API baseline adds only
   `awaitCompletion()`. Java bytecode declares both checked exceptions and `apiCheck` passed.
-- [ ] B3.2. Add `awaitCompletion(Duration)`. Test positive values, zero, negative and overflow cases.
+- [x] B3.2. Add `awaitCompletion(Duration)`. Test positive values, zero, negative and overflow cases.
   Verify one budget across nested work and no change to later waits, probe settings or finalization.
+  On JDK 25, 99 async tests and four API tests passed. The reviewed baseline adds only the duration
+  overload. Both Java signatures declare the checked exceptions and `apiCheck` passed.
 - [ ] B3.3. Exercise repeated waits through the public API in a FIT. Assert a visible business effect
   after each wait. Confirm that a later submission is accepted and failed external calls remain available
   to the normal JUnit callbacks.
