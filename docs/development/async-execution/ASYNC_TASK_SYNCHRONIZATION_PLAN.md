@@ -1,11 +1,10 @@
 # Async Task Synchronization & Execution History API implementation plan
 
-**Status** — B7.1 complete. B7.2 is next.
+**Status** — Implemented. All 17 steps are complete. See the [verification results](#b72-verification-results).
 
 This plan follows the [completed simplification](ASYNC_EXECUTION_SIMPLIFICATION_PLAN.md).
-Read the [design](ASYNC_TASK_SYNCHRONIZATION_DESIGN.md) first. Work through the 17 steps in order.
-For each step, explain the intended change, run focused checks and record the outcome. Keep commits
-under the contributor's control. Use controlled workers and bounded waits for concurrency tests.
+The [design](ASYNC_TASK_SYNCHRONIZATION_DESIGN.md) describes the contracts for explicit waits
+and immutable execution history.
 
 ## B1. Confirm the contracts
 
@@ -122,6 +121,36 @@ under the contributor's control. Use controlled workers and bounded waits for co
   PaymentNotificationFIT checks the H2 delivery row and dedicated executor routing in separate tests.
   A clean example build against the candidate passed both FITs and all six existing ITs.
   On JDK 25, 103 async tests, four API tests and `apiCheck` passed.
-- [ ] B7.2. Run the full Java 17 and 25 checks, examples, external consumers and runtime SBOM checks
+- [x] B7.2. Run the full Java 17 and 25 checks, examples, external consumers and runtime SBOM checks
   using the [A6.2 procedure](ASYNC_EXECUTION_SIMPLIFICATION_PLAN.md#a62-verification-results).
   Record failures and skips, verify documentation links and update the feature status.
+
+## B7.2 verification results
+
+Verified the `1.1.0-SNAPSHOT` candidate at `af28b3d` on 2026-12-28 with Docker available.
+
+```bash
+./gradlew clean check -PtestJavaVersion=17 --continue --no-configuration-cache
+./gradlew clean releaseCheck -PtestJavaVersion=25 --continue --no-configuration-cache
+```
+
+Both builds passed. The examples and Gradle consumer builds were cleaned separately before
+`releaseCheck` to exercise the locally published candidate.
+
+| Suite | Passed | Skipped | Failed |
+|---|---:|---:|---:|
+| FIT4J on Java 17 | 356 | 2 | 0 |
+| FIT4J on Java 25 | 356 | 2 | 0 |
+| 15 example projects | 31 | 0 | 0 |
+| 4 Gradle consumer projects | 11 | 0 | 0 |
+| Maven consumer | 3 | 0 | 0 |
+
+Both FIT4J runs passed all 103 async tests. Existing `@Disabled` annotations on
+`TestContainersContextCustomizerWithAnnotationFIT` and `HttpResponseJsonBuilderOrderingFIT`
+account for both skips on each runtime.
+
+The generated API retains all 144 declarations from the `v1.0.0` baseline and adds eight async types.
+API, artifact contents, publication metadata, documentation version and runtime SBOM checks passed.
+All 297 class files in the main JAR target Java 17. The JAR includes the async context customizer
+and auto-configuration discovery entries. The 154 runtime components exclude MockK and Mockito.
+Gradle reported deprecated features that need review before upgrading to Gradle 10.

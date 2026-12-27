@@ -5,7 +5,7 @@ them and any open work. These notes are for contributors and coding agents.
 
 | Feature | Scope |
 |---|---|
-| [Async execution testing](async-execution/README.md) | Shell verification, execution ID propagation, task tracking and FIT cleanup |
+| [Async execution testing](async-execution/README.md) | Shell verification, execution ID propagation, task tracking, explicit waits, execution history and FIT cleanup |
 
 ## Reading the plans
 

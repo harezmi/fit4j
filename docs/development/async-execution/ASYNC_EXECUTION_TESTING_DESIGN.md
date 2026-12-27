@@ -4,7 +4,7 @@
 
 FIT4J provides automatic tracking and JUnit finalization for selected executors in `@FIT`. Both `@IT` and `@FIT` support `AsyncProbe.verifyFireAndForget()`, `AsyncTestSupport.probe()`, `AsyncProbe.verifyFuture()`, `AsyncProbe.verifyFailure()` and explicit worker context propagation via `AsyncTestSupport.taskDecorator()`. Use `@EnableFit4jAsync` or `fit4j.async.enabled=true` in an `@IT` or `@FIT` context.
 
-The [simplification plan](ASYNC_EXECUTION_SIMPLIFICATION_PLAN.md) is complete. The proposed [synchronization and history design](ASYNC_TASK_SYNCHRONIZATION_DESIGN.md) and [B plan](ASYNC_TASK_SYNCHRONIZATION_PLAN.md) describe the next steps.
+The [simplification plan](ASYNC_EXECUTION_SIMPLIFICATION_PLAN.md) is complete. The [synchronization and history design](ASYNC_TASK_SYNCHRONIZATION_DESIGN.md) covers explicit waits and immutable snapshots in tracked FITs. The [B plan](ASYNC_TASK_SYNCHRONIZATION_PLAN.md) records implementation and verification results.
 
 ## 1. Scope and architecture
 

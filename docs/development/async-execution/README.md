@@ -10,11 +10,11 @@ holding a controlled core while checking that the caller returns on a separate t
 |---|---|---|
 | [Execution testing design](ASYNC_EXECUTION_TESTING_DESIGN.md) | Implemented | The original 24 steps explain the probe, executor selection and FIT lifecycle. |
 | [Simplification plan](ASYNC_EXECUTION_SIMPLIFICATION_PLAN.md) | Implemented | All 16 steps are complete. See the [regression and compatibility results](ASYNC_EXECUTION_SIMPLIFICATION_PLAN.md#a62-verification-results). |
-| [Task synchronization and history](ASYNC_TASK_SYNCHRONIZATION_DESIGN.md) | Contracts reviewed | Both wait overloads and immutable execution history are available. |
-| [B implementation plan](ASYNC_TASK_SYNCHRONIZATION_PLAN.md) | In progress | B7.1 complete. Next up is B7.2. |
+| [Task synchronization and history](ASYNC_TASK_SYNCHRONIZATION_DESIGN.md) | Implemented | Both wait overloads and immutable execution history are available. |
+| [B implementation plan](ASYNC_TASK_SYNCHRONIZATION_PLAN.md) | Implemented | All 17 steps are complete. See the [regression and compatibility results](ASYNC_TASK_SYNCHRONIZATION_PLAN.md#b72-verification-results). |
 
 The [API inventory](../../API_SURFACE.md#async-execution-testing) describes the current development build.
-Tracked FITs support explicit waits and automatic finalization. See the [user guide](../../USER_GUIDE.md#testing-async-execution)
+Tracked FITs support explicit waits, execution history and automatic finalization. See the [user guide](../../USER_GUIDE.md#testing-async-execution)
 for supported usage and the [architecture diagrams](../../ARCHITECTURE.md#async-probe-coordination) for thread coordination.
 
 ## Decisions to preserve when changing the implementation

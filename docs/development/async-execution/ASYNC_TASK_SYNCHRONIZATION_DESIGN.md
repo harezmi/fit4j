@@ -1,6 +1,6 @@
 # Async Task Synchronization & Execution History API
 
-**Status** — Both `AsyncTestSupport.awaitCompletion` overloads are available as of B3.2. B4.1 adds the public task types and state mapping. B4.2 captures immutable snapshots internally. B5.1 exposes snapshots through `executionHistory()`.
+**Status** — Implemented in the 1.1 development build. Tracked FITs support both `awaitCompletion` overloads and immutable snapshots through `executionHistory()`.
 See the [implementation plan](ASYNC_TASK_SYNCHRONIZATION_PLAN.md) and the
 [current API inventory](../../API_SURFACE.md#async-execution-testing).
 
