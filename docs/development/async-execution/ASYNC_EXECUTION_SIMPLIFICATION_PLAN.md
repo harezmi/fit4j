@@ -1,6 +1,6 @@
 # Async execution simplification
 
-**Status** — In progress.
+**Status** — Implemented.
 
 This 16-step plan follows the [original implementation](ASYNC_EXECUTION_TESTING_DESIGN.md).
 Keep the probe API usable from Kotlin and Java. Retain per-execution submission history for the
@@ -62,5 +62,34 @@ For evaluation steps, retaining the existing code is a valid outcome when the al
 
 - [x] A6.1. Reconcile the design, architecture, user guide, compatibility contract and API inventory.
   Describe IT and FIT differences, history lifetime and rejection policy requirements.
-- [ ] A6.2. Run the full test suite, API checks, examples, external consumers and Gradle check.
+- [x] A6.2. Run the full test suite, API checks, examples, external consumers and Gradle check.
   Verify Java 17 and 25 and runtime dependency isolation before starting phase B.
+
+### A6.2 verification results
+
+Verified the 1.1.0-SNAPSHOT candidate at `96bfeeb` on 2026-12-27 with Docker available.
+
+```bash
+./gradlew clean check -PtestJavaVersion=17 --continue --no-configuration-cache
+./gradlew clean releaseCheck -PtestJavaVersion=25 --continue --no-configuration-cache
+```
+
+Both builds passed. The examples and Gradle consumer builds were cleaned separately before
+`releaseCheck` so their test tasks ran against the local candidate.
+
+| Suite | Passed | Skipped | Failed |
+|---|---:|---:|---:|
+| FIT4J on Java 17 | 342 | 2 | 0 |
+| FIT4J on Java 25 | 342 | 2 | 0 |
+| 15 example projects | 29 | 0 | 0 |
+| 4 Gradle consumer projects | 9 | 0 | 0 |
+| Maven consumer | 2 | 0 | 0 |
+
+Both FIT4J runs included all 89 async tests. The two skips in each run came from existing
+`@Disabled` annotations on `TestContainersContextCustomizerWithAnnotationFIT` and
+`HttpResponseJsonBuilderOrderingFIT`.
+
+API compatibility, artifact contents, publication metadata, documentation version and runtime SBOM
+checks passed. All 294 class files in the main JAR target Java 17. The JAR includes both async Spring
+discovery entries. The runtime SBOM contains 154 components and excludes MockK and Mockito.
+Gradle reported deprecated features that need review before upgrading to Gradle 10.

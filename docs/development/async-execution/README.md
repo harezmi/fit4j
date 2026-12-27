@@ -9,7 +9,7 @@ holding a controlled core while checking that the caller returns on a separate t
 | Document | Status | Where to start |
 |---|---|---|
 | [Execution testing design](ASYNC_EXECUTION_TESTING_DESIGN.md) | Implemented | The original 24 steps explain the probe, executor selection and FIT lifecycle. |
-| [Simplification plan](ASYNC_EXECUTION_SIMPLIFICATION_PLAN.md) | In progress | A6.2 covers the remaining regression and compatibility checks. |
+| [Simplification plan](ASYNC_EXECUTION_SIMPLIFICATION_PLAN.md) | Implemented | All 16 steps are complete. See the [regression and compatibility results](ASYNC_EXECUTION_SIMPLIFICATION_PLAN.md#a62-verification-results). |
 | [Task assertions and history](ASYNC_TASK_ASSERTIONS_DESIGN.md) | Proposed | Decide counting and waiting semantics before exposing task records. |
 
 The [API inventory](../../API_SURFACE.md#async-execution-testing) describes the current development build.
