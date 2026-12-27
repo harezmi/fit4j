@@ -1,6 +1,6 @@
 # Async Task Synchronization & Execution History API
 
-**Status** — Explicit wait contract agreed in B1.1. History remains proposed. The signatures and examples below describe future behavior.
+**Status** — Wait and history contracts reviewed in B1. Implementation pending. The signatures and examples below describe future behavior.
 See the [implementation plan](ASYNC_TASK_SYNCHRONIZATION_PLAN.md) and the
 [current API inventory](../../API_SURFACE.md#async-execution-testing).
 
@@ -114,6 +114,17 @@ Use history for routing, rejection and duplicate submission investigations when 
 is part of the requirement. A snapshot covers the whole execution across all selected workers,
 including setup and earlier waits. It cannot associate a task with a particular business request.
 
+Resolve the current scope on every read. Return an immutable empty list only for an active tracked
+FIT with no registered attempts. An ordinary `@IT`, disabled tracking and missing or expired scopes
+raise `IllegalStateException`. The private caller, native pool calls and unselected executors
+contribute no entries. Manual decoration alone propagates context without registering a task.
+
+[Fit4JTestExtension](../../../src/main/kotlin/org/fit4j/context/Fit4JTestExtension.kt) normally
+finalizes before user `@AfterEach` and disposes the scope afterwards. Closing registration leaves
+history readable, even after a finalization timeout. A worker may still be running at that point.
+If setup fails, teardown can precede fallback finalization. Reading history never triggers a wait
+or finalization. Disposal prevents new reads for that execution without invalidating prior snapshots.
+
 ```kotlin
 enum class AsyncTaskState { WAITING, RUNNING, COMPLETED, CANCELLED, REJECTED }
 
@@ -135,19 +146,24 @@ class AsyncTaskInfo internal constructor(
 | Submission rejected, including silent caller-runs shutdown | `REJECTED` | No |
 
 `WAITING` distinguishes work that has not entered the body from running work. Both are pending.
-An accepted cancellation request remains visible after physical completion. A saturated caller-runs
-task that executes inline can complete without a rejection.
+Set `cancellationRequested` only when the tracker observes accepted cancellation. Before entry
+this yields `CANCELLED` with no worker. After entry the state stays `RUNNING` until physical exit,
+then becomes `COMPLETED` with the flag still set. A failed cancellation attempt alone leaves the
+flag unchanged. A saturated caller-runs task that executes inline records the submitting thread
+as its worker and follows the normal running and completion states.
 
-Return immediately with one entry per tracked attempt in registration order. IDs start at one within
-each scope, stay stable across snapshots and match diagnostic task numbers. A worker snapshot becomes
-available at entry. Capture its ID and name without retaining a live thread. Keep the submission method
-in internal diagnostics. Exclude tasks, futures, results and exceptions from the public model.
+Return one entry per registered attempt in registration order. A submission refused after registration
+closes has no entry. IDs start at one per scope, match diagnostic task numbers and remain stable across
+reads and waits. Different scopes can reuse IDs. Capture the worker's ID and name at body entry using
+`AsyncThreadInfo` and retain them through completion. The worker is null in `WAITING`, `CANCELLED`
+and `REJECTED`. Keep live threads, submission methods, tasks, futures, results and exceptions out
+of the public model.
 
-Freeze list membership at capture and read each record's fields consistently. Concurrent records can
-advance between reads. The returned list and entries must remain immutable for Java and Kotlin callers.
-A later read may show additional tasks or new states. A wait and a subsequent history read are separate
-observations. Reading during user teardown is allowed while the scope remains active. Disposal ends
-registry access. A previously returned snapshot remains readable.
+Copy membership under the registration lock, then release it before reading individual records.
+Capture state, worker and cancellation together per record. For example, a reader cannot see
+`RUNNING` without a worker. Records can advance between reads, so the list has no single global
+observation time. Later registrations appear only in subsequent snapshots. Neither Java nor Kotlin
+callers can mutate the list or its entries. A wait and a subsequent read are separate observations.
 
 ```java
 async.awaitCompletion(Duration.ofSeconds(2));

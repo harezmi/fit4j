@@ -1,6 +1,6 @@
 # Async Task Synchronization & Execution History API implementation plan
 
-**Status** — Contract review in progress. B1.1 complete. B1.2 is next.
+**Status** — B1 contract review complete. B2.1 is next.
 
 This plan follows the [completed simplification](ASYNC_EXECUTION_SIMPLIFICATION_PLAN.md).
 Read the [design](ASYNC_TASK_SYNCHRONIZATION_DESIGN.md) first. Work through the 17 steps in order.
@@ -16,9 +16,12 @@ under the contributor's control. Use controlled workers and bounded waits for co
   and [exception declarations](ASYNC_TASK_SYNCHRONIZATION_DESIGN.md#wait-failures-in-kotlin-and-java).
   Verification on JDK 25 passed all 89 existing async tests. These cover current behavior.
   B2 and B3 will test the new wait semantics and public overloads.
-- [ ] B1.2. Confirm scope eligibility, empty history, teardown access and the snapshot consistency
+- [x] B1.2. Confirm scope eligibility, empty history, teardown access and the snapshot consistency
   guarantee. Review the five public states, cancellation flag, worker identity and scope-local IDs.
   Keep dedicated count assertions outside this delivery.
+  See the [history contract](ASYNC_TASK_SYNCHRONIZATION_DESIGN.md#execution-history).
+  All 89 existing async tests passed on JDK 25. B4 and B5 will exercise the public model and
+  snapshot guarantees once implemented.
 
 ## B2. Separate waiting from finalization
 
