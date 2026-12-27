@@ -5,6 +5,8 @@ import org.fit4j.annotation.FIT
 import org.fit4j.annotation.FixtureForFIT
 import org.fit4j.annotation.IT
 import org.fit4j.async.AsyncProbe
+import org.fit4j.async.AsyncTaskInfo
+import org.fit4j.async.AsyncTaskState
 import org.fit4j.async.AsyncTestSupport
 import org.fit4j.async.EnableFit4jAsync
 import org.fit4j.kafka.KafkaMessageTracker
@@ -28,6 +30,9 @@ class StableApiKotlinCompilationFixture {
         tracker.getMessagesPublishedAt("events")
         postgres.builder
     }
+
+    fun completedWorker(task: AsyncTaskInfo): String? =
+        if (task.state == AsyncTaskState.COMPLETED && !task.cancellationRequested) task.worker?.name else null
 
     fun verifyAsync(async: AsyncTestSupport, invoke: () -> CompletableFuture<String>): String =
         async.probe<String>().verifyFuture { invoke() }.result

@@ -5,6 +5,8 @@ import org.fit4j.annotation.FIT;
 import org.fit4j.annotation.FixtureForFIT;
 import org.fit4j.annotation.IT;
 import org.fit4j.async.AsyncProbe;
+import org.fit4j.async.AsyncTaskInfo;
+import org.fit4j.async.AsyncTaskState;
 import org.fit4j.async.AsyncTestSupport;
 import org.fit4j.async.EnableFit4jAsync;
 import org.fit4j.kafka.KafkaMessageTracker;
@@ -30,6 +32,12 @@ class StableApiJavaCompilationFixture {
         Fit4J.http(http -> http.path("/health").respond(response -> response.status(200)));
         tracker.getMessagesPublishedAt("events");
         postgres.getBuilder();
+    }
+
+    boolean isRejectedSubmission(AsyncTaskInfo task, long id, String executor) {
+        return task.getId() == id && task.getExecutorName().equals(executor)
+                && task.getState() == AsyncTaskState.REJECTED
+                && task.getWorker() == null && !task.getCancellationRequested();
     }
 
     void configureWorker(AsyncTestSupport async, ThreadPoolTaskExecutor worker) {

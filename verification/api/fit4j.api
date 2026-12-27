@@ -39,6 +39,25 @@ public abstract interface class org/fit4j/async/AsyncProbe {
 	public abstract fun verifyFuture (Ljava/util/concurrent/Callable;)Lorg/fit4j/async/AsyncExecution;
 }
 
+public final class org/fit4j/async/AsyncTaskInfo {
+	public final fun getCancellationRequested ()Z
+	public final fun getExecutorName ()Ljava/lang/String;
+	public final fun getId ()J
+	public final fun getState ()Lorg/fit4j/async/AsyncTaskState;
+	public final fun getWorker ()Lorg/fit4j/async/AsyncThreadInfo;
+}
+
+public final class org/fit4j/async/AsyncTaskState : java/lang/Enum {
+	public static final field CANCELLED Lorg/fit4j/async/AsyncTaskState;
+	public static final field COMPLETED Lorg/fit4j/async/AsyncTaskState;
+	public static final field REJECTED Lorg/fit4j/async/AsyncTaskState;
+	public static final field RUNNING Lorg/fit4j/async/AsyncTaskState;
+	public static final field WAITING Lorg/fit4j/async/AsyncTaskState;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lorg/fit4j/async/AsyncTaskState;
+	public static fun values ()[Lorg/fit4j/async/AsyncTaskState;
+}
+
 public abstract interface class org/fit4j/async/AsyncTestSupport {
 	public abstract fun awaitCompletion ()V
 	public abstract fun awaitCompletion (Ljava/time/Duration;)V

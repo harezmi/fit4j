@@ -34,9 +34,11 @@ compatibility contract. See the [usage guide](USER_GUIDE.md#testing-async-execut
 | `AsyncExecution<T>` | Read-only `result`, `caller`, `worker` |
 | `AsyncFailure` | Read-only `cause`, `caller`, `worker` |
 | `AsyncThreadInfo` | Read-only `id`, `name` |
+| `AsyncTaskState` | `WAITING`, `RUNNING`, `COMPLETED`, `CANCELLED`, `REJECTED` |
+| `AsyncTaskInfo` | Read-only `id`, `executorName`, `state`, nullable `worker` and `cancellationRequested` |
 
 FIT4J supplies the support and probe interfaces for callers. They carry no extension SPI guarantee.
-Task records, state transitions and history access remain internal.
+The public task model is available. Live task records and submission methods remain internal. History access is pending.
 
 ## Stable extension SPI
 

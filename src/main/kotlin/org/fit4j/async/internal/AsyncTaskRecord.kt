@@ -1,5 +1,6 @@
 package org.fit4j.async.internal
 
+import org.fit4j.async.AsyncTaskState
 import java.time.Duration
 import java.util.concurrent.CancellationException
 import java.util.concurrent.CompletableFuture
@@ -9,7 +10,14 @@ import java.util.concurrent.TimeUnit.NANOSECONDS
 
 /** One submission attempt, owned by the submitting execution state. */
 internal class AsyncTaskRecord(val executorName: String, val submissionMethod: String) {
-    enum class State { SUBMITTING, QUEUED, RUNNING, COMPLETED, CANCELLED, REJECTED }
+    enum class State(val publicState: AsyncTaskState) {
+        SUBMITTING(AsyncTaskState.WAITING),
+        QUEUED(AsyncTaskState.WAITING),
+        RUNNING(AsyncTaskState.RUNNING),
+        COMPLETED(AsyncTaskState.COMPLETED),
+        CANCELLED(AsyncTaskState.CANCELLED),
+        REJECTED(AsyncTaskState.REJECTED),
+    }
 
     private val submittedAt = System.nanoTime()
     private var workerName: String? = null
