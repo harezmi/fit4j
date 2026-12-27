@@ -1,6 +1,6 @@
 # Async Task Synchronization & Execution History API implementation plan
 
-**Status** — B2.2 complete. B2.3 is next.
+**Status** — B2 complete. B3.1 is next.
 
 This plan follows the [completed simplification](ASYNC_EXECUTION_SIMPLIFICATION_PLAN.md).
 Read the [design](ASYNC_TASK_SYNCHRONIZATION_DESIGN.md) first. Work through the 17 steps in order.
@@ -35,9 +35,12 @@ under the contributor's control. Use controlled workers and bounded waits for co
   Two new AsyncTaskTrackingFIT tests cover a child registered during an explicit wait and a new
   submission after a successful wait. All 91 async tests passed on JDK 25, including the existing
   finalization and verification checks.
-- [ ] B2.3. Verify physical exit after running cancellation, queued cancellation, rejection, worker failure,
+- [x] B2.3. Verify physical exit after running cancellation, queued cancellation, rejection, worker failure,
   interrupted waiting and timeout followed by recovery. Confirm that only finalization closes registration.
   Retain [lifecycle coverage](../../../src/test/kotlin/org/fit4j/async/AsyncFinalizationFIT.kt).
+  AsyncTaskTrackingFIT now verifies explicit waits across cancellation, rejection and worker failure.
+  Both timeout and interruption allow new submissions and a successful retry. All 92 async tests
+  passed on JDK 25, including AsyncFinalizationFIT.
 
 ## B3. Expose explicit waits
 

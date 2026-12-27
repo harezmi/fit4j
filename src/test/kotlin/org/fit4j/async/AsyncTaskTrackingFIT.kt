@@ -46,7 +46,8 @@ internal class AsyncTaskTrackingFIT @Autowired constructor(
     @param:Qualifier("fixtureWorker") private val worker: ThreadPoolTaskExecutor,
     @param:Qualifier("taskExecutor") private val unselected: ThreadPoolTaskExecutor,
 ) {
-    private val tasks get() = checkNotNull(Fit4jTestExecutionRegistry.currentState()).asyncTracker.tasks
+    private val tracker get() = checkNotNull(Fit4jTestExecutionRegistry.currentState()).asyncTracker
+    private val tasks get() = tracker.tasks
 
     @Test
     fun `both shells should record one submission each on the selected executor`() {
@@ -110,6 +111,7 @@ internal class AsyncTaskTrackingFIT @Autowired constructor(
             release.countDown()
             busy.get(5, SECONDS)
         }
+        tracker.awaitCompletion(Duration.ofSeconds(5))
         worker.submit(Runnable {}).get(5, SECONDS)
         assertEquals(1L, executed.count)
     }
@@ -131,11 +133,11 @@ internal class AsyncTaskTrackingFIT @Autowired constructor(
                 assertTrue(future.isCancelled)
                 assertTrue(record.cancellationRequested)
                 assertEquals(State.RUNNING, record.state)
+                assertThrows<TimeoutException> { tracker.awaitCompletion(Duration.ofMillis(50)) }
             } finally {
                 release.countDown()
-                // A subsequent task on the single worker proves the cancelled body has exited.
-                worker.submit(Runnable {}).get(5, SECONDS)
             }
+            tracker.awaitCompletion(Duration.ofSeconds(5))
             assertEquals(State.COMPLETED, record.state)
             assertTrue(record.cancellationRequested)
         }
@@ -184,6 +186,7 @@ internal class AsyncTaskTrackingFIT @Autowired constructor(
             assertEquals(State.REJECTED, tasks.last().state)
             assertEquals(queued.size + 1, tasks.count { it.isPending })
             release.countDown()
+            tracker.awaitCompletion(Duration.ofSeconds(5))
             queued.forEach { it.get(5, SECONDS) }
         } finally {
             release.countDown()
@@ -195,6 +198,7 @@ internal class AsyncTaskTrackingFIT @Autowired constructor(
     fun `worker failure should complete the record and preserve the original cause`() {
         val failure = IllegalStateException("processing failed")
         val future = worker.submitCompletable(Callable<String> { throw failure })
+        tracker.awaitCompletion(Duration.ofSeconds(5))
         assertSame(failure, assertThrows<ExecutionException> { future.get(5, SECONDS) }.cause)
         assertEquals(State.COMPLETED, tasks.single().state)
         assertFalse(tasks.single().cancellationRequested)
@@ -242,7 +246,6 @@ internal class AsyncTaskTrackingFIT @Autowired constructor(
 
     @Test
     fun `explicit wait should include a child submitted while waiting for its parent`() {
-        val tracker = checkNotNull(Fit4jTestExecutionRegistry.currentState()).asyncTracker
         val allowSubmission = CountDownLatch(1)
         val childStarted = CountDownLatch(1)
         val releaseChild = CountDownLatch(1)
@@ -254,7 +257,8 @@ internal class AsyncTaskTrackingFIT @Autowired constructor(
                 "sent"
             })
         })
-        val completion = FutureTask { tracker.awaitCompletion(Duration.ofSeconds(10)) }
+        val currentTracker = tracker
+        val completion = FutureTask { currentTracker.awaitCompletion(Duration.ofSeconds(10)) }
         val waiter = Thread(completion)
         try {
             waiter.start()
@@ -279,7 +283,6 @@ internal class AsyncTaskTrackingFIT @Autowired constructor(
 
     @Test
     fun `a second explicit wait should include work submitted after the first wait returned`() {
-        val tracker = checkNotNull(Fit4jTestExecutionRegistry.currentState()).asyncTracker
         worker.execute {}
         tracker.awaitCompletion(Duration.ofSeconds(5))
 
@@ -294,12 +297,14 @@ internal class AsyncTaskTrackingFIT @Autowired constructor(
         } finally {
             release.countDown()
         }
+        val followUp = worker.submit(Callable { "confirmed" })
+        tracker.awaitCompletion(Duration.ofSeconds(5))
         assertEquals("sent", second.get(5, SECONDS))
+        assertEquals("confirmed", followUp.get(5, SECONDS))
     }
 
     @Test
     fun `should wait for child tasks submitted while finalization is in progress`() {
-        val tracker = checkNotNull(Fit4jTestExecutionRegistry.currentState()).asyncTracker
         val allowSubmission = CountDownLatch(1)
         val childStarted = CountDownLatch(1)
         val releaseChild = CountDownLatch(1)
@@ -340,6 +345,29 @@ internal class AsyncTaskTrackingFIT @Autowired constructor(
 
         assertTrue(failure.message.orEmpty().contains("registration has closed"))
         assertEquals(State.COMPLETED, tasks.single().state)
+    }
+
+    @Test
+    fun `interrupted explicit wait should restore the interrupt flag and allow new work and retry`() {
+        val release = CountDownLatch(1)
+        val first = worker.submit(Callable {
+            check(release.await(10, SECONDS))
+            "sent"
+        })
+        try {
+            Thread.currentThread().interrupt()
+            assertThrows<InterruptedException> { tracker.awaitCompletion(Duration.ofSeconds(5)) }
+            assertTrue(Thread.interrupted())
+            assertFalse(first.isDone)
+        } finally {
+            Thread.interrupted()
+            release.countDown()
+        }
+
+        val second = worker.submit(Callable { "confirmed" })
+        tracker.awaitCompletion(Duration.ofSeconds(5))
+        assertEquals("sent", first.get(5, SECONDS))
+        assertEquals("confirmed", second.get(5, SECONDS))
     }
 
     @Test
