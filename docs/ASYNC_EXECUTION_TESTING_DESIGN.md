@@ -384,7 +384,7 @@ The default ten-second wait budget is shared across submissions. It must be posi
 
 A timeout or interruption closes registration without cancelling application work. On interruption the tracker restores the waiting thread’s interrupt flag before propagating the exception. Failed-call verification still runs. Subsequent failures are suppressed on the first failure. Scope and database cleanup cannot prevent external effects from work that outlives a timeout. Section 9 describes the pending-task report.
 
-[AsyncFinalizationFIT](../src/test/kotlin/org/fit4j/async/AsyncFinalizationFIT.kt) releases a parent task only after the test method returns. The parent submits a child to the same single-worker pool. The child writes an H2 row in the originating scope after its parent exits. The test verifies the following order with the standard `@FIT` extension registration.
+[AsyncFinalizationFIT](../src/test/kotlin/org/fit4j/async/AsyncFinalizationFIT.kt) releases a parent task only after the test method returns. The parent submits a child to the same single-worker pool. The child writes an H2 row in the originating scope after its parent exits. The test checks the execution ID and database rows at lifecycle boundaries. [AsyncTaskTrackingFIT](../src/test/kotlin/org/fit4j/async/AsyncTaskTrackingFIT.kt) covers task transitions separately.
 
 ```mermaid
 flowchart TD

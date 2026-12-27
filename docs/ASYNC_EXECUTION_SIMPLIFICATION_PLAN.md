@@ -52,8 +52,9 @@ For evaluation steps, retaining the existing code is a valid outcome when the al
 
 - [x] A5.1. Simplify finalization control flow. Verify exactly-once failed-call checks, setup failure
   fallback, primary failure preservation and completion before user teardown, scope disposal and database cleanup.
-- [ ] A5.2. Remove duplicated state assertions across integration tests. Review the execution state's
+- [x] A5.2. Remove duplicated state assertions across integration tests. Review the execution state's
   history accessor. Retain focused coverage of the transitions needed by future history snapshots.
+  Removed the test-only forwarding property from the execution state. Tests that inspect records use the tracker directly.
 
 ## A6. Documentation and regression
 

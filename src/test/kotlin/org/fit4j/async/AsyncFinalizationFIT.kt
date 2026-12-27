@@ -7,7 +7,6 @@ import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
-import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.extension.AfterTestExecutionCallback
@@ -31,7 +30,6 @@ internal class AsyncFinalizationFIT @Autowired constructor(
 ) {
     private val testReturned = CountDownLatch(1)
     private var workerScope: String? = null
-    private var disposedAfterCompletion = false
     private var rowsAtDisposal: Int? = null
 
     // JUnit runs this instance callback before the class-level fit4j callback.
@@ -42,10 +40,8 @@ internal class AsyncFinalizationFIT @Autowired constructor(
     @Test
     fun `nested work submitted after test return should finish before scope and database cleanup`() {
         jdbc.execute("CREATE TABLE async_finalization (id BIGINT PRIMARY KEY)")
-        val state = checkNotNull(Fit4jTestExecutionRegistry.currentState())
         scope.registerDestructionCallback("payment") {
             rowsAtDisposal = countPayments()
-            disposedAfterCompletion = state.asyncTasks.none { it.isPending } && workerScope == state.id
         }
 
         worker.execute {
@@ -56,14 +52,11 @@ internal class AsyncFinalizationFIT @Autowired constructor(
                 jdbc.update("INSERT INTO async_finalization VALUES (42)")
             }
         }
-        assertTrue(state.asyncTasks.single().isPending)
     }
 
     @AfterEach
     fun verifyBeforeCleanup() {
         val state = checkNotNull(Fit4jTestExecutionRegistry.currentState())
-        assertEquals(2, state.asyncTasks.size)
-        assertTrue(state.asyncTasks.none { it.isPending })
         assertEquals(state.id, workerScope)
         assertEquals(1, countPayments())
     }
@@ -72,7 +65,6 @@ internal class AsyncFinalizationFIT @Autowired constructor(
     fun verifyAfterCleanup() {
         try {
             assertNull(Fit4jTestExecutionRegistry.currentState())
-            assertTrue(disposedAfterCompletion)
             assertEquals(1, rowsAtDisposal)
             assertEquals(0, countPayments())
         } finally {

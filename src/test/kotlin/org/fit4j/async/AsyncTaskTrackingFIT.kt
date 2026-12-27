@@ -44,14 +44,13 @@ internal class AsyncTaskTrackingFIT @Autowired constructor(
     @param:Qualifier("fixtureWorker") private val worker: ThreadPoolTaskExecutor,
     @param:Qualifier("taskExecutor") private val unselected: ThreadPoolTaskExecutor,
 ) {
-    private val tasks get() = checkNotNull(Fit4jTestExecutionRegistry.currentState()).asyncTasks
+    private val tasks get() = checkNotNull(Fit4jTestExecutionRegistry.currentState()).asyncTracker.tasks
 
     @Test
     fun `both shells should record one submission each on the selected executor`() {
         assertEquals("processed 42", annotated.submit(42).get(5, SECONDS))
         assertEquals("processed 73", programmatic.submit(73).get(5, SECONDS))
 
-        assertTrue(tasks.all { it.state == State.COMPLETED })
         assertEquals(listOf("fixtureWorker", "fixtureWorker"), tasks.map { it.executorName })
         assertEquals(listOf("submitCompletable", "submitCompletable"), tasks.map { it.submissionMethod })
     }
@@ -68,7 +67,7 @@ internal class AsyncTaskTrackingFIT @Autowired constructor(
             val runnable = worker.submitCompletable(Runnable {})
             assertEquals(listOf("submit", "execute", "submit", "submitCompletable", "submitCompletable"),
                 tasks.map { it.submissionMethod })
-            assertTrue(tasks.drop(1).all { it.state == State.QUEUED && it.isPending })
+            assertTrue(tasks.drop(1).all { it.state == State.QUEUED })
             release.countDown()
             assertTrue(executed.await(5, SECONDS))
             submitted.get(5, SECONDS)
@@ -105,7 +104,6 @@ internal class AsyncTaskTrackingFIT @Autowired constructor(
             )
             queued.forEach { assertTrue(it.cancel(false)) }
             assertEquals(listOf(State.CANCELLED, State.CANCELLED), tasks.drop(1).map { it.state })
-            assertTrue(tasks.drop(1).none { it.isPending })
         } finally {
             release.countDown()
             busy.get(5, SECONDS)
@@ -131,7 +129,6 @@ internal class AsyncTaskTrackingFIT @Autowired constructor(
                 assertTrue(future.isCancelled)
                 assertTrue(record.cancellationRequested)
                 assertEquals(State.RUNNING, record.state)
-                assertTrue(record.isPending)
             } finally {
                 release.countDown()
                 // A subsequent task on the single worker proves the cancelled body has exited.
@@ -139,7 +136,6 @@ internal class AsyncTaskTrackingFIT @Autowired constructor(
             }
             assertEquals(State.COMPLETED, record.state)
             assertTrue(record.cancellationRequested)
-            assertFalse(record.isPending)
         }
     }
 

@@ -115,7 +115,7 @@ internal class AsyncActivationTest {
                                 if (name == "prototype") worker.destroy()
                             }
                         }
-                        assertEquals(listOf("first", "second"), scope.asyncTasks.map { it.executorName })
+                        assertEquals(listOf("first", "second"), scope.asyncTracker.tasks.map { it.executorName })
                     } finally {
                         Fit4jTestExecutionRegistry.endExecutionScope()
                     }
@@ -199,7 +199,7 @@ internal class AsyncActivationTest {
                     val scope = checkNotNull(Fit4jTestExecutionRegistry.currentState())
                     val result = worker.submitCompletable(Callable { Fit4jTestExecutionRegistry.currentState() })
                     assertSame(scope, result.get(5, SECONDS))
-                    assertTrue(scope.asyncTasks.isEmpty())
+                    assertTrue(scope.asyncTracker.tasks.isEmpty())
                 } finally {
                     Fit4jTestExecutionRegistry.endExecutionScope()
                 }
@@ -231,9 +231,8 @@ internal class AsyncActivationTest {
                     assertFalse(completable.isDone)
                     assertEquals(
                         listOf(State.COMPLETED, State.REJECTED, State.REJECTED, State.REJECTED),
-                        scope.asyncTasks.map { it.state },
+                        scope.asyncTracker.tasks.map { it.state },
                     )
-                    assertTrue(scope.asyncTasks.none { it.isPending })
                 } finally {
                     Fit4jTestExecutionRegistry.endExecutionScope()
                 }
@@ -274,7 +273,7 @@ internal class AsyncActivationTest {
 
                 assertEquals(
                     listOf(State.COMPLETED, State.REJECTED, State.COMPLETED),
-                    scope.asyncTasks.map { it.state },
+                    scope.asyncTracker.tasks.map { it.state },
                 )
             } finally {
                 Fit4jTestExecutionRegistry.endExecutionScope()

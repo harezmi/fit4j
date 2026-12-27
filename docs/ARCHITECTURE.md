@@ -52,7 +52,7 @@ See the [probe examples](USER_GUIDE.md#verify-a-future-returning-shell) for the 
 
 [AsyncExecutorPostProcessor](../src/main/kotlin/org/fit4j/async/internal/AsyncExecutorPostProcessor.kt)
 instruments selected Spring executors. [AsyncTaskTracker](../src/main/kotlin/org/fit4j/async/internal/AsyncTaskTracker.kt)
-accounts for work at submission, including [nested tasks](../src/test/kotlin/org/fit4j/async/AsyncFinalizationFIT.kt#L43).
+accounts for work at submission, including [nested tasks](../src/test/kotlin/org/fit4j/async/AsyncFinalizationFIT.kt#L41).
 This lifecycle also applies to tasks submitted without a probe.
 
 ```mermaid

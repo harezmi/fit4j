@@ -19,5 +19,4 @@ class Fit4jExecutionState(
 ) {
     internal var asyncAwaitTimeout: Duration? = null
     internal val asyncTracker by lazy { AsyncTaskTracker(id) }
-    internal val asyncTasks get() = asyncTracker.tasks
 }

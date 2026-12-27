@@ -57,7 +57,6 @@ internal class AsyncContextFIT @Autowired constructor(
         val result = selected.submitCompletable(Callable { Fit4jTestExecutionRegistry.currentState() })
 
         assertSame(scope, result.get(5, SECONDS))
-        assertEquals(State.COMPLETED, scope.asyncTasks.single().state)
     }
 
     @Test
@@ -154,7 +153,7 @@ internal class AsyncContextFIT @Autowired constructor(
             MDC.putCloseable("requestId", "caller-request").use {
                 val thrown = assertThrows(IllegalStateException::class.java) {
                     selected.execute {
-                        assertEquals(State.RUNNING, scope.asyncTasks.last().state)
+                        assertEquals(State.RUNNING, scope.asyncTracker.tasks.last().state)
                         assertSame(caller, Thread.currentThread())
                         assertSame(scope, Fit4jTestExecutionRegistry.currentState())
                         assertEquals("caller-request", MDC.get("requestId"))
@@ -164,10 +163,10 @@ internal class AsyncContextFIT @Autowired constructor(
                     }
                 }
                 assertSame(failure, thrown)
-                assertEquals(listOf(State.RUNNING, State.QUEUED, State.COMPLETED), scope.asyncTasks.map { it.state })
+                assertEquals(State.COMPLETED, scope.asyncTracker.tasks.last().state)
                 val inline = selected.submitCompletable(Callable { Thread.currentThread() })
                 assertSame(caller, inline.get(5, SECONDS))
-                assertEquals(State.COMPLETED, scope.asyncTasks.last().state)
+                assertEquals(State.COMPLETED, scope.asyncTracker.tasks.last().state)
                 assertSame(scope, Fit4jTestExecutionRegistry.currentState())
                 assertEquals("caller-request", MDC.get("requestId"))
             }
@@ -196,7 +195,7 @@ internal class AsyncContextFIT @Autowired constructor(
         // Bypass the proxy to inspect the same single worker without installing another ID.
         val restored = selected.threadPoolExecutor.submit(Callable { Fit4jTestExecutionRegistry.currentExecutionId() })
         assertNull(restored.get(5, SECONDS))
-        assertTrue(scope.asyncTasks.isEmpty())
+        assertTrue(scope.asyncTracker.tasks.isEmpty())
     }
 
     @TestConfiguration(proxyBeanMethods = false)
