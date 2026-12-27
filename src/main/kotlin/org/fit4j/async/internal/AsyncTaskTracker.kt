@@ -25,11 +25,7 @@ internal class AsyncTaskTracker(private val executionId: String) {
     }
 
     private fun timeoutFailure(timeout: Duration): TimeoutException {
-        val snapshot = synchronized(this) {
-            closed = true
-            records.toList()
-        }
-        val pending = snapshot.mapIndexedNotNull { index, record -> record.pendingDescription(index + 1) }
+        val pending = tasks.mapIndexedNotNull { index, record -> record.pendingDescription(index + 1) }
         return TimeoutException(buildString {
             append("Async tasks did not complete within $timeout. Execution ID: $executionId.")
             if (pending.isEmpty()) {
@@ -41,28 +37,34 @@ internal class AsyncTaskTracker(private val executionId: String) {
         })
     }
 
-    fun awaitCompletion(timeout: Duration) {
-        val deadlineNanos = System.nanoTime() + timeout.toNanos()
-        var index = 0
+    fun awaitCompletion(timeout: Duration) = awaitCompletion(timeout, closeRegistration = false)
+
+    fun awaitCompletionAndClose(timeout: Duration) = awaitCompletion(timeout, closeRegistration = true)
+
+    private fun awaitCompletion(timeout: Duration, closeRegistration: Boolean) {
         try {
+            val deadlineNanos = System.nanoTime() + timeout.toNanos()
+            var index = 0
             while (true) {
                 val record = synchronized(this) {
                     // A running parent can submit children while the test is waiting.
                     if (index == records.size) {
-                        closed = true
+                        if (closeRegistration) closed = true
                         return
                     }
                     records[index++]
                 }
                 val remaining = deadlineNanos - System.nanoTime()
                 if (!record.awaitCompletion(remaining)) {
-                    throw timeoutFailure(timeout)
+                    break
                 }
             }
-        } catch (failure: Throwable) {
-            synchronized(this) { closed = true }
-            if (failure is InterruptedException) Thread.currentThread().interrupt()
+        } catch (failure: InterruptedException) {
+            Thread.currentThread().interrupt()
             throw failure
+        } finally {
+            if (closeRegistration) synchronized(this) { closed = true }
         }
+        throw timeoutFailure(timeout)
     }
 }

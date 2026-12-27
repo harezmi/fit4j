@@ -260,7 +260,7 @@ internal class AsyncTaskTrackingFIT @Autowired constructor(
             assertTrue(childStarted.await(5, SECONDS))
 
             // Only the child is outstanding. Returning normally would mean it was skipped.
-            val timeout = assertThrows<TimeoutException> { tracker.awaitCompletion(Duration.ofMillis(50)) }
+            val timeout = assertThrows<TimeoutException> { tracker.awaitCompletionAndClose(Duration.ofMillis(50)) }
             assertTrue(timeout.message.orEmpty().contains("Task #2:"))
             assertEquals(listOf(State.COMPLETED, State.RUNNING), tasks.map { it.state })
 

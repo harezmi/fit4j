@@ -71,7 +71,7 @@ class Fit4JTestExtension : BeforeEachCallback, AfterEachCallback,
                 if (failure == null) failure = ex else failure?.addSuppressed(ex)
             }
         }
-        attempt { state.asyncTracker.awaitCompletion(timeout) }
+        attempt { state.asyncTracker.awaitCompletionAndClose(timeout) }
         attempt { verifyFailedCalls(state.failedCalls) }
         if (primary == null) failure?.let { throw it }
     }

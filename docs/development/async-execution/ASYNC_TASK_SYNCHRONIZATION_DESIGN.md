@@ -1,6 +1,6 @@
 # Async Task Synchronization & Execution History API
 
-**Status** — Wait and history contracts reviewed in B1. Implementation pending. The signatures and examples below describe future behavior.
+**Status** — Wait and history contracts reviewed in B1. Internal waiting implemented in B2.1. Public API pending. The signatures and examples below describe future behavior.
 See the [implementation plan](ASYNC_TASK_SYNCHRONIZATION_PLAN.md) and the
 [current API inventory](../../API_SURFACE.md#async-execution-testing).
 
@@ -105,8 +105,9 @@ declaration. An uncaught exception fails the test in either language.
 Neither failure closes registration, cancels work, clears records or consumes verification failures.
 A later submission can still register. A retry or automatic finalization gets a fresh budget.
 Only finalization closes registration, including on failure, and retains its primary failure rules.
-The current tracker closes even when collecting timeout diagnostics. B2 must separate that side
-effect from explicit waiting before either overload is exposed.
+The internal tracker shares one wait loop between `awaitCompletion` and `awaitCompletionAndClose`.
+Only the latter closes registration, atomically with the final empty check on success and before
+collecting diagnostics on timeout. Diagnostic collection itself only reads records.
 
 ## Execution history
 
