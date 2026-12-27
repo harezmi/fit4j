@@ -136,6 +136,8 @@ Review OSV findings for the candidate using the [supply-chain verification proce
 
 ## Documentation
 
+See the [development notes](docs/development/README.md) for feature decisions and implementation plans.
+
 - Update README.md if you add new features
 - Add Javadoc/KDoc for public APIs
 - Update examples if behavior changes

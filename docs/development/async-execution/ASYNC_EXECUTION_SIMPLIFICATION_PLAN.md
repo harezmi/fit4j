@@ -1,5 +1,7 @@
 # Async execution simplification
 
+**Status** — In progress.
+
 This 16-step plan follows the [original implementation](ASYNC_EXECUTION_TESTING_DESIGN.md).
 Keep the probe API usable from Kotlin and Java. Retain per-execution submission history for the
 [task assertions work](ASYNC_TASK_ASSERTIONS_DESIGN.md). Add no new public types in this phase.
@@ -12,7 +14,7 @@ For evaluation steps, retaining the existing code is a valid outcome when the al
 - [x] A1.1. Limit automatic tracking and rejection policy adaptation to async-enabled FIT contexts.
   In an IT, keep probes, discovery, the original rejection handler and execution ID propagation even
   with tracking explicitly requested. Verify discard and caller-runs policies, disabled FIT tracking
-  and manually opened scopes in [AsyncActivationTest](../src/test/kotlin/org/fit4j/async/AsyncActivationTest.kt).
+  and manually opened scopes in [AsyncActivationTest](../../../src/test/kotlin/org/fit4j/async/AsyncActivationTest.kt).
   A manual scope inherits its Spring context's tracking setting. Only the FIT extension finalizes automatically.
 - [x] A1.2. Remove the extension's direct lookup of the executor post-processor. Share the effective
   tracking setting and timeout without adding a lifecycle service. Verify disabled and custom support.
@@ -58,7 +60,7 @@ For evaluation steps, retaining the existing code is a valid outcome when the al
 
 ## A6. Documentation and regression
 
-- [ ] A6.1. Reconcile the design, architecture, user guide, compatibility contract and API inventory.
+- [x] A6.1. Reconcile the design, architecture, user guide, compatibility contract and API inventory.
   Describe IT and FIT differences, history lifetime and rejection policy requirements.
 - [ ] A6.2. Run the full test suite, API checks, examples, external consumers and Gradle check.
   Verify Java 17 and 25 and runtime dependency isolation before starting phase B.

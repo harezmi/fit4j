@@ -359,7 +359,7 @@ tests:
 
 # Testing async execution
 
-Available from FIT4J 1.1. Add `org.fit4j.async.EnableFit4jAsync` to an `@IT` or `@FIT` class, or set `fit4j.async.enabled=true` in its test configuration. Async support is off by default. Your application still supplies its executors and enables Spring `@Async` where needed.
+Included in the FIT4J 1.1 development build. Add `org.fit4j.async.EnableFit4jAsync` to an `@IT` or `@FIT` class, or set `fit4j.async.enabled=true` in its test configuration. Async support is off by default. Your application still supplies its executors and enables Spring `@Async` where needed.
 
 | What do you want to verify? | How to test it |
 |---|---|
@@ -367,6 +367,15 @@ Available from FIT4J 1.1. Add `org.fit4j.async.EnableFit4jAsync` to an `@IT` or 
 | The Execution Shell returns while the core is still working | Use the real Spring proxy or programmatic shell with a fake or mocked core and an `AsyncProbe`. |
 | A real worker can use HTTP or gRPC stubs | Use `@FIT` with a selected worker and the real core. Assert the response or interaction. |
 | Background work finishes before FIT cleanup | Leave tracking enabled. Use a separate assertion for the business effect. |
+
+Choose `@IT` for a focused shell test like the [payment notification example](../examples/example-async/README.md).
+Use `@FIT` when you need per-test stubs or automatic waiting before cleanup.
+
+| Async-enabled context | Selected workers | Automatic wait | Rejection handler |
+|---|---|---|---|
+| `@IT` | Propagate an available execution ID | Never, even with tracking requested | Original |
+| `@FIT` with default settings | Propagate the ID and track submissions | Before failed-call verification | Standard JDK `AbortPolicy` or `CallerRunsPolicy` |
+| `@FIT` with `fit4j.async.tracking.enabled=false` | Propagate the ID only | None | Original |
 
 ## Verify a future-returning shell
 
@@ -447,11 +456,13 @@ Automatic integration covers `execute`, `submit` and `submitCompletable` through
 
 ## Wait for tracked work before cleanup
 
-In a tracked `@FIT`, FIT4J waits after the test method returns, before failed-call verification, user `@AfterEach`, scope disposal and database cleanup. The wait includes [children submitted by active tasks](../src/test/kotlin/org/fit4j/async/AsyncFinalizationFIT.kt#L41). Submit work before finalization closes registration. An `@IT` provides probes and propagates an available execution ID. It leaves rejection handlers untouched and skips task tracking and finalization even if `fit4j.async.tracking.enabled=true`.
+In a tracked `@FIT`, FIT4J waits after the test method returns, before failed-call verification, user `@AfterEach`, scope disposal and database cleanup. The wait includes [children submitted by active tasks](../src/test/kotlin/org/fit4j/async/AsyncFinalizationFIT.kt#L41). Submit work before finalization closes registration.
+
+FIT4J keeps an internal record of each tracked submission until the execution scope closes. A new test starts with an empty history even if it reuses the same worker. Waiting covers the task body, including its cleanup. Assert business success separately. A downstream future continuation is only tracked if submitted separately through a selected executor.
 
 If you need an effect **inside the test method**, wait for the relevant future or observable result before asserting it. The cleanup wait happens later. Cancelling a running future leaves the task pending until its body exits. A timeout reports [outstanding tasks](../src/test/kotlin/org/fit4j/async/AsyncTaskTimeoutFIT.kt#L41) and leaves application work running. If the test already failed, inspect its [suppressed exceptions](../src/test/kotlin/org/fit4j/async/AsyncTaskTimeoutFIT.kt#L91).
 
-Tracking supports the standard JDK `AbortPolicy` and `CallerRunsPolicy`. With a full pool, caller-runs execution can complete inline and fail a probe's thread check. During shutdown, the policy can silently discard work and leave its future incomplete. FIT4J records that rejection. Use bounded waits on application futures. For discard or custom policies, narrow the selection or set `fit4j.async.tracking.enabled=false` to keep propagation without tracking.
+Tracked executors must use the standard JDK `AbortPolicy` or `CallerRunsPolicy`. Other handlers, including subclasses, fail validation when the executor initializes. With a full pool, caller-runs execution can complete inline and fail a probe's thread check. During shutdown, the policy can silently discard work and leave its future incomplete. FIT4J records that rejection. Use bounded waits on application futures. For discard or custom policies, narrow the selection or set `fit4j.async.tracking.enabled=false` to keep propagation without tracking.
 
 | Symptom | What to check |
 |---|---|
@@ -1877,7 +1888,7 @@ The FIT4J library exposes and uses various configuration properties starting wit
 | `fit4j.async.timeout` | Duration | `5s` | Shared budget for caller return, core entry and future completion. Override with `probe(Duration)`. |
 | `fit4j.async.probe-release-timeout` | Duration | `15s` | Safety limit for a held worker. The effective limit is at least the probe timeout plus one second. |
 | `fit4j.async.tracking.enabled` | Boolean | `true` | Applies only to selected executors in an async-enabled FIT. Disabling tracking preserves execution ID propagation. |
-| `fit4j.async.tracking.await-timeout` | Duration | `10s` | Shared wait budget for all pending tasks during FIT finalization. |
+| `fit4j.async.tracking.await-timeout` | Duration | `10s` | Shared wait budget for pending tasks. Ignored when tracking is inactive. |
 | **MockWebServer Properties**                                   |
 | `fit4j.mockWebServer.host`                                     | String | *Auto-set* | Hostname of the MockWebServer instance. Set automatically when HTTP mocking is enabled. |
 | `fit4j.mockWebServer.port`                                     | Integer | *Auto-set* | Port number of the MockWebServer instance. Set automatically when HTTP mocking is enabled. |
@@ -2025,6 +2036,8 @@ written with those annotations. Here is a more detailed table that lists availab
 | Declarative Test Container support is enabled if @Testcontainers annotation is used in test class                                                                                                                                                                   | Yes              | Yes             | Yes                                                            |
 | `DatabaseTestSupport` bean (H2/MySQL/PostgreSQL) when a `DataSource` is present                                                                                                                                                                                      | Yes              | Yes             | Yes                                                            |
 | Automatic post-test DB cleanup (`fit4j.dbcleanup.enabled`; default off for `@IT`, on for `@FIT`)                                                                                                                                                                     | No (default)     | Yes (default)   | Yes (default)                                                  |
+| [Async probes and execution ID propagation](#testing-async-execution) when async support is enabled | Yes | Yes | Yes |
+| Automatic task tracking and finalization for selected executors when async support is enabled | No | Yes by default | Yes by default |
 | gRPC & HTTP request-response training and call tracking capability is enabled                                                                                                                                                                                       | No               | Yes             | Yes                                                            |
 | gRPC automatic service and type descriptor discovery capability is enabled                                                                                                                                                                                          | No               | Yes             | Yes                                                            |
 | Kafka message tracking capability is enabled                                                                                                                                                                                                                        | No               | Yes             | Yes                                                            |

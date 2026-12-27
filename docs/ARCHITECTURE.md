@@ -21,6 +21,19 @@ FIT4J auto-configurations are discovered through [`AutoConfiguration.imports`](.
 
 Execution IDs isolate tracked state. Context-scoped servers, brokers, and databases can still be shared. Keep tests sequential within a JVM and follow the [concurrency rules](../COMPATIBILITY.md#concurrency-and-process-model) when running multiple forks.
 
+## Async activation and worker selection
+
+[AsyncSettings](../src/main/kotlin/org/fit4j/async/internal/AsyncSettings.kt) resolves executor selection
+and timeout budgets once per async-enabled Spring context. The caller pool stays private so Spring can
+route application `@Async` methods normally. The [selection rules](USER_GUIDE.md#select-workers-and-propagate-the-execution-id)
+apply to both IT and FIT tests.
+
+The executor proxy captures the execution ID when a task is submitted and restores the previous ID on
+exit, including exceptional exit. It preserves the application's task decorator. In an IT or with FIT
+tracking disabled, it leaves the rejection handler unchanged. For tracked FIT work, `AbortPolicy` throws
+on rejection. The [caller-runs handler](../src/main/kotlin/org/fit4j/async/internal/TrackingCallerRunsPolicy.kt)
+runs saturated work inline and records silent shutdown rejection. Other handlers fail validation on initialization.
+
 ## Async probe coordination
 
 [DefaultAsyncProbe](../src/main/kotlin/org/fit4j/async/internal/DefaultAsyncProbe.kt) invokes the real shell
@@ -53,7 +66,15 @@ See the [probe examples](USER_GUIDE.md#verify-a-future-returning-shell) for the 
 [AsyncExecutorPostProcessor](../src/main/kotlin/org/fit4j/async/internal/AsyncExecutorPostProcessor.kt)
 instruments selected Spring executors. [AsyncTaskTracker](../src/main/kotlin/org/fit4j/async/internal/AsyncTaskTracker.kt)
 accounts for work at submission, including [nested tasks](../src/test/kotlin/org/fit4j/async/AsyncFinalizationFIT.kt#L41).
-This lifecycle also applies to tasks submitted without a probe.
+This lifecycle also applies to tasks submitted without a probe. The active execution state owns the
+ordered history, including terminal records. The registry drops the state at scope disposal, even when
+Spring reuses the context. A timed-out worker can finish its original record after disposal without
+adding it to a subsequent test's history.
+
+The diagram shows the normal test-method callbacks. If setup skips those callbacks, the extension's
+`afterEach` callback attempts tracked finalization before releasing the scope. The tracker admits only
+one finalization attempt. Interrupting the wait restores the interrupt flag and closes registration.
+Neither a timeout nor an interruption cancels application work.
 
 ```mermaid
 flowchart TD

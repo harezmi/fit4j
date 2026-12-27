@@ -1,6 +1,8 @@
 # Async task assertions and execution history
 
-Proposed work after the [simplification plan](ASYNC_EXECUTION_SIMPLIFICATION_PLAN.md).
+**Status** — Proposed.
+
+This work follows the [simplification plan](ASYNC_EXECUTION_SIMPLIFICATION_PLAN.md).
 These 17 steps describe a future API. The examples below are design targets.
 
 ```kotlin
@@ -68,6 +70,6 @@ val history = async.executionHistory()
 
 ## B6. Examples and regression
 
-- [ ] B6.1. Add PaymentNotificationTrackingFIT to the [async example](../examples/example-async/README.md).
+- [ ] B6.1. Add PaymentNotificationTrackingFIT to the [async example](../../../examples/example-async/README.md).
   Keep its IT examples focused on shell verification. Update the guide, architecture, API inventory and
   compatibility documentation. Run tests, API checks, examples, external consumers and the full build checks.
