@@ -42,7 +42,7 @@ internal class AsyncTaskTracker(private val executionId: String) {
     }
 
     fun awaitCompletion(timeout: Duration) {
-        val start = System.nanoTime()
+        val deadlineNanos = System.nanoTime() + timeout.toNanos()
         var index = 0
         try {
             while (true) {
@@ -54,7 +54,7 @@ internal class AsyncTaskTracker(private val executionId: String) {
                     }
                     records[index++]
                 }
-                val remaining = timeout.toNanos() - (System.nanoTime() - start)
+                val remaining = deadlineNanos - System.nanoTime()
                 if (!record.awaitCompletion(remaining)) {
                     throw timeoutFailure(timeout)
                 }

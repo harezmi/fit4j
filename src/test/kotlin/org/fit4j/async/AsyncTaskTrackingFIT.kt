@@ -287,6 +287,31 @@ internal class AsyncTaskTrackingFIT @Autowired constructor(
         assertEquals(State.COMPLETED, tasks.single().state)
     }
 
+    @Test
+    fun `interrupted finalization should close registration without cancelling the running task`() {
+        val started = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val extension = Fit4JTestExtension()
+        val context = mockk<ExtensionContext>()
+        val running = worker.submit(Callable {
+            started.countDown()
+            check(release.await(10, SECONDS))
+            "finished"
+        })
+
+        try {
+            assertTrue(started.await(5, SECONDS))
+            Thread.currentThread().interrupt()
+            assertThrows<InterruptedException> { extension.afterTestExecution(context) }
+            assertTrue(Thread.interrupted())
+            assertThrows<IllegalStateException> { worker.execute {} }
+        } finally {
+            Thread.interrupted()
+            release.countDown()
+        }
+        assertEquals("finished", running.get(5, SECONDS))
+    }
+
     @TestConfiguration(proxyBeanMethods = false)
     class Config {
         @Bean

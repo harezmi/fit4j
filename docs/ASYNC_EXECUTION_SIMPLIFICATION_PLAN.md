@@ -44,8 +44,9 @@ For evaluation steps, retaining the existing code is a valid outcome when the al
   and avoid retaining application tasks, results, exceptions or thread objects in history.
 - [x] A4.2. Simplify synchronized transitions while retaining submitting, queued, running, completed,
   cancelled and rejected states. Exercise fast starts and cancellation before and after worker entry.
-- [ ] A4.3. Compare per-record latches with tracker-level waiting. Keep the current latches unless
+- [x] A4.3. Compare per-record latches with tracker-level waiting. Keep the current latches unless
   shared coordination simplifies the code and preserves nested registration, deadlines and physical exit.
+  Retained per-record latches with one deadline per finalization. See the [comparison](ASYNC_EXECUTION_TESTING_DESIGN.md#completion-coordination).
 
 ## A5. JUnit lifecycle and tests
 

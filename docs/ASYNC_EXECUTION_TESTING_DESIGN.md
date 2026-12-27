@@ -374,9 +374,15 @@ fit4j.async.executors=notificationExecutor
 fit4j.async.tracking.await-timeout=10s
 ```
 
+#### Completion coordination
+
+[AsyncTaskTracker](../src/main/kotlin/org/fit4j/async/internal/AsyncTaskTracker.kt) computes one monotonic deadline before scanning the ordered history. Each record owns a one-shot `CountDownLatch`. A terminal transition releases it, so records that finished before the scan need no further notification. A running task stays pending after a cancellation request until its body exits.
+
+A shared condition could save one latch per record and avoid scanning completed records if the tracker maintained a pending count. That design would require every terminal transition to notify the tracker exactly once and coordinate the last completion with concurrent child registration. Keeping per-record latches avoids that coupling. The trade-off is one latch per submission and a linear history scan during finalization.
+
 The default ten-second wait budget is shared across submissions. It must be positive and fit in nanoseconds. Probe verification releases its own gate on exit. Finalization waits for physical completion, including tasks added by running parents, before checking failed external calls. Registration and the final check for new records share a lock. The worker never needs that lock to signal completion. Once the wait ends, new tracked submissions in the same scope are rejected, including submissions from user teardown methods.
 
-A timeout or interruption ends the wait without cancelling application work. Failed-call verification still runs. Subsequent failures are suppressed on the first failure. Scope and database cleanup cannot prevent external effects from work that outlives a timeout. Section 9 describes the pending-task report.
+A timeout or interruption closes registration without cancelling application work. On interruption the tracker restores the waiting thread’s interrupt flag before propagating the exception. Failed-call verification still runs. Subsequent failures are suppressed on the first failure. Scope and database cleanup cannot prevent external effects from work that outlives a timeout. Section 9 describes the pending-task report.
 
 [AsyncFinalizationFIT](../src/test/kotlin/org/fit4j/async/AsyncFinalizationFIT.kt) releases a parent task only after the test method returns. The parent submits a child to the same single-worker pool. The child writes an H2 row in the originating scope after its parent exits. The test verifies the following order with the standard `@FIT` extension registration.
 
