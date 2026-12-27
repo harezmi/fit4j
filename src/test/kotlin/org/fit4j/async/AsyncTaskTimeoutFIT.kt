@@ -110,4 +110,24 @@ internal class AsyncTaskTimeoutFIT @Autowired constructor(
             pending.get(5, SECONDS)
         }
     }
+
+    @Test
+    fun `awaitCompletion should use the configured tracking timeout without cancelling work`(
+        @Autowired async: AsyncTestSupport,
+    ) {
+        val release = CountDownLatch(1)
+        val pending = worker.submit(Callable {
+            check(release.await(10, SECONDS))
+            "sent"
+        })
+        try {
+            val failure = assertThrows<TimeoutException> { async.awaitCompletion() }
+            assertTrue(failure.message.orEmpty().contains("PT0.05S"))
+            assertTrue(failure.message.orEmpty().contains("Task #1:"))
+            assertFalse(pending.isDone)
+        } finally {
+            release.countDown()
+        }
+        assertEquals("sent", pending.get(5, SECONDS))
+    }
 }

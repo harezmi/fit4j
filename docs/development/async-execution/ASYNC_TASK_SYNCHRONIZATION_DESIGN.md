@@ -1,6 +1,6 @@
 # Async Task Synchronization & Execution History API
 
-**Status** — Wait and history contracts reviewed in B1. Internal waiting implemented in B2.1. Public API pending. The signatures and examples below describe future behavior.
+**Status** — `AsyncTestSupport.awaitCompletion()` is available as of B3.1. The duration overload and execution history remain proposed.
 See the [implementation plan](ASYNC_TASK_SYNCHRONIZATION_PLAN.md) and the
 [current API inventory](../../API_SURFACE.md#async-execution-testing).
 
@@ -24,7 +24,7 @@ Use a probe to verify that a shell returns while the core is held.
 
 ## Proposed API
 
-Add three methods to `AsyncTestSupport`. Keep the existing probe factories and manual decorator.
+The target `AsyncTestSupport` API retains the existing probe factories and manual decorator.
 
 ```kotlin
 @Throws(TimeoutException::class, InterruptedException::class)

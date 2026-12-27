@@ -200,6 +200,10 @@ internal class AsyncActivationTest {
                     val result = worker.submitCompletable(Callable { Fit4jTestExecutionRegistry.currentState() })
                     assertSame(scope, result.get(5, SECONDS))
                     assertTrue(scope.asyncTracker.tasks.isEmpty())
+                    val async = context.getBean(AsyncTestSupport::class.java)
+                    val failure = assertThrows<IllegalStateException> { async.awaitCompletion() }
+                    assertTrue(failure.message.orEmpty().contains("@FIT"))
+                    assertTrue(failure.message.orEmpty().contains("fit4j.async.tracking.enabled=true"))
                 } finally {
                     Fit4jTestExecutionRegistry.endExecutionScope()
                 }
