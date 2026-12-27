@@ -1,0 +1,77 @@
+# Async Task Synchronization & Execution History API implementation plan
+
+**Status** — Proposed. No implementation steps have started.
+
+This plan follows the [completed simplification](ASYNC_EXECUTION_SIMPLIFICATION_PLAN.md).
+Read the [design](ASYNC_TASK_SYNCHRONIZATION_DESIGN.md) first. Work through the 17 steps in order.
+For each step, explain the intended change, run focused checks and record the outcome. Keep commits
+under the contributor's control. Use controlled workers and bounded waits for concurrency tests.
+
+## B1. Confirm the contracts
+
+- [ ] B1.1. Review the explicit wait boundary against fire-and-forget, nested work and two successive
+  operations. Specify timeout and interruption exceptions for Kotlin and Java callers, including whether
+  Java needs checked exception declarations. Confirm that a failed wait leaves registration open.
+- [ ] B1.2. Confirm scope eligibility, empty history, teardown access and the snapshot consistency
+  guarantee. Review the five public states, cancellation flag, worker identity and scope-local IDs.
+  Keep dedicated count assertions outside this delivery.
+
+## B2. Separate waiting from finalization
+
+- [ ] B2.1. Review [AsyncTaskTracker](../../../src/main/kotlin/org/fit4j/async/internal/AsyncTaskTracker.kt).
+  Share the existing deadline and per-record waits. Separate observation from closing registration on
+  success, timeout and interruption. Review the diagnostic path, which currently also closes registration.
+- [ ] B2.2. Test registration before and after the empty observation, a parent registering a child,
+  and a second wait after new work. Keep finalization's atomic close and exactly-once verification.
+- [ ] B2.3. Verify physical exit after running cancellation, queued cancellation, rejection, worker failure,
+  interrupted waiting and timeout followed by recovery. Confirm that only finalization closes registration.
+  Retain [lifecycle coverage](../../../src/test/kotlin/org/fit4j/async/AsyncFinalizationFIT.kt).
+
+## B3. Expose explicit waits
+
+- [ ] B3.1. Add `AsyncTestSupport.awaitCompletion()` for the current tracked FIT scope. Use the configured
+  tracking budget. Verify immediate return for zero tasks and actionable errors for inaccessible tracking.
+- [ ] B3.2. Add `awaitCompletion(Duration)`. Test positive values, zero, negative and overflow cases.
+  Verify one budget across nested work and no change to later waits, probe settings or finalization.
+- [ ] B3.3. Exercise repeated waits through the public API in a FIT. Assert a visible business effect
+  after each wait. Confirm that a later submission is accepted and failed external calls remain available
+  to the normal JUnit callbacks.
+
+## B4. Define immutable history entries
+
+- [ ] B4.1. Add `AsyncTaskState` and `AsyncTaskInfo` with the [proposed mapping](ASYNC_TASK_SYNCHRONIZATION_DESIGN.md#execution-history).
+  Reuse `AsyncThreadInfo`. Keep executor submission methods internal.
+- [ ] B4.2. Capture worker identity and cancellation consistently at record level. Verify stable task
+  numbers, inline completion, rejection, cancellation before entry and cancellation followed by exit.
+  Keep application objects and live threads out of retained history.
+
+## B5. Expose execution history
+
+- [ ] B5.1. Add `executionHistory()` with the same scope checks as explicit waiting. Verify immediate,
+  ordered reads across selected executors and immutable snapshots before and after task completion.
+- [ ] B5.2. Verify history survives repeated waits and remains readable in user teardown. Check isolation
+  across scopes and late completions. Exclude the private caller, unselected workers, native pool calls
+  and manually decorated tasks outside selected proxies.
+
+## B6. Diagnostics and compatibility
+
+- [ ] B6.1. Reuse pending-task diagnostics. Match task numbers to history and cover worker names,
+  cancellation requests, missing scopes and disabled tracking. Verify that an explicit timeout cannot
+  consume the original failure or prevent finalization.
+- [ ] B6.2. Review the [API inventory](../../API_SURFACE.md) and [compatibility contract](../../../COMPATIBILITY.md).
+  Before the first async release, revise signatures and in-repository implementations together. Avoid
+  adapters solely for old development snapshots. Preserve released contracts. Review the API diff,
+  update the candidate baseline deliberately and run `apiCheck`.
+- [ ] B6.3. Compile and execute Java and Kotlin consumers against the packaged candidate through
+  Gradle and Maven. Cover both wait overloads, Java list immutability, history getters and custom
+  support implementations. Check runtime dependency isolation.
+
+## B7. Example, documentation and regression
+
+- [ ] B7.1. Add a payment notification FIT to the [async example](../../../examples/example-async/README.md).
+  Wait for fire-and-forget work and verify a persisted business effect. Demonstrate history separately
+  for a routing requirement. Keep the existing IT shell examples. Update the guide, architecture,
+  example README and API documentation to match implemented behavior.
+- [ ] B7.2. Run the full Java 17 and 25 checks, examples, external consumers and runtime SBOM checks
+  using the [A6.2 procedure](ASYNC_EXECUTION_SIMPLIFICATION_PLAN.md#a62-verification-results).
+  Record failures and skips, verify documentation links and update the feature status.

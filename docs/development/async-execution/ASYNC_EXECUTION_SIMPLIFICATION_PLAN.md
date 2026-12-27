@@ -4,7 +4,7 @@
 
 This 16-step plan follows the [original implementation](ASYNC_EXECUTION_TESTING_DESIGN.md).
 Keep the probe API usable from Kotlin and Java. Retain per-execution submission history for the
-[task assertions work](ASYNC_TASK_ASSERTIONS_DESIGN.md). Add no new public types in this phase.
+[synchronization and history proposal](ASYNC_TASK_SYNCHRONIZATION_DESIGN.md). Add no new public types in this phase.
 
 Complete one step at a time. Run focused tests, record decisions and keep each change independently reviewable.
 For evaluation steps, retaining the existing code is a valid outcome when the alternative adds complexity.

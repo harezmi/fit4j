@@ -4,7 +4,7 @@
 
 FIT4J provides automatic tracking and JUnit finalization for selected executors in `@FIT`. Both `@IT` and `@FIT` support `AsyncProbe.verifyFireAndForget()`, `AsyncTestSupport.probe()`, `AsyncProbe.verifyFuture()`, `AsyncProbe.verifyFailure()` and explicit worker context propagation via `AsyncTestSupport.taskDecorator()`. Use `@EnableFit4jAsync` or `fit4j.async.enabled=true` in an `@IT` or `@FIT` context.
 
-Follow-up work is tracked in the [simplification plan](ASYNC_EXECUTION_SIMPLIFICATION_PLAN.md) and the [task assertions design](ASYNC_TASK_ASSERTIONS_DESIGN.md). The assertion API is proposed for the first async release.
+The [simplification plan](ASYNC_EXECUTION_SIMPLIFICATION_PLAN.md) is complete. The proposed [synchronization and history design](ASYNC_TASK_SYNCHRONIZATION_DESIGN.md) and [B plan](ASYNC_TASK_SYNCHRONIZATION_PLAN.md) describe the next steps.
 
 ## 1. Scope and architecture
 
@@ -176,7 +176,7 @@ class AsyncFailure internal constructor(
 )
 ```
 
-Use `java.time.Duration` and `java.util.concurrent.Callable` for Java and Kotlin callers. `holdThrowing` always throws after release. Its declared return type fits typed Java answers. Immutable snapshots avoid exposing live threads, generated copy methods and destructuring contracts. The [API inventory](../../API_SURFACE.md#async-execution-testing) lists the current signatures. Task counts and history access remain [proposed additions](ASYNC_TASK_ASSERTIONS_DESIGN.md).
+Use `java.time.Duration` and `java.util.concurrent.Callable` for Java and Kotlin callers. `holdThrowing` always throws after release. Its declared return type fits typed Java answers. Immutable snapshots avoid exposing live threads, generated copy methods and destructuring contracts. The [API inventory](../../API_SURFACE.md#async-execution-testing) lists the current signatures. Explicit waiting and history access remain [proposed additions](ASYNC_TASK_SYNCHRONIZATION_DESIGN.md).
 
 Reject repeated verification. Preserve the first core entry when a second invocation arrives. A snapshot cannot count calls that occur later. Leave exact counts to the fake or mock.
 
