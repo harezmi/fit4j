@@ -251,7 +251,8 @@ internal class AsyncContextFIT @Autowired constructor(
             assertEquals(listOf("selectedWorker", "notificationWorker"), pending.map { it.executorName })
             assertEquals(listOf(AsyncTaskState.RUNNING, AsyncTaskState.COMPLETED), pending.map { it.state })
             assertThrows(UnsupportedOperationException::class.java) {
-                (pending as MutableList).clear()
+                @Suppress("UNCHECKED_CAST")
+                (pending as java.util.List<AsyncTaskInfo>).clear()
             }
         } finally {
             release.countDown()

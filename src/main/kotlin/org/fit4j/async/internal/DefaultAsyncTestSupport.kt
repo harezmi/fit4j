@@ -1,7 +1,7 @@
 package org.fit4j.async.internal
 
+import org.fit4j.async.AsyncExecutionHistory
 import org.fit4j.async.AsyncProbe
-import org.fit4j.async.AsyncTaskInfo
 import org.fit4j.async.AsyncTestSupport
 import org.fit4j.async.AwaitCompletionFailedException
 import org.fit4j.context.Fit4jTestExecutionRegistry
@@ -36,7 +36,8 @@ internal class DefaultAsyncTestSupport(
         }
     }
 
-    override fun executionHistory(): List<AsyncTaskInfo> = withTracking { tracker, _ -> tracker.snapshot() }
+    override fun executionHistory(): AsyncExecutionHistory =
+        withTracking { tracker, _ -> AsyncExecutionHistory(tracker.snapshot()) }
 
     private inline fun <T> withTracking(action: (AsyncTaskTracker, Duration) -> T): T {
         val state = checkNotNull(Fit4jTestExecutionRegistry.currentState()) {

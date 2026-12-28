@@ -29,7 +29,7 @@ The `AsyncTestSupport` API retains the existing probe factories and manual decor
 ```kotlin
 fun awaitCompletion()
 fun awaitCompletion(timeout: Duration)
-fun executionHistory(): List<AsyncTaskInfo>
+fun executionHistory(): AsyncExecutionHistory
 ```
 
 The default support resolves the current execution at each call. These operations require an active

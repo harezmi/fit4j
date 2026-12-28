@@ -91,6 +91,9 @@ internal class AsyncTestSupportFIT @Autowired constructor(private val async: Asy
 
         assertEquals(listOf(42L, 73L), notifications)
         val history = async.executionHistory()
+        val executorName = history.first().executorName
+        assertEquals(2, history.filterByExecutor(executorName).size)
+        assertTrue(history.toString().contains("executor=$executorName"))
         assertEquals(listOf(first.id, first.id + 1), history.map { it.id })
         assertTrue(history.all { it.state == AsyncTaskState.COMPLETED })
     }

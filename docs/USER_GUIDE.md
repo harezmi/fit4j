@@ -494,8 +494,9 @@ expires.
 
 ## Inspect tracked submissions
 
-`async.executionHistory()` returns immediately. Wait first if your assertion depends on the final state.
-The immutable list contains every submission in the current FIT in registration order across selected executors.
+`async.executionHistory()` returns immediately an [AsyncExecutionHistory](src/main/kotlin/org/fit4j/async/AsyncExecutionHistory.kt)
+snapshot. Wait first if your assertion depends on the final state. It implements `List` for streams and
+indexing, provides `filterByExecutor` for routing checks and formats every entry through `toString` for logs.
 It starts empty for each test. Neither waiting nor reading clears it.
 
 The [routing test](../examples/example-async/src/test/kotlin/org/fit4j/examples/async/PaymentNotificationFIT.kt#L34) requires one submission to a dedicated executor.
