@@ -1,6 +1,6 @@
 # C plan — Simplify async task synchronization and history
 
-**Status** — In progress. C3.2 complete. C3.3 is next.
+**Status** — In progress. C3.3 complete. C4.1 is next.
 
 The [B plan](ASYNC_TASK_SYNCHRONIZATION_PLAN.md#b72-verification-results) established the
 regression baseline at `af28b3d`. This review follows the completed B plan at `fd7c661`.
@@ -80,9 +80,13 @@ and controlled workers. Commit only when requested.
   `AsyncContextFIT` verifies that the original exception propagates, a failed decoration records
   no worker and an inline failure records the caller as the worker. Existing runtime behavior
   already matched this contract. All 43 focused tests, all 102 async tests and `apiCheck` passed.
-- [ ] C3.3. Review `withTracking` and the internal pending-state mapping. Change them only if this
+- [x] C3.3. Review `withTracking` and the internal pending-state mapping. Change them only if this
   improves readability without duplicating scope checks or collapsing distinct internal states.
   Record any decision to retain the current design. Run async tests and `apiCheck`.
+  Retained `withTracking` to share execution and tracking checks across both waits and history.
+  `SUBMITTING` and `QUEUED` still map to `WAITING` but differ in how rejection and cancellation
+  resolve them. The private `isPending` check now lists all internal states so the compiler
+  requires an explicit decision for each new state. All 102 async tests and `apiCheck` passed.
 
 ## C4. Verify consumers and documentation
 

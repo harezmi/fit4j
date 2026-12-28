@@ -39,10 +39,10 @@ internal class AsyncTaskRecord(val executorName: String, val submissionMethod: S
     var cancellationRequested = false
         private set
 
-    val isPending: Boolean
+    private val isPending: Boolean
         get() = when (state) {
             State.SUBMITTING, State.QUEUED, State.RUNNING -> true
-            else -> false
+            State.COMPLETED, State.CANCELLED, State.REJECTED -> false
         }
 
     @Synchronized
