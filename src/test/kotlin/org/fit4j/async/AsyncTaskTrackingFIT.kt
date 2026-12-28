@@ -45,21 +45,21 @@ import java.util.concurrent.TimeoutException
 @TestPropertySource(properties = ["fit4j.async.tracking.enabled=true"])
 @Import(AsyncShellConfiguration::class)
 internal class AsyncTaskTrackingFIT @Autowired constructor(
+    private val async: AsyncTestSupport,
     private val annotated: AnnotatedAsyncService,
     private val programmatic: ExecutorBasedAsyncService,
     @param:Qualifier("fixtureWorker") private val worker: ThreadPoolTaskExecutor,
     @param:Qualifier("taskExecutor") private val unselected: ThreadPoolTaskExecutor,
 ) {
     private val tracker get() = checkNotNull(Fit4jTestExecutionRegistry.currentState()).asyncTracker
-    private val tasks get() = tracker.tasks
 
     @Test
     fun `both shells should record one submission each on the selected executor`() {
         assertEquals("processed 42", annotated.submit(42).get(5, SECONDS))
         assertEquals("processed 73", programmatic.submit(73).get(5, SECONDS))
 
-        assertEquals(listOf("fixtureWorker", "fixtureWorker"), tasks.map { it.executorName })
-        assertEquals(listOf("submitCompletable", "submitCompletable"), tasks.map { it.submissionMethod })
+        assertEquals(listOf("fixtureWorker", "fixtureWorker"), async.executionHistory().map { it.executorName })
+        assertEquals(listOf("submitCompletable", "submitCompletable"), tracker.tasks.map { it.submissionMethod })
     }
 
     @Test
@@ -73,14 +73,14 @@ internal class AsyncTaskTrackingFIT @Autowired constructor(
             val callable = worker.submitCompletable(Callable { 42 })
             val runnable = worker.submitCompletable(Runnable {})
             assertEquals(listOf("submit", "execute", "submit", "submitCompletable", "submitCompletable"),
-                tasks.map { it.submissionMethod })
-            assertTrue(tasks.drop(1).all { it.state == State.QUEUED })
+                tracker.tasks.map { it.submissionMethod })
+            assertTrue(tracker.tasks.drop(1).all { it.state == State.QUEUED })
             release.countDown()
             assertTrue(executed.await(5, SECONDS))
             submitted.get(5, SECONDS)
             assertEquals(42, callable.get(5, SECONDS))
             runnable.get(5, SECONDS)
-            assertTrue(tasks.all { it.state == State.COMPLETED })
+            assertTrue(async.executionHistory().all { it.state == AsyncTaskState.COMPLETED })
         } finally {
             release.countDown()
             busy.get(5, SECONDS)
@@ -96,7 +96,7 @@ internal class AsyncTaskTrackingFIT @Autowired constructor(
             }
         }
         unselected.submit(Callable { 42 }).get(5, SECONDS)
-        assertEquals(1, tasks.size)
+        assertEquals(1, async.executionHistory().size)
     }
 
     @Test
@@ -109,9 +109,9 @@ internal class AsyncTaskTrackingFIT @Autowired constructor(
                 worker.submit(Runnable { executed.countDown() }),
                 worker.submitCompletable(Callable { executed.countDown() }),
             )
-            val waiting = tracker.snapshot().drop(1)
+            val waiting = async.executionHistory().drop(1)
             queued.forEach { assertTrue(it.cancel(false)) }
-            val cancelled = tracker.snapshot().drop(1)
+            val cancelled = async.executionHistory().drop(1)
 
             assertEquals(listOf(2L, 3L), waiting.map { it.id })
             assertEquals(waiting.map { it.id }, cancelled.map { it.id })
@@ -125,7 +125,7 @@ internal class AsyncTaskTrackingFIT @Autowired constructor(
             release.countDown()
             busy.get(5, SECONDS)
         }
-        tracker.awaitCompletion(Duration.ofSeconds(5))
+        async.awaitCompletion(Duration.ofSeconds(5))
         worker.submit(Runnable {}).get(5, SECONDS)
         assertEquals(1L, executed.count)
     }
@@ -145,15 +145,15 @@ internal class AsyncTaskTrackingFIT @Autowired constructor(
                 assertTrue(started.await(5, SECONDS))
                 assertTrue(future.cancel(false))
                 assertTrue(future.isCancelled)
-                running = tracker.snapshot().last()
+                running = async.executionHistory().last()
                 assertTrue(running.cancellationRequested)
                 assertEquals(AsyncTaskState.RUNNING, running.state)
-                assertThrows<TimeoutException> { tracker.awaitCompletion(Duration.ofMillis(50)) }
+                assertThrows<TimeoutException> { async.awaitCompletion(Duration.ofMillis(50)) }
             } finally {
                 release.countDown()
             }
-            tracker.awaitCompletion(Duration.ofSeconds(5))
-            val completed = tracker.snapshot().last()
+            async.awaitCompletion(Duration.ofSeconds(5))
+            val completed = async.executionHistory().last()
             assertEquals(running.id, completed.id)
             assertEquals(AsyncTaskState.COMPLETED, completed.state)
             assertTrue(completed.cancellationRequested)
@@ -176,18 +176,18 @@ internal class AsyncTaskTrackingFIT @Autowired constructor(
                 check(release.await(10, SECONDS))
             }
         })
-        val record = tasks.single()
         try {
             assertTrue(started.await(5, SECONDS))
             assertTrue(future.cancel(true))
             assertTrue(cleaningUp.await(5, SECONDS))
-            assertTrue(record.cancellationRequested)
-            assertTrue(record.isPending)
+            val running = async.executionHistory().single()
+            assertTrue(running.cancellationRequested)
+            assertEquals(AsyncTaskState.RUNNING, running.state)
         } finally {
             release.countDown()
-            worker.submit(Runnable {}).get(5, SECONDS)
         }
-        assertEquals(State.COMPLETED, record.state)
+        async.awaitCompletion()
+        assertEquals(AsyncTaskState.COMPLETED, async.executionHistory().single().state)
     }
 
     @Test
@@ -202,14 +202,16 @@ internal class AsyncTaskTrackingFIT @Autowired constructor(
             assertTrue(started.await(5, SECONDS))
             val queued = List(worker.queueCapacity) { worker.submit(Runnable {}) }
             assertThrows<TaskRejectedException> { worker.execute {} }
-            val rejected = tracker.snapshot().last()
+            val history = async.executionHistory()
+            val rejected = history.last()
             assertEquals(AsyncTaskState.REJECTED, rejected.state)
             assertEquals("fixtureWorker", rejected.executorName)
             assertNull(rejected.worker)
             assertFalse(rejected.cancellationRequested)
-            assertEquals(queued.size + 1, tasks.count { it.isPending })
+            assertEquals(AsyncTaskState.RUNNING, history.first().state)
+            assertEquals(queued.size, history.count { it.state == AsyncTaskState.WAITING })
             release.countDown()
-            tracker.awaitCompletion(Duration.ofSeconds(5))
+            async.awaitCompletion(Duration.ofSeconds(5))
             queued.forEach { it.get(5, SECONDS) }
         } finally {
             release.countDown()
@@ -221,10 +223,11 @@ internal class AsyncTaskTrackingFIT @Autowired constructor(
     fun `worker failure should complete the record and preserve the original cause`() {
         val failure = IllegalStateException("processing failed")
         val future = worker.submitCompletable(Callable<String> { throw failure })
-        tracker.awaitCompletion(Duration.ofSeconds(5))
+        async.awaitCompletion(Duration.ofSeconds(5))
         assertSame(failure, assertThrows<ExecutionException> { future.get(5, SECONDS) }.cause)
-        assertEquals(State.COMPLETED, tasks.single().state)
-        assertFalse(tasks.single().cancellationRequested)
+        val failed = async.executionHistory().single()
+        assertEquals(AsyncTaskState.COMPLETED, failed.state)
+        assertFalse(failed.cancellationRequested)
     }
 
     @Test
@@ -262,9 +265,9 @@ internal class AsyncTaskTrackingFIT @Autowired constructor(
         assertTrue(failure.message.orEmpty().contains("/child"))
         assertEquals(1L, unexpected.count)
         // Rejection happens before cancellation, but history follows registration order.
-        val expected = listOf(State.COMPLETED, State.CANCELLED) +
-            List(worker.queueCapacity - 1) { State.COMPLETED } + State.REJECTED
-        assertEquals(expected, tasks.map { it.state })
+        val expected = listOf(AsyncTaskState.COMPLETED, AsyncTaskState.CANCELLED) +
+            List(worker.queueCapacity - 1) { AsyncTaskState.COMPLETED } + AsyncTaskState.REJECTED
+        assertEquals(expected, async.executionHistory().map { it.state })
     }
 
     @Test
@@ -280,9 +283,8 @@ internal class AsyncTaskTrackingFIT @Autowired constructor(
                 "sent"
             })
         })
-        val currentTracker = tracker
-        val completion = FutureTask { currentTracker.awaitCompletion(Duration.ofSeconds(10)) }
-        val waiter = Thread(completion)
+        val completion = FutureTask { async.awaitCompletion(Duration.ofSeconds(10)) }
+        val waiter = Thread(async.taskDecorator().decorate(completion))
         try {
             waiter.start()
             // Register the child only after the wait has reached the parent.
@@ -305,9 +307,7 @@ internal class AsyncTaskTrackingFIT @Autowired constructor(
     }
 
     @Test
-    fun `a child registered during an explicit wait should receive only the remaining budget`(
-        @Autowired async: AsyncTestSupport,
-    ) {
+    fun `a child registered during an explicit wait should receive only the remaining budget`() {
         // Observe the budgets directly instead of asserting wall-clock timing on a busy worker.
         val parent = mockk<AsyncTaskRecord>()
         val child = mockk<AsyncTaskRecord>()
@@ -330,7 +330,7 @@ internal class AsyncTaskTrackingFIT @Autowired constructor(
     @Test
     fun `a second explicit wait should include work submitted after the first wait returned`() {
         worker.execute {}
-        tracker.awaitCompletion(Duration.ofSeconds(5))
+        async.awaitCompletion(Duration.ofSeconds(5))
 
         val release = CountDownLatch(1)
         val second = worker.submit(Callable {
@@ -338,13 +338,13 @@ internal class AsyncTaskTrackingFIT @Autowired constructor(
             "sent"
         })
         try {
-            val timeout = assertThrows<TimeoutException> { tracker.awaitCompletion(Duration.ofMillis(50)) }
+            val timeout = assertThrows<TimeoutException> { async.awaitCompletion(Duration.ofMillis(50)) }
             assertTrue(timeout.message.orEmpty().contains("Task #2:"))
         } finally {
             release.countDown()
         }
         val followUp = worker.submit(Callable { "confirmed" })
-        tracker.awaitCompletion(Duration.ofSeconds(5))
+        async.awaitCompletion(Duration.ofSeconds(5))
         assertEquals("sent", second.get(5, SECONDS))
         assertEquals("confirmed", followUp.get(5, SECONDS))
     }
@@ -372,7 +372,7 @@ internal class AsyncTaskTrackingFIT @Autowired constructor(
             // Only the child is outstanding. Returning normally would mean it was skipped.
             val timeout = assertThrows<TimeoutException> { tracker.awaitCompletionAndClose(Duration.ofMillis(50)) }
             assertTrue(timeout.message.orEmpty().contains("Task #2:"))
-            assertEquals(listOf(State.COMPLETED, State.RUNNING), tasks.map { it.state })
+            assertEquals(listOf(AsyncTaskState.COMPLETED, AsyncTaskState.RUNNING), async.executionHistory().map { it.state })
 
             releaseChild.countDown()
             assertEquals("sent", child.get(5, SECONDS))
@@ -390,7 +390,7 @@ internal class AsyncTaskTrackingFIT @Autowired constructor(
         val failure = assertThrows<IllegalStateException> { worker.submit(Runnable {}) }
 
         assertTrue(failure.message.orEmpty().contains("registration has closed"))
-        assertEquals(State.COMPLETED, tasks.single().state)
+        assertEquals(AsyncTaskState.COMPLETED, async.executionHistory().single().state)
     }
 
     @Test
@@ -402,7 +402,7 @@ internal class AsyncTaskTrackingFIT @Autowired constructor(
         })
         try {
             Thread.currentThread().interrupt()
-            assertThrows<InterruptedException> { tracker.awaitCompletion(Duration.ofSeconds(5)) }
+            assertThrows<InterruptedException> { async.awaitCompletion(Duration.ofSeconds(5)) }
             assertTrue(Thread.interrupted())
             assertFalse(first.isDone)
         } finally {
@@ -411,7 +411,7 @@ internal class AsyncTaskTrackingFIT @Autowired constructor(
         }
 
         val second = worker.submit(Callable { "confirmed" })
-        tracker.awaitCompletion(Duration.ofSeconds(5))
+        async.awaitCompletion(Duration.ofSeconds(5))
         assertEquals("sent", first.get(5, SECONDS))
         assertEquals("confirmed", second.get(5, SECONDS))
     }

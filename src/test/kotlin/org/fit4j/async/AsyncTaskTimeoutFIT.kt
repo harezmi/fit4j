@@ -99,7 +99,7 @@ internal class AsyncTaskTimeoutFIT @Autowired constructor(
         }
         val failure = parent.get(5, SECONDS)
         assertTrue(failure.message.orEmpty().contains("registration has closed"))
-        assertEquals(1, checkNotNull(Fit4jTestExecutionRegistry.currentState()).asyncTracker.tasks.size)
+        assertEquals(1, async.executionHistory().size)
     }
 
     @Test

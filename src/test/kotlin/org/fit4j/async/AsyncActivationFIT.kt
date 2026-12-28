@@ -24,7 +24,7 @@ internal class AsyncActivationFIT @Autowired constructor(private val async: Asyn
         val scope = checkNotNull(Fit4jTestExecutionRegistry.currentState())
         val observed = worker.submitCompletable(Callable { Fit4jTestExecutionRegistry.currentState() })
         assertSame(scope, observed.get(5, SECONDS))
-        assertEquals("applicationTaskExecutor", scope.asyncTracker.tasks.single().executorName)
+        assertEquals("applicationTaskExecutor", async.executionHistory().single().executorName)
     }
 
     @Test

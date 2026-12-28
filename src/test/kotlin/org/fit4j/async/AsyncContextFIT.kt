@@ -2,7 +2,6 @@ package org.fit4j.async
 
 import org.fit4j.annotation.FIT
 import org.fit4j.async.fixture.MdcTaskDecorator
-import org.fit4j.async.internal.AsyncTaskRecord.State
 import org.fit4j.context.Fit4jTestExecutionRegistry
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -170,7 +169,7 @@ internal class AsyncContextFIT @Autowired constructor(
             MDC.putCloseable("requestId", "caller-request").use {
                 val thrown = assertThrows(IllegalStateException::class.java) {
                     selected.execute {
-                        assertEquals(State.RUNNING, scope.asyncTracker.tasks.last().state)
+                        assertEquals(AsyncTaskState.RUNNING, async.executionHistory().last().state)
                         assertSame(caller, Thread.currentThread())
                         assertSame(scope, Fit4jTestExecutionRegistry.currentState())
                         assertEquals("caller-request", MDC.get("requestId"))
@@ -180,10 +179,10 @@ internal class AsyncContextFIT @Autowired constructor(
                     }
                 }
                 assertSame(failure, thrown)
-                assertEquals(State.COMPLETED, scope.asyncTracker.tasks.last().state)
+                assertEquals(AsyncTaskState.COMPLETED, async.executionHistory().last().state)
                 val inline = selected.submitCompletable(Callable { Thread.currentThread() })
                 assertSame(caller, inline.get(5, SECONDS))
-                assertEquals(State.COMPLETED, scope.asyncTracker.tasks.last().state)
+                assertEquals(AsyncTaskState.COMPLETED, async.executionHistory().last().state)
                 assertSame(scope, Fit4jTestExecutionRegistry.currentState())
                 assertEquals("caller-request", MDC.get("requestId"))
             }
@@ -198,7 +197,6 @@ internal class AsyncContextFIT @Autowired constructor(
     @Test
     fun `untracked failure should restore the selected worker execution ID`() {
         val failure = IllegalStateException("Processing failed")
-        val scope = checkNotNull(Fit4jTestExecutionRegistry.currentState())
 
         Fit4jTestExecutionRegistry.runWithExecutionId("unregistered") {
             val result = selected.submit(Callable {
@@ -212,7 +210,7 @@ internal class AsyncContextFIT @Autowired constructor(
         // Bypass the proxy to inspect the same single worker without installing another ID.
         val restored = selected.threadPoolExecutor.submit(Callable { Fit4jTestExecutionRegistry.currentExecutionId() })
         assertNull(restored.get(5, SECONDS))
-        assertTrue(scope.asyncTracker.tasks.isEmpty())
+        assertTrue(async.executionHistory().isEmpty())
     }
 
     @Test

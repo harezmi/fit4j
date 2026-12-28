@@ -1,6 +1,6 @@
 # C plan — Simplify async task synchronization and history
 
-**Status** — In progress. C1.2 complete. C1.3 is next.
+**Status** — In progress. C1 complete. C2.1 is next.
 
 The [B plan](ASYNC_TASK_SYNCHRONIZATION_PLAN.md#b72-verification-results) established the
 regression baseline at `af28b3d`. This review follows the completed B plan at `fd7c661`.
@@ -31,9 +31,12 @@ and controlled workers. Commit only when requested.
   The test now checks notifications and history after each wait. The probe test remains because
   it alone verifies that a wait override leaves the next default probe usable. All five
   AsyncTestSupportFIT tests and all 103 async tests passed.
-- [ ] C1.3. Prefer `awaitCompletion()` and `executionHistory()` in FITs for observable behavior.
+- [x] C1.3. Prefer `awaitCompletion()` and `executionHistory()` in FITs for observable behavior.
   Keep direct tracker access where tests need internal submission states, method names,
   registration closure or manually managed scopes. Verify cancellation and scope isolation.
+  Four FIT classes now use public waits or history for observable behavior. AsyncTaskTrackingFIT
+  retains direct access for submission methods, the queued state, manual record registration and
+  finalization. All 39 focused tests and all 103 async tests passed.
 
 ## C2. Simplify concurrency tests
 
