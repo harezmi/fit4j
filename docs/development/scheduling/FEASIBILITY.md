@@ -15,7 +15,7 @@ copy both into the test source set, run the commands below and discard the check
 ```bash
 cp docs/development/scheduling/experiments/*.java src/test/java/org/fit4j/async/
 ./gradlew test --tests 'org.fit4j.async.*' apiCheck
-(cd ../business-core-execution-shell-sample && ./gradlew test --tests 'com.example.bces.scheduling.*' --rerun)
+(cd ../business-core-execution-shell-samples && ./gradlew test --tests 'com.example.bces.scheduling.*' --rerun)
 ```
 
 All 107 existing async tests and six experimental executions passed, including three repetitions

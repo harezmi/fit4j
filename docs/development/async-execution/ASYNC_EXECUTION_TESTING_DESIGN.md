@@ -22,7 +22,7 @@ flowchart LR
 | Shell contract | Spring proxy or programmatic service and executor | Fake or mocked processor | Thread isolation, caller return and future behavior |
 | End to end | Shell, executor, core and HTTP client | fit4j HTTP stub | Request identity, result and failed-call attribution |
 
-The reference project `business-core-execution-shell-sample` shares `AsyncPaymentNotificationContract` across both shells. Its annotated method returns `completedFuture(processor.process(id))` inside a Spring proxy. Its programmatic counterpart uses `submitCompletable(Callable { processor.process(id) })`. Test the proxy through Spring. Direct construction bypasses the async boundary.
+The reference project `business-core-execution-shell-samples` shares `AsyncPaymentNotificationContract` across both shells. Its annotated method returns `completedFuture(processor.process(id))` inside a Spring proxy. Its programmatic counterpart uses `submitCompletable(Callable { processor.process(id) })`. Test the proxy through Spring. Direct construction bypasses the async boundary.
 
 `PaymentNotificationExecutionModelsIT` motivates the negative controls. `AsyncPaymentNotificationE2EIT` checks a database update through a logging notification client. [AsyncHttpFIT](../../../src/test/kotlin/org/fit4j/async/AsyncHttpFIT.kt) exercises the HTTP boundary with a real client and a FIT4J stub. `NotificationExecutorIT`, `AsyncTransactionIT` and `FireAndForgetPaymentNotificationIT` cover executor policies, transaction boundaries and error routing.
 
