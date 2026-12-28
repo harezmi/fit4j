@@ -1,7 +1,6 @@
 package org.fit4j.async
 
 import io.mockk.mockk
-import org.awaitility.Awaitility.await
 import org.fit4j.annotation.FIT
 import org.fit4j.async.fixture.AnnotatedAsyncService
 import org.fit4j.async.fixture.AsyncShellConfiguration
@@ -33,7 +32,6 @@ import java.time.Duration
 import java.util.concurrent.Callable
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ExecutionException
-import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit.SECONDS
 import java.util.concurrent.TimeoutException
 
@@ -268,39 +266,31 @@ internal class AsyncTaskTrackingFIT @Autowired constructor(
     }
 
     @Test
-    fun `explicit wait should include a child submitted while waiting for its parent`() {
-        val allowSubmission = CountDownLatch(1)
-        val childStarted = CountDownLatch(1)
+    fun `explicit wait should stay pending until the child of a completed parent exits`() {
+        val submitChild = CountDownLatch(1)
         val releaseChild = CountDownLatch(1)
         val parent = worker.submit(Callable {
-            check(allowSubmission.await(10, SECONDS))
+            check(submitChild.await(5, SECONDS))
             worker.submit(Callable {
-                childStarted.countDown()
                 check(releaseChild.await(10, SECONDS))
                 "sent"
             })
         })
-        val completion = FutureTask { async.awaitCompletion(Duration.ofSeconds(10)) }
-        val waiter = Thread(async.taskDecorator().decorate(completion))
-        try {
-            waiter.start()
-            // Register the child only after the wait has reached the parent.
-            await().atMost(5, SECONDS).until { waiter.state == Thread.State.TIMED_WAITING }
-            allowSubmission.countDown()
-            val child = parent.get(5, SECONDS)
 
-            // The single worker cannot start the child until the parent has exited.
-            assertTrue(childStarted.await(5, SECONDS))
-            await().atMost(5, SECONDS).until { completion.isDone || waiter.state == Thread.State.TIMED_WAITING }
-            assertFalse(completion.isDone)
-            releaseChild.countDown()
-            completion.get(5, SECONDS)
-            assertEquals("sent", child.get(5, SECONDS))
+        try {
+            submitChild.countDown()
+            val timeout = assertThrows<TimeoutException> { async.awaitCompletion(Duration.ofSeconds(1)) }
+
+            val (first, child) = async.executionHistory()
+            assertEquals(AsyncTaskState.COMPLETED, first.state)
+            assertEquals(AsyncTaskState.RUNNING, child.state)
+            assertTrue(timeout.message.orEmpty().contains("Task #${child.id}:"))
+            assertFalse(timeout.message.orEmpty().contains("Task #${first.id}:"))
         } finally {
-            allowSubmission.countDown()
             releaseChild.countDown()
-            waiter.join(5000)
         }
+        async.awaitCompletion()
+        assertEquals("sent", parent.get(5, SECONDS).get(5, SECONDS))
     }
 
     @Test

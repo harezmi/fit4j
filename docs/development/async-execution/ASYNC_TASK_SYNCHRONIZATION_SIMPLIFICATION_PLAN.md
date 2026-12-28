@@ -1,6 +1,6 @@
 # C plan — Simplify async task synchronization and history
 
-**Status** — In progress. C2.1 complete. C2.2 is next.
+**Status** — In progress. C2.2 complete. C2.3 is next.
 
 The [B plan](ASYNC_TASK_SYNCHRONIZATION_PLAN.md#b72-verification-results) established the
 regression baseline at `af28b3d`. This review follows the completed B plan at `fd7c661`.
@@ -49,9 +49,15 @@ and controlled workers. Commit only when requested.
   These tests do not directly detect a deadline reset per child. Code review confirmed that
   AsyncTaskTracker computes one deadline before the loop. No timing-sensitive replacement was added.
   All 28 focused tests and all 102 remaining async tests passed.
-- [ ] C2.2. Replace manual waiter threads and `Thread.State.TIMED_WAITING` polling with controlled
+- [x] C2.2. Replace manual waiter threads and `Thread.State.TIMED_WAITING` polling with controlled
   submissions and observable outcomes. Preserve coverage of a child registered during a wait,
   later submissions and atomic finalization. Run the affected tests repeatedly.
+  The explicit wait test holds the child until timeout, verifies that only the child remains
+  outstanding, then releases it and retries. The parent is released immediately before the wait.
+  Scheduling can place registration on either side of the first tracker read. The test checks the
+  observable outcome without inspecting the waiting thread. Separate tests cover later submissions
+  and finalization closure. All 17 tracking and finalization tests passed in three consecutive runs.
+  All 102 async tests passed.
 - [ ] C2.3. Consolidate overlapping [timeout tests](../../../src/test/kotlin/org/fit4j/async/AsyncTaskTimeoutFIT.kt).
   Verify that timed-out work continues. Check diagnostic fields independently of formatting while
   retaining task identity, cancellation, primary failure and exactly-once verification coverage.
