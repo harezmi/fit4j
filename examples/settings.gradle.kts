@@ -30,6 +30,7 @@ dependencyResolutionManagement {
 rootProject.name = "examples"
 
 include("example-basic")
+include("example-async")
 include("example-kafka")
 include("example-grpc")
 include("example-elastic-search")

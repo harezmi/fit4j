@@ -114,6 +114,19 @@ class ApplicationTest {
 
 Run it with `./gradlew test` or `mvn test`.
 
+## Testing async execution
+
+From 1.1, add `@EnableFit4jAsync` to an `@IT` or `@FIT` to test an asynchronous shell with a fake business core.
+A probe holds the core while it checks that the shell returns control on a separate thread with the future still pending.
+For fire-and-forget calls, it checks that the caller returns while the core is held.
+In a FIT, use `async.awaitCompletion()` before checking a background task's business effect.
+Use `async.executionHistory()` to inspect submissions to selected Spring executors.
+Async support is off by default.
+
+See the [async guide](docs/USER_GUIDE.md#testing-async-execution), the [payment notification example](examples/example-async/README.md) and runnable
+[Java](verification/consumers/gradle/java-consumer/src/test/java/example/AsyncJavaConsumerTest.java) and
+[Kotlin](verification/consumers/gradle/kotlin-consumer/src/test/kotlin/example/AsyncKotlinConsumerTest.kt) tests.
+
 ## Documentation
 
 - [User guide](docs/USER_GUIDE.md) covers fixtures, mock APIs, embedded services, Testcontainers, and configuration properties.

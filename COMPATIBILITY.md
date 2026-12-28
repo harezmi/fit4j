@@ -57,6 +57,7 @@ tests, and dependency upgrades for that feature.
 
 | Feature or surface | Status | 1.x contract |
 |---|---|---|
+| [Async execution testing](docs/USER_GUIDE.md#testing-async-execution) | Planned stable API for 1.1 | The [eight application-facing types](docs/API_SURFACE.md#async-execution-testing) and [configuration defaults](docs/USER_GUIDE.md#fit4j-configuration-properties) may change until first release. Immutable history snapshots are public. Live task records and executor instrumentation remain internal. |
 | `@FIT`, `@IT`, `@FixtureForFIT` and JUnit integration | Stable API | Annotation names, targets, documented attributes, defaults, and lifecycle behavior are covered. |
 | Programmatic and declarative fixtures | Stable API | Public builders plus the documented `fit4j-fixtures.yml` structure and matching rules are covered. |
 | HTTP mocking, tracing, and HTTP DSL | Stable API | Documented DSL entry points, request/response models, extension interfaces, and behavior are covered. |
@@ -115,6 +116,22 @@ If experimental APIs are introduced later, they must be explicitly documented an
 a 1.x minor release without the stable deprecation window. Internal implementation can change in any release.
 
 ## Concurrency and process model
+
+With async support enabled, selected Spring `AsyncTaskExecutor` beans propagate the execution ID in
+both `@IT` and `@FIT`. Automatic tracking defaults to on in a FIT. For a tracked
+`ThreadPoolTaskExecutor`, fit4j requires the standard JDK `AbortPolicy` or `CallerRunsPolicy`
+implementation and adapts `CallerRunsPolicy` for submission records. Other `AsyncTaskExecutor`
+implementations keep their native rejection behavior; rejections thrown at submission still close the
+matching record. Inline execution under pool saturation is tracked and fails a probe's distinct-worker
+check. An IT or a FIT with tracking disabled keeps the original handler on pool executors. Direct native
+pool calls bypass automatic integration. Manual decoration alone only propagates the ID.
+
+Tracked records belong to one execution. Both `awaitCompletion` overloads leave registration open.
+`executionHistory()` returns immutable entries in registration order. Each entry is internally consistent,
+but the list does not represent a single instant across workers. Scope disposal ends access through the
+registry. Previously returned snapshots remain readable.
+[Finalization](docs/ARCHITECTURE.md#tracked-fit-finalization) waits for submitted task bodies, excluding
+downstream future continuations unless separately submitted through a selected executor.
 
 JUnit parallel execution of `@FIT`/`@IT` classes or methods inside one JVM is unsupported because FIT4J still
 has context-associated shared state. Tests must execute sequentially within each test JVM. Multiple isolated

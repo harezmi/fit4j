@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.extension.ExtensionContext
 import org.opentest4j.AssertionFailedError
+import java.time.Duration
 import java.util.Optional
 
 class Fit4JTestExtensionLifecycleTest {
@@ -31,6 +32,39 @@ class Fit4JTestExtensionLifecycleTest {
         Fit4jTestExecutionRegistry.runWithExecutionId(executionId) {
             assertNull(Fit4jTestExecutionRegistry.currentState())
         }
+    }
+
+    @Test
+    fun `afterEach should finalize tracked setup work and close scope when afterTestExecution is skipped`() {
+        val context = extensionContext("fixtureMethod")
+        extension.beforeEach(context)
+        val state = checkNotNull(Fit4jTestExecutionRegistry.currentState())
+        state.asyncAwaitTimeout = Duration.ofSeconds(1)
+        Fit4JTestContextManager.addFailedCall(FailedCall("HTTP", "/setup", "GET"))
+
+        val failure = assertThrows<AssertionFailedError> { extension.afterEach(context) }
+
+        assertTrue(failure.message.orEmpty().contains("/setup"))
+        assertNull(Fit4jTestExecutionRegistry.currentExecutionId())
+        Fit4jTestExecutionRegistry.runWithExecutionId(state.id) {
+            assertNull(Fit4jTestExecutionRegistry.currentState())
+        }
+    }
+
+    @Test
+    fun `afterEach should not repeat failed call verification after tracked finalization fails`() {
+        val context = extensionContext("fixtureMethod")
+        extension.beforeEach(context)
+        try {
+            checkNotNull(Fit4jTestExecutionRegistry.currentState()).asyncAwaitTimeout = Duration.ofSeconds(1)
+            Fit4JTestContextManager.addFailedCall(FailedCall("HTTP", "/untrained", "GET"))
+
+            val failure = assertThrows<AssertionFailedError> { extension.afterTestExecution(context) }
+            assertTrue(failure.message.orEmpty().contains("/untrained"))
+        } finally {
+            extension.afterEach(context)
+        }
+        assertNull(Fit4jTestExecutionRegistry.currentState())
     }
 
     @Test

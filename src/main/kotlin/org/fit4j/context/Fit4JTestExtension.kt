@@ -1,5 +1,6 @@
 package org.fit4j.context
 
+import org.fit4j.async.internal.AsyncSettings
 import org.fit4j.http.Fit4jTestRestTemplateSupport
 import org.junit.jupiter.api.Assertions
 import org.springframework.boot.resttestclient.TestRestTemplate
@@ -16,14 +17,22 @@ class Fit4JTestExtension : BeforeEachCallback, AfterEachCallback,
 
     override fun beforeEach(context: ExtensionContext) {
         Fit4jTestExecutionRegistry.beginTestMethod(context)
+        val state = checkNotNull(Fit4jTestExecutionRegistry.currentState())
+        state.asyncAwaitTimeout = state.applicationContext
+            ?.getBeanProvider(AsyncSettings::class.java)?.ifAvailable?.awaitTimeout
     }
 
     override fun afterEach(context: ExtensionContext) {
-        Fit4jTestExecutionRegistry.endTestMethod(context)
+        try {
+            // Setup failures can skip afterTestExecution.
+            finalizeTest(trackedOnly = true)
+        } finally {
+            Fit4jTestExecutionRegistry.endTestMethod(context)
+        }
     }
 
     override fun handleTestExecutionException(context: ExtensionContext, throwable: Throwable) {
-        failIfThereExistsFailedCalls()
+        finalizeTest(throwable)
         throw throwable
     }
 
@@ -42,21 +51,36 @@ class Fit4JTestExtension : BeforeEachCallback, AfterEachCallback,
     }
 
     override fun afterTestExecution(context: ExtensionContext) {
-        failIfThereExistsFailedCalls()
+        finalizeTest()
     }
 
-    private fun failIfThereExistsFailedCalls() {
-        val failedCalls = Fit4JTestContextManager.getFailedCalls()
-        if (!failedCalls.isNullOrEmpty()) {
-            Assertions.fail<String>("There are failed calls on the server side due to untrained external component interactions:\n${printFailedCalls(failedCalls)}")
+    private fun finalizeTest(primary: Throwable? = null, trackedOnly: Boolean = false) {
+        val state = Fit4jTestExecutionRegistry.currentState() ?: return
+        val timeout = state.asyncAwaitTimeout
+        if (timeout == null) {
+            if (!trackedOnly) verifyFailedCalls(state.failedCalls)
+            return
         }
+        if (!state.asyncTracker.beginFinalization()) return
+
+        var failure = primary
+        fun attempt(action: () -> Unit) {
+            try {
+                action()
+            } catch (ex: Throwable) {
+                if (failure == null) failure = ex else failure?.addSuppressed(ex)
+            }
+        }
+        attempt { state.asyncTracker.awaitCompletionAndClose(timeout) }
+        attempt { verifyFailedCalls(state.failedCalls) }
+        if (primary == null) failure?.let { throw it }
     }
 
-    private fun printFailedCalls(failedCalls: List<FailedCall>): String {
-        val builder = StringBuilder()
-        failedCalls.forEach {
-            builder.append(it.toString() + "\n")
-        }
-        return builder.toString()
+    private fun verifyFailedCalls(failedCalls: List<FailedCall>) {
+        if (failedCalls.isEmpty()) return
+        Assertions.fail<Unit>(
+            "There are failed calls on the server side due to untrained external component interactions:\n" +
+                failedCalls.joinToString(separator = "\n", postfix = "\n")
+        )
     }
 }

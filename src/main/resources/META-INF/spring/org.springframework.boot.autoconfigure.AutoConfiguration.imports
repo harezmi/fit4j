@@ -10,6 +10,7 @@ org.fit4j.autoconfigure.TestKafkaAutoConfiguration
 org.fit4j.autoconfigure.TestMockAutoConfiguration
 org.fit4j.autoconfigure.TestProtobufAutoConfiguration
 org.fit4j.autoconfigure.TestHelperAutoConfiguration
+org.fit4j.autoconfigure.TestAsyncAutoConfiguration
 org.fit4j.autoconfigure.DatabaseTestSupportAutoConfiguration
 org.fit4j.autoconfigure.TestDynamoDBAutoConfiguration
 org.fit4j.autoconfigure.TestFixtureAutoConfiguration

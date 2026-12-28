@@ -3,6 +3,7 @@ package org.fit4j.api
 import org.fit4j.annotation.FIT
 import org.fit4j.annotation.FixtureForFIT
 import org.fit4j.annotation.IT
+import org.fit4j.async.EnableFit4jAsync
 import org.fit4j.redis.EnableEmbeddedRedis
 import org.fit4j.testcontainers.Testcontainers
 import org.junit.jupiter.api.Assertions.assertArrayEquals
@@ -40,6 +41,11 @@ class StableAnnotationContractTest {
             ),
             IT::class.java.getAnnotation(TestPropertySource::class.java).properties,
         )
+    }
+
+    @Test
+    fun `EnableFit4jAsync defaults to automatic executor discovery`() {
+        assertArrayEquals(emptyArray<String>(), defaultValue(EnableFit4jAsync::class.java, "executors") as Array<*>)
     }
 
     @Test

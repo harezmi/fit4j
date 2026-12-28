@@ -1,0 +1,86 @@
+package org.fit4j.async
+
+import org.fit4j.annotation.FIT
+import org.fit4j.context.Fit4jTestExecutionRegistry
+import org.fit4j.scope.TestScope
+import org.junit.jupiter.api.AfterAll
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInstance
+import org.junit.jupiter.api.extension.AfterTestExecutionCallback
+import org.junit.jupiter.api.extension.RegisterExtension
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.beans.factory.annotation.Qualifier
+import org.springframework.boot.test.context.TestConfiguration
+import org.springframework.context.annotation.Bean
+import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit.SECONDS
+
+@FIT
+@EnableFit4jAsync
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+internal class AsyncFinalizationFIT @Autowired constructor(
+    @param:Qualifier("paymentWorker") private val worker: ThreadPoolTaskExecutor,
+    private val jdbc: JdbcTemplate,
+    private val scope: TestScope,
+) {
+    private val testReturned = CountDownLatch(1)
+    private var workerScope: String? = null
+    private var rowsAtDisposal: Int? = null
+
+    // JUnit runs this instance callback before the class-level fit4j callback.
+    @JvmField
+    @RegisterExtension
+    final val releaseWorker = AfterTestExecutionCallback { testReturned.countDown() }
+
+    @Test
+    fun `nested work submitted after test return should finish before scope and database cleanup`() {
+        jdbc.execute("CREATE TABLE async_finalization (id BIGINT PRIMARY KEY)")
+        scope.registerDestructionCallback("payment") {
+            rowsAtDisposal = countPayments()
+        }
+
+        worker.execute {
+            check(testReturned.await(5, SECONDS))
+            // This single worker can start the child only after the parent exits.
+            worker.execute {
+                workerScope = Fit4jTestExecutionRegistry.currentState()?.id
+                jdbc.update("INSERT INTO async_finalization VALUES (42)")
+            }
+        }
+    }
+
+    @AfterEach
+    fun verifyBeforeCleanup(@Autowired async: AsyncTestSupport) {
+        val state = checkNotNull(Fit4jTestExecutionRegistry.currentState())
+        assertEquals(state.id, workerScope)
+        assertEquals(1, countPayments())
+        assertEquals(
+            listOf(AsyncTaskState.COMPLETED, AsyncTaskState.COMPLETED),
+            async.executionHistory().map { it.state },
+        )
+    }
+
+    @AfterAll
+    fun verifyAfterCleanup() {
+        try {
+            assertNull(Fit4jTestExecutionRegistry.currentState())
+            assertEquals(1, rowsAtDisposal)
+            assertEquals(0, countPayments())
+        } finally {
+            jdbc.execute("DROP TABLE IF EXISTS async_finalization")
+        }
+    }
+
+    private fun countPayments() = jdbc.queryForObject("SELECT COUNT(*) FROM async_finalization", Int::class.java)
+
+    @TestConfiguration(proxyBeanMethods = false)
+    class Config {
+        @Bean
+        fun paymentWorker() = ThreadPoolTaskExecutor()
+    }
+}

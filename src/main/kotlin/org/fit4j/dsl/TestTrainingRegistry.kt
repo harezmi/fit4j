@@ -16,12 +16,18 @@ internal class TestTrainingRegistry<T, Q, R>(
             ?: throw IllegalStateException(
                 "$protocol DSL can only be used inside an active FIT4J test method or execution scope"
             )
-        trainingsByExecutionId.computeIfAbsent(executionId) { CopyOnWriteArrayList() }.add(training)
+        // Serialize registration with reset for this ID. A late worker must not recreate a cleared list.
+        trainingsByExecutionId.compute(executionId) { _, existing ->
+            check(Fit4jTestExecutionRegistry.currentState() != null) {
+                "$protocol DSL cannot register a stub for an inactive execution scope"
+            }
+            (existing ?: CopyOnWriteArrayList()).apply { add(training) }
+        }
     }
 
     fun resolve(request: Q): R? {
-        val executionId = Fit4jTestExecutionRegistry.currentExecutionId() ?: return null
-        val trainings = trainingsByExecutionId[executionId] ?: return null
+        val state = Fit4jTestExecutionRegistry.currentState() ?: return null
+        val trainings = trainingsByExecutionId[state.id] ?: return null
         val training = trainings.firstOrNull { matches(it, request) } ?: return null
         return respond(training, request)
     }

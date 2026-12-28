@@ -1,7 +1,9 @@
 package org.fit4j.context
 
+import org.fit4j.async.internal.AsyncTaskTracker
 import org.springframework.context.ApplicationContext
 import java.lang.reflect.Method
+import java.time.Duration
 import java.util.concurrent.CopyOnWriteArrayList
 
 /**
@@ -14,4 +16,7 @@ class Fit4jExecutionState(
     var testMethod: Method? = null,
     var applicationContext: ApplicationContext? = null,
     val failedCalls: CopyOnWriteArrayList<FailedCall> = CopyOnWriteArrayList(),
-)
+) {
+    internal var asyncAwaitTimeout: Duration? = null
+    internal val asyncTracker by lazy { AsyncTaskTracker(id) }
+}

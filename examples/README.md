@@ -40,6 +40,7 @@ used to call external services, such as the clients in `example-rest` that exerc
 
 Here is the list of examples:
 * [Basic](example-basic/) contains test examples to demonstrate how to start writing FITs using the library.
+* [Async execution](example-async/) tests payment notification shells with probes and verifies persisted delivery and executor routing in a FIT.
 * [gRPC](example-grpc/) contains test examples to demonstrate how to write FITs for gRPC calls (`@ImportGrpcClients`).
 * [HTTP/REST](example-rest/) contains test examples to demonstrate how to write FITs for HTTP/REST calls.
 * [Cucumber](example-cucumber/) runs Cucumber scenarios with `@FIT` Spring context, execution-scope hooks, and mock HTTP worker stubbing (`Fit4J.http`).
