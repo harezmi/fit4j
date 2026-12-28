@@ -1,6 +1,6 @@
 # C plan — Simplify async task synchronization and history
 
-**Status** — In progress. C2 complete. C3.1 is next.
+**Status** — In progress. C3.1 complete. C3.2 is next.
 
 The [B plan](ASYNC_TASK_SYNCHRONIZATION_PLAN.md#b72-verification-results) established the
 regression baseline at `af28b3d`. This review follows the completed B plan at `fd7c661`.
@@ -67,10 +67,13 @@ and controlled workers. Commit only when requested.
 
 ## C3. Review production code
 
-- [ ] C3.1. Simplify duplicate registration closure in
+- [x] C3.1. Simplify duplicate registration closure in
   [AsyncTaskTracker](../../../src/main/kotlin/org/fit4j/async/internal/AsyncTaskTracker.kt).
   Keep the successful final empty check and closure under the same lock. Close on finalization
   failure before diagnostics. Explicit waits must leave registration open on every path.
+  Successful finalization closes registration once under the final empty check's lock. Timeout
+  and exceptional exits close registration only for finalization. Interrupted waits restore the
+  interrupt flag. All 27 focused FIT tests, all 101 async tests and `apiCheck` passed.
 - [ ] C3.2. Clarify `REJECTED` for a submission that fails before task entry, including a throwing
   application task decorator. Verify propagation of the original exception and distinguish inline
   task failure after entry. Keep the five public states and align KDoc and user documentation.

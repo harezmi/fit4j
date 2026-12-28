@@ -48,6 +48,10 @@ internal class AsyncTaskTracker(private val executionId: String) {
     fun awaitCompletionAndClose(timeout: Duration) = awaitCompletion(timeout, closeRegistration = true)
 
     private fun awaitCompletion(timeout: Duration, closeRegistration: Boolean) {
+        fun closeOnFailure() {
+            if (closeRegistration) synchronized(this) { closed = true }
+        }
+
         try {
             val deadlineNanos = System.nanoTime() + timeout.toNanos()
             var index = 0
@@ -65,12 +69,13 @@ internal class AsyncTaskTracker(private val executionId: String) {
                     break
                 }
             }
-        } catch (failure: InterruptedException) {
-            Thread.currentThread().interrupt()
+        } catch (failure: Throwable) {
+            closeOnFailure()
+            if (failure is InterruptedException) Thread.currentThread().interrupt()
             throw failure
-        } finally {
-            if (closeRegistration) synchronized(this) { closed = true }
         }
+
+        closeOnFailure()
         throw timeoutFailure(timeout)
     }
 }
