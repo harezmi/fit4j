@@ -117,11 +117,14 @@ a 1.x minor release without the stable deprecation window. Internal implementati
 
 ## Concurrency and process model
 
-With async support enabled, selected Spring `ThreadPoolTaskExecutor` beans propagate the execution ID
-in both `@IT` and `@FIT`. Automatic tracking defaults to on in a FIT and requires the standard JDK
-`AbortPolicy` or `CallerRunsPolicy` implementation. Inline execution under saturation is tracked and
-fails a probe's distinct-worker check. An IT or a FIT with tracking disabled keeps the original handler.
-Direct native pool calls bypass automatic integration. Manual decoration alone only propagates the ID.
+With async support enabled, selected Spring `AsyncTaskExecutor` beans propagate the execution ID in
+both `@IT` and `@FIT`. Automatic tracking defaults to on in a FIT. For a tracked
+`ThreadPoolTaskExecutor`, fit4j requires the standard JDK `AbortPolicy` or `CallerRunsPolicy`
+implementation and adapts `CallerRunsPolicy` for submission records. Other `AsyncTaskExecutor`
+implementations keep their native rejection behavior; rejections thrown at submission still close the
+matching record. Inline execution under pool saturation is tracked and fails a probe's distinct-worker
+check. An IT or a FIT with tracking disabled keeps the original handler on pool executors. Direct native
+pool calls bypass automatic integration. Manual decoration alone only propagates the ID.
 
 Tracked records belong to one execution. Both `awaitCompletion` overloads leave registration open.
 `executionHistory()` returns immutable entries in registration order. Each entry is internally consistent,

@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.config.BeanDefinition
@@ -19,6 +20,8 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Role
 import org.springframework.context.annotation.Scope
+import org.springframework.core.task.AsyncTaskExecutor
+import org.springframework.core.task.SimpleAsyncTaskExecutor
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor
 import java.time.Duration
 import java.util.concurrent.Callable
@@ -95,6 +98,67 @@ internal class AsyncActivationTest {
             verifyTimeout(async.probe(), Duration.ofMillis(50))
             verifyTimeout(async.probe(Duration.ofMillis(100)), Duration.ofMillis(100))
         }
+    }
+
+    @Test
+    fun `discovery should propagate and track SimpleAsyncTaskExecutor`() {
+        fit.withBean("simpleWorker", SimpleAsyncTaskExecutor::class.java, { SimpleAsyncTaskExecutor() })
+            .run { context ->
+                assertNull(context.startupFailure)
+                val worker = context.getBean("simpleWorker", AsyncTaskExecutor::class.java)
+                Fit4jTestExecutionRegistry.beginExecutionScope()
+                try {
+                    val scope = checkNotNull(Fit4jTestExecutionRegistry.currentState())
+                    val observed = worker.submitCompletable(Callable { Fit4jTestExecutionRegistry.currentState() })
+                    assertSame(scope, observed.get(5, SECONDS))
+                    assertEquals(listOf("simpleWorker"), scope.asyncTracker.tasks.map { it.executorName })
+                } finally {
+                    Fit4jTestExecutionRegistry.endExecutionScope()
+                }
+            }
+    }
+
+    @Test
+    fun `explicit selection should accept SimpleAsyncTaskExecutor`() {
+        fit.withPropertyValues("fit4j.async.executors=simpleWorker")
+            .withBean("simpleWorker", SimpleAsyncTaskExecutor::class.java, { SimpleAsyncTaskExecutor() })
+            .run { context ->
+                assertNull(context.startupFailure)
+                val worker = context.getBean("simpleWorker", AsyncTaskExecutor::class.java)
+                Fit4jTestExecutionRegistry.runWithExecutionId("selected") {
+                    val observed = worker.submitCompletable(Callable { Fit4jTestExecutionRegistry.currentExecutionId() })
+                    assertEquals("selected", observed.get(5, SECONDS))
+                }
+            }
+    }
+
+    @Test
+    fun `discovery should propagate through virtual thread SimpleAsyncTaskExecutor when supported`() {
+        assumeTrue(Runtime.version().feature() >= 21)
+        fit.withBean("simpleWorker", SimpleAsyncTaskExecutor::class.java, {
+            SimpleAsyncTaskExecutor().apply { setVirtualThreads(true) }
+        }).run { context ->
+            assertNull(context.startupFailure)
+            val worker = context.getBean("simpleWorker", AsyncTaskExecutor::class.java)
+            Fit4jTestExecutionRegistry.beginExecutionScope()
+            try {
+                val scope = checkNotNull(Fit4jTestExecutionRegistry.currentState())
+                val observed = worker.submitCompletable(Callable {
+                    check(Thread.currentThread().isVirtual)
+                    Fit4jTestExecutionRegistry.currentState()
+                })
+                assertSame(scope, observed.get(5, SECONDS))
+            } finally {
+                Fit4jTestExecutionRegistry.endExecutionScope()
+            }
+        }
+    }
+
+    @Test
+    fun `tracked SimpleAsyncTaskExecutor should start without pool rejection policy validation`() {
+        fit.withPropertyValues("fit4j.async.executors=simpleWorker")
+            .withBean("simpleWorker", SimpleAsyncTaskExecutor::class.java, { SimpleAsyncTaskExecutor() })
+            .run { context -> assertNull(context.startupFailure) }
     }
 
     @Test

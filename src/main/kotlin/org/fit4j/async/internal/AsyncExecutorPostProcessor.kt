@@ -8,6 +8,7 @@ import org.springframework.beans.factory.SmartInitializingSingleton
 import org.springframework.beans.factory.config.BeanDefinition
 import org.springframework.beans.factory.config.BeanPostProcessor
 import org.springframework.beans.factory.config.ConfigurableListableBeanFactory
+import org.springframework.core.task.AsyncTaskExecutor
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor
 import java.util.concurrent.Callable
 import java.util.concurrent.ThreadPoolExecutor
@@ -21,8 +22,8 @@ internal class AsyncExecutorPostProcessor(
 
     override fun afterSingletonsInstantiated() {
         for (name in names) {
-            require(factory.containsBeanDefinition(name) && factory.isTypeMatch(name, ThreadPoolTaskExecutor::class.java)) {
-                "fit4j.async.executors requires a local ThreadPoolTaskExecutor bean named '$name'"
+            require(factory.containsBeanDefinition(name) && factory.isTypeMatch(name, AsyncTaskExecutor::class.java)) {
+                "fit4j.async.executors requires a local AsyncTaskExecutor bean named '$name'"
             }
         }
     }
@@ -36,16 +37,21 @@ internal class AsyncExecutorPostProcessor(
     }
 
     override fun postProcessAfterInitialization(bean: Any, beanName: String): Any {
-        if (bean !is ThreadPoolTaskExecutor || !isSelectedExecutor(beanName)) return bean
+        if (bean !is AsyncTaskExecutor || !isSelectedExecutor(beanName)) return bean
         return createExecutorProxy(bean, beanName)
     }
 
-    private fun createExecutorProxy(executor: ThreadPoolTaskExecutor, beanName: String): Any {
-        val callerRuns = if (tracking) configureRejectionHandling(executor.threadPoolExecutor, beanName) else null
+    private fun createExecutorProxy(executor: AsyncTaskExecutor, beanName: String): Any {
+        val callerRuns = if (tracking) poolRejectionAdapter(executor, beanName) else null
         return ProxyFactory(executor).apply {
             isProxyTargetClass = true
             addAdvice(MethodInterceptor { interceptSubmission(it, beanName, callerRuns) })
         }.proxy
+    }
+
+    private fun poolRejectionAdapter(executor: AsyncTaskExecutor, beanName: String): TrackingCallerRunsPolicy? {
+        if (executor !is ThreadPoolTaskExecutor) return null
+        return configureRejectionHandling(executor.threadPoolExecutor, beanName)
     }
 
     private fun interceptSubmission(

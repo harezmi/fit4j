@@ -4,6 +4,9 @@ Two execution shells delegate to the same synchronous [business core](src/main/k
 The [annotated service](src/main/kotlin/org/fit4j/examples/async/AsyncPaymentNotificationService.kt)
 uses Spring's `@Async` proxy. The [programmatic service](src/main/kotlin/org/fit4j/examples/async/ExecutorBasedPaymentNotificationService.kt)
 submits work directly to the same [Spring executor](src/main/kotlin/org/fit4j/examples/async/AsyncConfiguration.kt).
+The sample uses a `ThreadPoolTaskExecutor` for named workers in tests. Applications can instead expose a
+local singleton `SimpleAsyncTaskExecutor` or another `AsyncTaskExecutor`; FIT4J discovers it automatically
+when async support is enabled. See [AsyncSimpleTaskExecutorFIT](../../src/test/kotlin/org/fit4j/async/AsyncSimpleTaskExecutorFIT.kt) in the library tests.
 
 ## Verify the execution shells with ITs
 

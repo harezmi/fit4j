@@ -8,6 +8,7 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor
 @Configuration(proxyBeanMethods = false)
 @EnableAsync
 class AsyncConfiguration {
+    /** Pooled worker for predictable thread names in ITs. A local `SimpleAsyncTaskExecutor` singleton is also discovered when async support is enabled. */
     @Bean
     fun notificationExecutor() = ThreadPoolTaskExecutor().apply {
         setThreadNamePrefix("notification-")

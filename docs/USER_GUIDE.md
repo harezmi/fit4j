@@ -446,7 +446,7 @@ Check error delivery through the application's own handler. See [Spring's uncaug
 
 ## Select workers and propagate the execution ID
 
-With `@EnableFit4jAsync` alone, FIT4J discovers local singleton `ThreadPoolTaskExecutor` beans with Spring's application role. Parent-context beans, prototypes and beans marked as support or infrastructure are excluded from discovery. Framework beans sometimes use the application role too. To limit coverage to specific workers, list their bean names.
+With `@EnableFit4jAsync` alone, FIT4J discovers local singleton `AsyncTaskExecutor` beans with Spring's application role. This includes `ThreadPoolTaskExecutor`, `SimpleAsyncTaskExecutor` and other Spring async workers. Parent-context beans, prototypes and beans marked as support or infrastructure are excluded from discovery. Framework beans sometimes use the application role too. To limit coverage to specific workers, list their bean names.
 
 ```kotlin
 @FIT
@@ -454,11 +454,13 @@ With `@EnableFit4jAsync` alone, FIT4J discovers local singleton `ThreadPoolTaskE
 class PaymentNotificationFIT
 ```
 
-A nonempty annotation list takes precedence over `fit4j.async.executors`. An empty list falls back to the property, then to discovery. Explicit names must resolve to local `ThreadPoolTaskExecutor` beans. If discovery finds no eligible executor, probes remain available.
+A nonempty annotation list takes precedence over `fit4j.async.executors`. An empty list falls back to the property, then to discovery. Explicit names must resolve to local `AsyncTaskExecutor` beans. If discovery finds no eligible executor, probes remain available.
 
 Selected workers always capture the submitting execution ID and restore the previous ID on exit. In a FIT, this lets a worker [resolve a trained HTTP response](../src/test/kotlin/org/fit4j/async/AsyncHttpFIT.kt#L38) and [report untrained calls](../src/test/kotlin/org/fit4j/async/AsyncHttpFIT.kt#L55) to the originating test. The application owns transaction, security and MDC propagation. FIT4J preserves the executor's existing task decorator.
 
-Automatic integration covers `execute`, `submit` and `submitCompletable` through the Spring bean, including calls from `@Async`. Native pool access, unmanaged threads and the common pool bypass this integration. For a worker outside the selection that supports a Spring task decorator, install `async.taskDecorator()` before initialization. Use `CompositeTaskDecorator` to combine it with existing decoration. Manual decoration carries the ID only.
+In a tracked FIT, rejection-handler adaptation applies only to `ThreadPoolTaskExecutor` beans. Other async executors keep their native behavior.
+
+Automatic integration covers `execute`, `submit` and `submitCompletable` through the Spring bean, including calls from `@Async`. Native pool access, unmanaged threads and the common pool bypass this integration. For a worker outside selection that supports a Spring task decorator, install `async.taskDecorator()` before initialization. Use `CompositeTaskDecorator` to combine it with existing decoration. Manual decoration carries the ID only and does not register tasks for finalization.
 
 ## Verify a fire-and-forget result in a FIT
 

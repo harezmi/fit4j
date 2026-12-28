@@ -79,7 +79,8 @@ entries. The immutable list retains the task numbers used in timeout diagnostics
 ## Tracked FIT finalization
 
 [AsyncExecutorPostProcessor](../src/main/kotlin/org/fit4j/async/internal/AsyncExecutorPostProcessor.kt)
-instruments selected Spring executors. [AsyncTaskTracker](../src/main/kotlin/org/fit4j/async/internal/AsyncTaskTracker.kt)
+instruments selected Spring `AsyncTaskExecutor` beans. Pool rejection adaptation applies only to
+tracked `ThreadPoolTaskExecutor` workers. [AsyncTaskTracker](../src/main/kotlin/org/fit4j/async/internal/AsyncTaskTracker.kt)
 accounts for work at submission, including [nested tasks](../src/test/kotlin/org/fit4j/async/AsyncFinalizationFIT.kt#L41).
 This lifecycle also applies to tasks submitted without a probe. The active execution state owns the
 ordered history, including terminal records. The registry drops the state at scope disposal, even when

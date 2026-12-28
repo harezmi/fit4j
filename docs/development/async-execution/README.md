@@ -13,6 +13,7 @@ holding a controlled core while checking that the caller returns on a separate t
 | [Task synchronization and history](ASYNC_TASK_SYNCHRONIZATION_DESIGN.md) | Implemented | Both wait overloads and immutable execution history are available. |
 | [B implementation plan](ASYNC_TASK_SYNCHRONIZATION_PLAN.md) | Implemented | All 17 steps are complete. See the [regression and compatibility results](ASYNC_TASK_SYNCHRONIZATION_PLAN.md#b72-verification-results). |
 | [C simplification plan](ASYNC_TASK_SYNCHRONIZATION_SIMPLIFICATION_PLAN.md) | Implemented | All 12 steps are complete. See the [regression and compatibility results](ASYNC_TASK_SYNCHRONIZATION_SIMPLIFICATION_PLAN.md#c43-verification-results). |
+| [D AsyncTaskExecutor discovery](ASYNC_TASK_EXECUTOR_DISCOVERY_PLAN.md) | Implemented | AsyncTaskExecutor discovery, tests and docs. See [D5 verification results](ASYNC_TASK_EXECUTOR_DISCOVERY_PLAN.md#d5-verification-results). |
 
 The [API inventory](../../API_SURFACE.md#async-execution-testing) describes the current development build.
 Tracked FITs support explicit waits, execution history and automatic finalization. See the [user guide](../../USER_GUIDE.md#testing-async-execution)
@@ -33,6 +34,7 @@ for supported usage and the [architecture diagrams](../../ARCHITECTURE.md#async-
 
 - [AsyncProbeTest](../../../src/test/kotlin/org/fit4j/async/AsyncProbeTest.kt) covers early completion, blocking callers, failure identity and timeouts.
 - [AsyncActivationTest](../../../src/test/kotlin/org/fit4j/async/AsyncActivationTest.kt) covers executor discovery, activation and rejection policies.
+- [AsyncSimpleTaskExecutorFIT](../../../src/test/kotlin/org/fit4j/async/AsyncSimpleTaskExecutorFIT.kt) covers propagation, history and explicit waits on a `SimpleAsyncTaskExecutor` worker.
 - [AsyncTestSupportFIT](../../../src/test/kotlin/org/fit4j/async/AsyncTestSupportFIT.kt) covers explicit waits, timeouts and history through the public API.
 - [AsyncContextFIT](../../../src/test/kotlin/org/fit4j/async/AsyncContextFIT.kt) distinguishes decorator rejection from inline failure and checks snapshot ordering across executors.
 - [AsyncTaskTimeoutFIT](../../../src/test/kotlin/org/fit4j/async/AsyncTaskTimeoutFIT.kt) checks independent wait budgets and suppressed finalization failures.
