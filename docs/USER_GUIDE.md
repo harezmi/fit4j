@@ -382,14 +382,14 @@ Use `@FIT` for per-test stubs, explicit waits, execution history or automatic wa
 | `@FIT` with `fit4j.async.tracking.enabled=false` | Propagate the ID only | None | Original |
 
 Both `awaitCompletion()` and `executionHistory()` require an active tracked `@FIT`. Outside that scope,
-`awaitCompletion()` throws [AwaitCompletionFailedException](../src/main/kotlin/org/fit4j/async/AwaitCompletionFailedException.kt)
+`awaitCompletion()` throws [AwaitCompletionFailedException](src/main/kotlin/org/fit4j/async/AwaitCompletionFailedException.kt)
 with an `IllegalStateException` cause. `executionHistory()` throws `IllegalStateException` directly.
 
 ## Verify a future-returning shell
 
 Inject `org.fit4j.async.AsyncTestSupport` and create one probe per invocation. Give the shell a processor that calls `holdReturning` when the worker enters the core. The probe releases the worker after it sees the caller return a pending future. No mocking library is required.
 
-This Java example runs inside an `@FIT` class annotated with `@EnableFit4jAsync(executors = {"applicationTaskExecutor"})`. The [complete Java test](../verification/consumers/gradle/java-consumer/src/test/java/example/AsyncJavaConsumerTest.java#L31) includes imports and Spring injection.
+This Java example runs inside an `@FIT` class annotated with `@EnableFit4jAsync(executors = {"applicationTaskExecutor"})`. The [complete Java test](../verification/consumers/gradle/java-consumer/src/test/java/example/AsyncJavaConsumerTest.java#L32) includes imports and Spring injection.
 
 ```java
 private record Notifications(AsyncTaskExecutor executor, LongFunction<String> processor) {
@@ -485,7 +485,7 @@ A worker that exits exceptionally also counts as complete, so check the business
 An explicit wait returns immediately if nothing is pending and leaves registration open for later submissions.
 The default budget is `fit4j.async.tracking.await-timeout` (10 seconds). Pass a positive `Duration` that fits in nanoseconds to override it for one call, as in the routing test below. Later waits, probes and finalization keep their own budgets.
 
-[Java callers](../verification/consumers/gradle/java-consumer/src/test/java/example/AsyncJavaConsumerTest.java#L44) can call
+[Java callers](../verification/consumers/gradle/java-consumer/src/test/java/example/AsyncJavaConsumerTest.java#L45) can call
 `awaitCompletion` without checked exceptions. On failure, inspect
 `AwaitCompletionFailedException.getCause()` for `TimeoutException`, `InterruptedException`,
 `IllegalStateException` or `IllegalArgumentException`. An interrupted wait restores the interrupt flag on
@@ -494,7 +494,7 @@ expires.
 
 ## Inspect tracked submissions
 
-`async.executionHistory()` returns immediately an [AsyncExecutionHistory](../src/main/kotlin/org/fit4j/async/AsyncExecutionHistory.kt)
+`async.executionHistory()` returns immediately an [AsyncExecutionHistory](src/main/kotlin/org/fit4j/async/AsyncExecutionHistory.kt)
 snapshot. Wait first if your assertion depends on the final state. It implements `List` for streams and
 indexing, provides `filterByExecutor` for routing checks and formats every entry through `toString` for logs.
 It starts empty for each test. Neither waiting nor reading clears it.

@@ -20,7 +20,7 @@ and services increasingly declare workers as `AsyncTaskExecutor`, often backed b
 so FITs lose automatic execution-ID propagation and task tracking unless the test
 registers the executor name explicitly *and* the bean happens to be a
 `ThreadPoolTaskExecutor`, or the test installs `async.taskDecorator()` manually as
-described in [section 6 of the design](ASYNC_EXECUTION_TESTING_DESIGN.md#6-execution-id-propagation).
+described in [section 6 of the design](ASYNC_EXECUTION_TESTING_DESIGN.md#execution-id-propagation).
 
 The public contract already assumes `AsyncTaskExecutor` at call sites: shells use
 `submitCompletable`, and several FITs inject `applicationTaskExecutor` as
