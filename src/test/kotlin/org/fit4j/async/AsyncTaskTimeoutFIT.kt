@@ -70,11 +70,18 @@ internal class AsyncTaskTimeoutFIT @Autowired constructor(
                 assertTrue(message.contains("PT0.05S"))
                 assertTrue(message.contains("Execution ID: $id"))
                 assertTrue(message.contains("Pending tasks (2)"))
-                val runningLine = message.lineSequence().single { it.startsWith("Task #${active.id}:") }
-                assertTrue(runningLine.contains("executor=${active.executorName}, method=submit, state=RUNNING, elapsed=PT"))
-                assertTrue(runningLine.contains("worker=$thread, cancellation requested"))
-                val queuedLine = message.lineSequence().single { it.startsWith("Task #${waiting.id}:") }
-                assertTrue(queuedLine.contains("executor=${waiting.executorName}, method=submitCompletable, state=QUEUED"))
+                val runningLine = message.lineSequence().single { it.contains("Task #${active.id}:") }
+                assertTrue(runningLine.contains("executor=${active.executorName}"))
+                assertTrue(runningLine.contains(Regex("""\bmethod=submit\b""")))
+                assertTrue(runningLine.contains("state=RUNNING"))
+                assertTrue(runningLine.contains("elapsed=PT"))
+                assertTrue(runningLine.contains("worker=$thread"))
+                assertTrue(runningLine.contains("cancellation requested"))
+
+                val queuedLine = message.lineSequence().single { it.contains("Task #${waiting.id}:") }
+                assertTrue(queuedLine.contains("executor=${waiting.executorName}"))
+                assertTrue(queuedLine.contains("method=submitCompletable"))
+                assertTrue(queuedLine.contains("state=QUEUED"))
                 assertFalse(queuedLine.contains("cancellation requested"))
                 assertFalse(message.contains("Task #${finished.id}:"))
                 assertFalse(message.contains("Task #${cancelled.id}:"))
@@ -128,38 +135,26 @@ internal class AsyncTaskTimeoutFIT @Autowired constructor(
     }
 
     @Test
-    fun `awaitCompletion should use the configured tracking timeout without cancelling work`() {
+    fun `a wait override should leave the configured budget for later waits and finalization`() {
         val release = CountDownLatch(1)
         val pending = worker.submit(Callable {
             check(release.await(10, SECONDS))
             "sent"
         })
         try {
-            val failure = assertThrows<TimeoutException> { async.awaitCompletion() }
-            assertTrue(failure.message.orEmpty().contains("PT0.05S"))
-            assertTrue(failure.message.orEmpty().contains("Task #1:"))
-            assertFalse(pending.isDone)
-        } finally {
-            release.countDown()
-        }
-        assertEquals("sent", pending.get(5, SECONDS))
-    }
-
-    @Test
-    fun `a wait override should leave the configured budget for later waits and finalization`() {
-        val release = CountDownLatch(1)
-        val pending = worker.submit(Callable { check(release.await(10, SECONDS)) })
-        try {
             val override = assertThrows<TimeoutException> { async.awaitCompletion(Duration.ofMillis(5)) }
             assertTrue(override.message.orEmpty().contains("PT0.005S"))
             val next = assertThrows<TimeoutException> { async.awaitCompletion() }
             assertTrue(next.message.orEmpty().contains("PT0.05S"))
+            assertTrue(next.message.orEmpty().contains("Task #1:"))
+            assertFalse(pending.isDone)
+
             val finalization = assertThrows<TimeoutException> { extension.afterTestExecution(context) }
             assertTrue(finalization.message.orEmpty().contains("PT0.05S"))
         } finally {
             release.countDown()
-            pending.get(5, SECONDS)
         }
+        assertEquals("sent", pending.get(5, SECONDS))
     }
 
     @Test

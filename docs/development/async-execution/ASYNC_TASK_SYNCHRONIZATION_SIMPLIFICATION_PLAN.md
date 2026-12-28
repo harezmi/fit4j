@@ -1,6 +1,6 @@
 # C plan — Simplify async task synchronization and history
 
-**Status** — In progress. C2.2 complete. C2.3 is next.
+**Status** — In progress. C2 complete. C3.1 is next.
 
 The [B plan](ASYNC_TASK_SYNCHRONIZATION_PLAN.md#b72-verification-results) established the
 regression baseline at `af28b3d`. This review follows the completed B plan at `fd7c661`.
@@ -58,9 +58,12 @@ and controlled workers. Commit only when requested.
   observable outcome without inspecting the waiting thread. Separate tests cover later submissions
   and finalization closure. All 17 tracking and finalization tests passed in three consecutive runs.
   All 102 async tests passed.
-- [ ] C2.3. Consolidate overlapping [timeout tests](../../../src/test/kotlin/org/fit4j/async/AsyncTaskTimeoutFIT.kt).
+- [x] C2.3. Consolidate overlapping [timeout tests](../../../src/test/kotlin/org/fit4j/async/AsyncTaskTimeoutFIT.kt).
   Verify that timed-out work continues. Check diagnostic fields independently of formatting while
   retaining task identity, cancellation, primary failure and exactly-once verification coverage.
+  The override test now also verifies that the task stays pending and returns its result after
+  release. Diagnostic checks allow fields to appear in any order within each task line.
+  All five AsyncTaskTimeoutFIT tests and all 101 async tests passed.
 
 ## C3. Review production code
 
