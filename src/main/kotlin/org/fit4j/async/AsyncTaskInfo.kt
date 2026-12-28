@@ -33,4 +33,10 @@ class AsyncTaskInfo internal constructor(
     val worker: AsyncThreadInfo?,
     /** True once an accepted cancellation is observed, even if the body runs to completion. */
     val cancellationRequested: Boolean,
-)
+) {
+    override fun toString(): String = buildString {
+        append("Task #$id: executor=$executorName, state=$state")
+        worker?.name?.let { append(", worker=$it") }
+        if (cancellationRequested) append(", cancellation requested")
+    }
+}

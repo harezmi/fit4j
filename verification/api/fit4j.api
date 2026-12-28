@@ -45,6 +45,7 @@ public final class org/fit4j/async/AsyncTaskInfo {
 	public final fun getId ()J
 	public final fun getState ()Lorg/fit4j/async/AsyncTaskState;
 	public final fun getWorker ()Lorg/fit4j/async/AsyncThreadInfo;
+	public fun toString ()Ljava/lang/String;
 }
 
 public final class org/fit4j/async/AsyncTaskState : java/lang/Enum {
