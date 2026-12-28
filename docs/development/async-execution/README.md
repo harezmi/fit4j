@@ -12,6 +12,7 @@ holding a controlled core while checking that the caller returns on a separate t
 | [Simplification plan](ASYNC_EXECUTION_SIMPLIFICATION_PLAN.md) | Implemented | All 16 steps are complete. See the [regression and compatibility results](ASYNC_EXECUTION_SIMPLIFICATION_PLAN.md#a62-verification-results). |
 | [Task synchronization and history](ASYNC_TASK_SYNCHRONIZATION_DESIGN.md) | Implemented | Both wait overloads and immutable execution history are available. |
 | [B implementation plan](ASYNC_TASK_SYNCHRONIZATION_PLAN.md) | Implemented | All 17 steps are complete. See the [regression and compatibility results](ASYNC_TASK_SYNCHRONIZATION_PLAN.md#b72-verification-results). |
+| [C simplification plan](ASYNC_TASK_SYNCHRONIZATION_SIMPLIFICATION_PLAN.md) | In progress | C1.1 complete. Next up is C1.2. |
 
 The [API inventory](../../API_SURFACE.md#async-execution-testing) describes the current development build.
 Tracked FITs support explicit waits, execution history and automatic finalization. See the [user guide](../../USER_GUIDE.md#testing-async-execution)
@@ -32,6 +33,7 @@ for supported usage and the [architecture diagrams](../../ARCHITECTURE.md#async-
 
 - [AsyncProbeTest](../../../src/test/kotlin/org/fit4j/async/AsyncProbeTest.kt) covers early completion, blocking callers, failure identity and timeouts.
 - [AsyncActivationTest](../../../src/test/kotlin/org/fit4j/async/AsyncActivationTest.kt) covers executor discovery, activation and rejection policies.
+- [AsyncTestSupportFIT](../../../src/test/kotlin/org/fit4j/async/AsyncTestSupportFIT.kt) covers explicit waits, timeouts and history through the public API.
 - [AsyncScopeIsolationFIT](../../../src/test/kotlin/org/fit4j/async/AsyncScopeIsolationFIT.kt) checks worker reuse and late completion across scopes.
 - [AsyncTaskTrackingFIT](../../../src/test/kotlin/org/fit4j/async/AsyncTaskTrackingFIT.kt) covers cancellation, nested submissions and registration closure.
 - [AsyncFinalizationFIT](../../../src/test/kotlin/org/fit4j/async/AsyncFinalizationFIT.kt) checks scope disposal and database cleanup order.
