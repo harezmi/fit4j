@@ -9,7 +9,6 @@ import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.core.task.AsyncTaskExecutor
-import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.test.context.TestPropertySource
 import java.time.Duration
 import java.util.concurrent.Callable
@@ -74,30 +73,24 @@ internal class AsyncTestSupportFIT @Autowired constructor(private val async: Asy
     }
 
     @Test
-    fun `successive waits should expose the payment and then its refund`(
+    fun `successive waits should expose each notification and retain earlier submissions`(
         @Autowired @Qualifier("applicationTaskExecutor") worker: AsyncTaskExecutor,
-        @Autowired jdbc: JdbcTemplate,
     ) {
-        fun paymentStatus() = jdbc.queryForObject(
-            "SELECT status FROM async_payments WHERE id = 42", String::class.java
-        )
+        val notifications = mutableListOf<Long>()
 
-        jdbc.execute("CREATE TABLE async_payments (id BIGINT PRIMARY KEY, status VARCHAR(20))")
-        try {
-            worker.execute { jdbc.update("INSERT INTO async_payments VALUES (42, 'PAID')") }
-            async.awaitCompletion()
-            assertEquals("PAID", paymentStatus())
-            val payment = async.executionHistory().single()
-            assertEquals(AsyncTaskState.COMPLETED, payment.state)
+        worker.execute { notifications.add(42L) }
+        async.awaitCompletion()
 
-            worker.execute { jdbc.update("UPDATE async_payments SET status = 'REFUNDED' WHERE id = 42") }
-            async.awaitCompletion(Duration.ofSeconds(5))
-            assertEquals("REFUNDED", paymentStatus())
-            val history = async.executionHistory()
-            assertEquals(listOf(payment.id, payment.id + 1), history.map { it.id })
-            assertTrue(history.all { it.state == AsyncTaskState.COMPLETED })
-        } finally {
-            jdbc.execute("DROP TABLE async_payments")
-        }
+        assertEquals(listOf(42L), notifications)
+        val first = async.executionHistory().single()
+        assertEquals(AsyncTaskState.COMPLETED, first.state)
+
+        worker.execute { notifications.add(73L) }
+        async.awaitCompletion(Duration.ofSeconds(5))
+
+        assertEquals(listOf(42L, 73L), notifications)
+        val history = async.executionHistory()
+        assertEquals(listOf(first.id, first.id + 1), history.map { it.id })
+        assertTrue(history.all { it.state == AsyncTaskState.COMPLETED })
     }
 }

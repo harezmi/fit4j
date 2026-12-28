@@ -1,6 +1,6 @@
 # C plan — Simplify async task synchronization and history
 
-**Status** — In progress. C1.1 complete. C1.2 is next.
+**Status** — In progress. C1.2 complete. C1.3 is next.
 
 The [B plan](ASYNC_TASK_SYNCHRONIZATION_PLAN.md#b72-verification-results) established the
 regression baseline at `af28b3d`. This review follows the completed B plan at `fd7c661`.
@@ -24,10 +24,13 @@ and controlled workers. Commit only when requested.
   Preserve test bodies, names and Spring configuration. Run both classes and the async suite.
   All seven tests passed in the focused run, followed by all 103 async tests. The original
   test bodies are unchanged. Two tests remain in AsyncActivationFIT and five moved to AsyncTestSupportFIT.
-- [ ] C1.2. Replace the repeated-wait test's SQL setup and cleanup with a test-local observable
+- [x] C1.2. Replace the repeated-wait test's SQL setup and cleanup with a test-local observable
   result. Keep assertions after both waits and verify retained history. Preserve the
   [persisted example](../../../examples/example-async/README.md). Review the short override
   probe test for distinct coverage before removing or merging it.
+  The test now checks notifications and history after each wait. The probe test remains because
+  it alone verifies that a wait override leaves the next default probe usable. All five
+  AsyncTestSupportFIT tests and all 103 async tests passed.
 - [ ] C1.3. Prefer `awaitCompletion()` and `executionHistory()` in FITs for observable behavior.
   Keep direct tracker access where tests need internal submission states, method names,
   registration closure or manually managed scopes. Verify cancellation and scope isolation.
