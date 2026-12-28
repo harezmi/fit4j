@@ -1,15 +1,12 @@
 package org.fit4j.async
 
-import io.mockk.every
 import io.mockk.mockk
-import io.mockk.slot
 import org.awaitility.Awaitility.await
 import org.fit4j.annotation.FIT
 import org.fit4j.async.fixture.AnnotatedAsyncService
 import org.fit4j.async.fixture.AsyncShellConfiguration
 import org.fit4j.async.fixture.ExecutorBasedAsyncService
 import org.fit4j.async.fixture.TestProcessor
-import org.fit4j.async.internal.AsyncTaskRecord
 import org.fit4j.async.internal.AsyncTaskRecord.State
 import org.fit4j.context.FailedCall
 import org.fit4j.context.Fit4JTestContextManager
@@ -304,27 +301,6 @@ internal class AsyncTaskTrackingFIT @Autowired constructor(
             releaseChild.countDown()
             waiter.join(5000)
         }
-    }
-
-    @Test
-    fun `a child registered during an explicit wait should receive only the remaining budget`() {
-        // Observe the budgets directly instead of asserting wall-clock timing on a busy worker.
-        val parent = mockk<AsyncTaskRecord>()
-        val child = mockk<AsyncTaskRecord>()
-        val parentBudget = slot<Long>()
-        val childBudget = slot<Long>()
-        every { parent.awaitCompletion(capture(parentBudget)) } answers {
-            tracker.register(child)
-            true
-        } andThen true
-        every { child.awaitCompletion(capture(childBudget)) } returns true
-        tracker.register(parent)
-
-        val timeout = Duration.ofSeconds(2)
-        async.awaitCompletion(timeout)
-
-        assertTrue(parentBudget.captured in 1..timeout.toNanos())
-        assertTrue(childBudget.captured in 1 until parentBudget.captured)
     }
 
     @Test

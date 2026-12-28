@@ -1,6 +1,6 @@
 # C plan — Simplify async task synchronization and history
 
-**Status** — In progress. C1 complete. C2.1 is next.
+**Status** — In progress. C2.1 complete. C2.2 is next.
 
 The [B plan](ASYNC_TASK_SYNCHRONIZATION_PLAN.md#b72-verification-results) established the
 regression baseline at `af28b3d`. This review follows the completed B plan at `fd7c661`.
@@ -40,10 +40,15 @@ and controlled workers. Commit only when requested.
 
 ## C2. Simplify concurrency tests
 
-- [ ] C2.1. Remove the mocked record budget test in
+- [x] C2.1. Remove the mocked record budget test in
   [AsyncTaskTrackingFIT](../../../src/test/kotlin/org/fit4j/async/AsyncTaskTrackingFIT.kt).
   Assess remaining coverage of one deadline across nested work. If needed, add a focused tracker
   test without asserting exact elapsed times or introducing a production clock abstraction.
+  Removed the mock-based comparison of parent and child budgets. AsyncTaskTrackingFIT and
+  AsyncFinalizationFIT cover nested work. AsyncTaskTimeoutFIT covers timeout handling and overrides.
+  These tests do not directly detect a deadline reset per child. Code review confirmed that
+  AsyncTaskTracker computes one deadline before the loop. No timing-sensitive replacement was added.
+  All 28 focused tests and all 102 remaining async tests passed.
 - [ ] C2.2. Replace manual waiter threads and `Thread.State.TIMED_WAITING` polling with controlled
   submissions and observable outcomes. Preserve coverage of a child registered during a wait,
   later submissions and atomic finalization. Run the affected tests repeatedly.

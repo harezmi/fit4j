@@ -12,7 +12,7 @@ holding a controlled core while checking that the caller returns on a separate t
 | [Simplification plan](ASYNC_EXECUTION_SIMPLIFICATION_PLAN.md) | Implemented | All 16 steps are complete. See the [regression and compatibility results](ASYNC_EXECUTION_SIMPLIFICATION_PLAN.md#a62-verification-results). |
 | [Task synchronization and history](ASYNC_TASK_SYNCHRONIZATION_DESIGN.md) | Implemented | Both wait overloads and immutable execution history are available. |
 | [B implementation plan](ASYNC_TASK_SYNCHRONIZATION_PLAN.md) | Implemented | All 17 steps are complete. See the [regression and compatibility results](ASYNC_TASK_SYNCHRONIZATION_PLAN.md#b72-verification-results). |
-| [C simplification plan](ASYNC_TASK_SYNCHRONIZATION_SIMPLIFICATION_PLAN.md) | In progress | C1 complete. Next up is C2.1. |
+| [C simplification plan](ASYNC_TASK_SYNCHRONIZATION_SIMPLIFICATION_PLAN.md) | In progress | C2.1 complete. Next up is C2.2. |
 
 The [API inventory](../../API_SURFACE.md#async-execution-testing) describes the current development build.
 Tracked FITs support explicit waits, execution history and automatic finalization. See the [user guide](../../USER_GUIDE.md#testing-async-execution)
