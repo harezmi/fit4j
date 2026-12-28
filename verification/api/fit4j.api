@@ -73,6 +73,10 @@ public final class org/fit4j/async/AsyncThreadInfo {
 	public final fun getName ()Ljava/lang/String;
 }
 
+public final class org/fit4j/async/AwaitCompletionFailedException : java/lang/RuntimeException {
+	public fun <init> (Ljava/lang/String;Ljava/lang/Throwable;)V
+}
+
 public abstract interface annotation class org/fit4j/async/EnableFit4jAsync : java/lang/annotation/Annotation {
 	public abstract fun executors ()[Ljava/lang/String;
 }

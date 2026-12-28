@@ -27,9 +27,7 @@ Use a probe to verify that a shell returns while the core is held.
 The `AsyncTestSupport` API retains the existing probe factories and manual decorator.
 
 ```kotlin
-@Throws(TimeoutException::class, InterruptedException::class)
 fun awaitCompletion()
-@Throws(TimeoutException::class, InterruptedException::class)
 fun awaitCompletion(timeout: Duration)
 fun executionHistory(): List<AsyncTaskInfo>
 ```
@@ -91,16 +89,16 @@ Do not wait while holding a resource that the worker needs, such as a database l
 
 ### Wait failures in Kotlin and Java
 
-Both overloads propagate the tracker's exceptions directly. Declare both with Kotlin `@Throws`
-on the interface so Java callers can catch them or declare
-`throws TimeoutException, InterruptedException` on a JUnit method. Kotlin callers need no
-declaration. An uncaught exception fails the test in either language.
+Both overloads throw [AwaitCompletionFailedException](../../../src/main/kotlin/org/fit4j/async/AwaitCompletionFailedException.kt)
+when the wait fails. The wrapper is unchecked so Java FIT tests do not declare checked exceptions.
+Inspect [cause] for the specific reason. An uncaught exception fails the test in either language.
 
-- Throw `java.util.concurrent.TimeoutException` when the budget expires with work outstanding.
+- Use `java.util.concurrent.TimeoutException` as the cause when the budget expires with work outstanding.
   Include the budget, execution ID and pending task details using the existing diagnostic format.
   If work finishes during diagnostic collection, retain the timeout and explain the empty snapshot.
-- If interrupted while waiting, restore the caller's interrupt flag and rethrow the original
-  `java.lang.InterruptedException`. A retry on the same thread can immediately observe that flag.
+- If interrupted while waiting, restore the caller's interrupt flag and use the original
+  `java.lang.InterruptedException` as the cause. A retry on the same thread can immediately observe that flag.
+- Use `IllegalStateException` or `IllegalArgumentException` as the cause for scope and duration errors.
 
 Neither failure closes registration, cancels work, clears records or consumes verification failures.
 A later submission can still register. A retry or automatic finalization gets a fresh budget.
@@ -168,7 +166,14 @@ observation time. Later registrations appear only in subsequent snapshots. Neith
 callers can mutate the list or its entries. A wait and a subsequent read are separate observations.
 
 ```java
-async.awaitCompletion(Duration.ofSeconds(2));
+try {
+    async.awaitCompletion(Duration.ofSeconds(2));
+} catch (AwaitCompletionFailedException failure) {
+    if (failure.getCause() instanceof TimeoutException) {
+        // handle budget expiry
+    }
+    throw failure;
+}
 List<AsyncTaskInfo> history = async.executionHistory();
 assertTrue(history.stream().anyMatch(task ->
     "notificationExecutor".equals(task.getExecutorName())

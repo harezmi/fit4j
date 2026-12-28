@@ -16,7 +16,6 @@ import org.springframework.core.task.AsyncTaskExecutor;
 import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.TimeoutException;
 import java.util.function.LongFunction;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -44,8 +43,7 @@ class AsyncJavaConsumerTest {
     @Test
     void readsImmutableHistoryAfterAwaitingCompletion(
             @Autowired AsyncTestSupport async,
-            @Autowired @Qualifier("applicationTaskExecutor") AsyncTaskExecutor executor)
-            throws TimeoutException, InterruptedException {
+            @Autowired @Qualifier("applicationTaskExecutor") AsyncTaskExecutor executor) {
         Notifications service = new Notifications(executor, id -> Thread.currentThread().getName());
 
         CompletableFuture<String> workerName = service.send(42L);

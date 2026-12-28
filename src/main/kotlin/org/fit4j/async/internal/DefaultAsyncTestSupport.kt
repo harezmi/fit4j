@@ -3,6 +3,7 @@ package org.fit4j.async.internal
 import org.fit4j.async.AsyncProbe
 import org.fit4j.async.AsyncTaskInfo
 import org.fit4j.async.AsyncTestSupport
+import org.fit4j.async.AwaitCompletionFailedException
 import org.fit4j.context.Fit4jTestExecutionRegistry
 import java.time.Duration
 
@@ -18,11 +19,21 @@ internal class DefaultAsyncTestSupport(
         return createProbe(timeout)
     }
 
-    override fun awaitCompletion() = withTracking { tracker, timeout -> tracker.awaitCompletion(timeout) }
+    override fun awaitCompletion() = awaitCompletionSafely {
+        withTracking { tracker, timeout -> tracker.awaitCompletion(timeout) }
+    }
 
-    override fun awaitCompletion(timeout: Duration) {
+    override fun awaitCompletion(timeout: Duration) = awaitCompletionSafely {
         settings.validateTimeout(timeout, "awaitCompletion timeout")
         withTracking { tracker, _ -> tracker.awaitCompletion(timeout) }
+    }
+
+    private inline fun awaitCompletionSafely(block: () -> Unit) {
+        try {
+            block()
+        } catch (failure: Throwable) {
+            throw AwaitCompletionFailedException(failure.message ?: "awaitCompletion failed", failure)
+        }
     }
 
     override fun executionHistory(): List<AsyncTaskInfo> = withTracking { tracker, _ -> tracker.snapshot() }

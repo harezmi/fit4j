@@ -3,7 +3,6 @@ package org.fit4j.async
 import org.fit4j.async.internal.Fit4jTaskDecorator
 import org.springframework.core.task.TaskDecorator
 import java.time.Duration
-import java.util.concurrent.TimeoutException
 import kotlin.jvm.JvmDefaultWithoutCompatibility
 
 /** Provides execution probes, tracked FIT waits, execution history and test context propagation. */
@@ -27,23 +26,16 @@ interface AsyncTestSupport {
      * Call from the test thread. Completion includes exceptional exits and does not imply success.
      * A failed wait does not cancel tasks or replace automatic verification.
      *
-     * @throws IllegalStateException if there is no active tracked FIT scope
-     * @throws TimeoutException if work remains when the budget expires
-     * @throws InterruptedException if interrupted while waiting, with the interrupt flag restored
+     * @throws AwaitCompletionFailedException when the wait fails; inspect [AwaitCompletionFailedException.cause]
      */
-    @Throws(TimeoutException::class, InterruptedException::class)
     fun awaitCompletion()
 
     /**
      * Like [awaitCompletion], with one [timeout] shared by all tracked tasks, including nested work.
      * This override applies only to this call. It leaves later waits, probes and finalization unchanged.
      *
-     * @throws IllegalArgumentException if [timeout] is non-positive or cannot fit in nanoseconds
-     * @throws IllegalStateException if there is no active tracked FIT scope
-     * @throws TimeoutException if work remains when the budget expires
-     * @throws InterruptedException if interrupted while waiting, with the interrupt flag restored
+     * @throws AwaitCompletionFailedException when the wait fails; inspect [AwaitCompletionFailedException.cause]
      */
-    @Throws(TimeoutException::class, InterruptedException::class)
     fun awaitCompletion(timeout: Duration)
 
     /**

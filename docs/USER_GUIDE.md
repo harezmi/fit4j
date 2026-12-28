@@ -381,7 +381,9 @@ Use `@FIT` for per-test stubs, explicit waits, execution history or automatic wa
 | `@FIT` with default settings | Propagate the ID and track submissions | Before failed-call verification | Standard JDK `AbortPolicy` or `CallerRunsPolicy` |
 | `@FIT` with `fit4j.async.tracking.enabled=false` | Propagate the ID only | None | Original |
 
-Both `awaitCompletion()` and `executionHistory()` require an active tracked `@FIT`. They throw `IllegalStateException` in an ordinary `@IT`, with tracking disabled or after the scope closes.
+Both `awaitCompletion()` and `executionHistory()` require an active tracked `@FIT`. Outside that scope,
+`awaitCompletion()` throws [AwaitCompletionFailedException](src/main/kotlin/org/fit4j/async/AwaitCompletionFailedException.kt)
+with an `IllegalStateException` cause. `executionHistory()` throws `IllegalStateException` directly.
 
 ## Verify a future-returning shell
 
@@ -483,7 +485,12 @@ A worker that exits exceptionally also counts as complete, so check the business
 An explicit wait returns immediately if nothing is pending and leaves registration open for later submissions.
 The default budget is `fit4j.async.tracking.await-timeout` (10 seconds). Pass a positive `Duration` that fits in nanoseconds to override it for one call, as in the routing test below. Later waits, probes and finalization keep their own budgets.
 
-[Java callers](../verification/consumers/gradle/java-consumer/src/test/java/example/AsyncJavaConsumerTest.java#L45) must catch or declare `TimeoutException` and `InterruptedException`. An interrupted wait restores the interrupt flag.
+[Java callers](../verification/consumers/gradle/java-consumer/src/test/java/example/AsyncJavaConsumerTest.java#L45) can call
+`awaitCompletion` without checked exceptions. On failure, inspect
+`AwaitCompletionFailedException.getCause()` for `TimeoutException`, `InterruptedException`,
+`IllegalStateException` or `IllegalArgumentException`. An interrupted wait restores the interrupt flag on
+the waiting thread. JUnit finalization still reports `TimeoutException` directly when the automatic wait
+expires.
 
 ## Inspect tracked submissions
 

@@ -63,9 +63,9 @@ internal class AsyncTaskTimeoutFIT @Autowired constructor(
             assertEquals(AsyncTaskState.WAITING, waiting.state)
             assertEquals(AsyncTaskState.CANCELLED, cancelled.state)
 
-            val explicit = assertThrows<TimeoutException> { async.awaitCompletion() }
+            val explicit = assertThrows<AwaitCompletionFailedException> { async.awaitCompletion() }
             val finalization = assertThrows<TimeoutException> { extension.afterTestExecution(context) }
-            for (failure in listOf(explicit, finalization)) {
+            for (failure in listOf(checkNotNull(explicit.cause as? TimeoutException), finalization)) {
                 val message = checkNotNull(failure.message)
                 assertTrue(message.contains("PT0.05S"))
                 assertTrue(message.contains("Execution ID: $id"))
@@ -116,7 +116,7 @@ internal class AsyncTaskTimeoutFIT @Autowired constructor(
         val pending = worker.submit(Callable { check(release.await(10, SECONDS)) })
         try {
             Fit4JTestContextManager.addFailedCall(FailedCall("HTTP", "/payment", "POST"))
-            assertThrows<TimeoutException> { async.awaitCompletion() }
+            assertThrows<AwaitCompletionFailedException> { async.awaitCompletion() }
             val thrown = assertThrows<AssertionError> {
                 extension.handleTestExecutionException(context, primary)
             }
@@ -142,11 +142,11 @@ internal class AsyncTaskTimeoutFIT @Autowired constructor(
             "sent"
         })
         try {
-            val override = assertThrows<TimeoutException> { async.awaitCompletion(Duration.ofMillis(5)) }
-            assertTrue(override.message.orEmpty().contains("PT0.005S"))
-            val next = assertThrows<TimeoutException> { async.awaitCompletion() }
-            assertTrue(next.message.orEmpty().contains("PT0.05S"))
-            assertTrue(next.message.orEmpty().contains("Task #1:"))
+            val override = assertThrows<AwaitCompletionFailedException> { async.awaitCompletion(Duration.ofMillis(5)) }
+            assertTrue(override.cause!!.message.orEmpty().contains("PT0.005S"))
+            val next = assertThrows<AwaitCompletionFailedException> { async.awaitCompletion() }
+            assertTrue(next.cause!!.message.orEmpty().contains("PT0.05S"))
+            assertTrue(next.cause!!.message.orEmpty().contains("Task #1:"))
             assertFalse(pending.isDone)
 
             val finalization = assertThrows<TimeoutException> { extension.afterTestExecution(context) }
@@ -163,13 +163,13 @@ internal class AsyncTaskTimeoutFIT @Autowired constructor(
         val pending = worker.submit(Callable { check(release.await(10, SECONDS)) })
         val timeout = try {
             Fit4JTestContextManager.addFailedCall(FailedCall("HTTP", "/refund", "POST"))
-            assertThrows<TimeoutException> { async.awaitCompletion() }
+            assertThrows<AwaitCompletionFailedException> { async.awaitCompletion() }
         } finally {
             release.countDown()
             pending.get(5, SECONDS)
         }
 
-        val thrown = assertThrows<TimeoutException> {
+        val thrown = assertThrows<AwaitCompletionFailedException> {
             extension.handleTestExecutionException(context, timeout)
         }
         extension.afterTestExecution(context)

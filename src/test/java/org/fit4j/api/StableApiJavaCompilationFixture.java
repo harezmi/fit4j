@@ -20,8 +20,6 @@ import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.TimeoutException;
-
 /** Compile-only coverage for supported Java call sites. */
 @FIT(fixtureFilePath = "fixtures.yml", webEnvironment = SpringBootTest.WebEnvironment.MOCK)
 class StableApiJavaCompilationFixture {
@@ -36,8 +34,7 @@ class StableApiJavaCompilationFixture {
         postgres.getBuilder();
     }
 
-    List<AsyncTaskInfo> awaitAndReadHistory(AsyncTestSupport async, Duration timeout)
-            throws TimeoutException, InterruptedException {
+    List<AsyncTaskInfo> awaitAndReadHistory(AsyncTestSupport async, Duration timeout) {
         if (timeout == null) {
             async.awaitCompletion();
         } else {

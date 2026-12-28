@@ -143,7 +143,7 @@ internal class AsyncTaskTrackingFIT @Autowired constructor(
                 running = async.executionHistory().last()
                 assertTrue(running.cancellationRequested)
                 assertEquals(AsyncTaskState.RUNNING, running.state)
-                assertThrows<TimeoutException> { async.awaitCompletion(Duration.ofMillis(50)) }
+                assertThrows<AwaitCompletionFailedException> { async.awaitCompletion(Duration.ofMillis(50)) }
             } finally {
                 release.countDown()
             }
@@ -279,13 +279,13 @@ internal class AsyncTaskTrackingFIT @Autowired constructor(
 
         try {
             submitChild.countDown()
-            val timeout = assertThrows<TimeoutException> { async.awaitCompletion(Duration.ofSeconds(1)) }
+            val timeout = assertThrows<AwaitCompletionFailedException> { async.awaitCompletion(Duration.ofSeconds(1)) }
 
             val (first, child) = async.executionHistory()
             assertEquals(AsyncTaskState.COMPLETED, first.state)
             assertEquals(AsyncTaskState.RUNNING, child.state)
-            assertTrue(timeout.message.orEmpty().contains("Task #${child.id}:"))
-            assertFalse(timeout.message.orEmpty().contains("Task #${first.id}:"))
+            assertTrue(timeout.cause!!.message.orEmpty().contains("Task #${child.id}:"))
+            assertFalse(timeout.cause!!.message.orEmpty().contains("Task #${first.id}:"))
         } finally {
             releaseChild.countDown()
         }
@@ -304,8 +304,8 @@ internal class AsyncTaskTrackingFIT @Autowired constructor(
             "sent"
         })
         try {
-            val timeout = assertThrows<TimeoutException> { async.awaitCompletion(Duration.ofMillis(50)) }
-            assertTrue(timeout.message.orEmpty().contains("Task #2:"))
+            val timeout = assertThrows<AwaitCompletionFailedException> { async.awaitCompletion(Duration.ofMillis(50)) }
+            assertTrue(timeout.cause!!.message.orEmpty().contains("Task #2:"))
         } finally {
             release.countDown()
         }
@@ -368,7 +368,8 @@ internal class AsyncTaskTrackingFIT @Autowired constructor(
         })
         try {
             Thread.currentThread().interrupt()
-            assertThrows<InterruptedException> { async.awaitCompletion(Duration.ofSeconds(5)) }
+            val interrupted = assertThrows<AwaitCompletionFailedException> { async.awaitCompletion(Duration.ofSeconds(5)) }
+            assertTrue(interrupted.cause is InterruptedException)
             assertTrue(Thread.interrupted())
             assertFalse(first.isDone)
         } finally {

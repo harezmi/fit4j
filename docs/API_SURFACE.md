@@ -22,7 +22,7 @@ parameters reject Java `null` according to Kotlin's generated runtime checks unl
 
 ### Async execution testing
 
-The 1.1 development build exposes eight types in `org.fit4j.async`. Their first release establishes the
+The 1.1 development build exposes nine types in `org.fit4j.async`. Their first release establishes the
 compatibility contract. See the [usage guide](USER_GUIDE.md#testing-async-execution) and
 [reviewed JVM signatures](../verification/api/fit4j.api).
 
@@ -36,11 +36,12 @@ compatibility contract. See the [usage guide](USER_GUIDE.md#testing-async-execut
 | `AsyncThreadInfo` | Read-only `id`, `name` |
 | `AsyncTaskState` | `WAITING`, `RUNNING`, `COMPLETED`, `CANCELLED`, `REJECTED` |
 | `AsyncTaskInfo` | Read-only `id`, `executorName`, `state`, nullable `worker` and `cancellationRequested` |
+| `AwaitCompletionFailedException` | Unchecked failure from either `awaitCompletion` overload; inspect `cause` |
 
 FIT4J supplies the support and probe interfaces for callers. They carry no extension SPI guarantee.
 Custom implementations built against earlier development snapshots must implement both
 `awaitCompletion` overloads and `executionHistory()` before use with this candidate.
-Java callers must catch or declare `TimeoutException` and `InterruptedException` for either wait.
+Explicit waits throw `AwaitCompletionFailedException` on failure; inspect `cause` for the specific reason.
 Both waits and `executionHistory()` require an active tracked FIT. The duration override applies to
 one call. History returns an immutable `List<AsyncTaskInfo>` in registration order without waiting.
 The worker is available after task entry. `COMPLETED` covers normal and exceptional exits.

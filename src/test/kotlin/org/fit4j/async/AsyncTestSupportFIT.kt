@@ -34,12 +34,12 @@ internal class AsyncTestSupportFIT @Autowired constructor(private val async: Asy
         for (id in listOf(null, "expired-execution")) {
             Fit4jTestExecutionRegistry.runWithExecutionId(id) {
                 val failures = listOf(
-                    assertThrows<IllegalStateException> { async.awaitCompletion() },
-                    assertThrows<IllegalStateException> { async.awaitCompletion(Duration.ofSeconds(1)) },
+                    assertThrows<AwaitCompletionFailedException> { async.awaitCompletion() },
+                    assertThrows<AwaitCompletionFailedException> { async.awaitCompletion(Duration.ofSeconds(1)) },
                     assertThrows<IllegalStateException> { async.executionHistory() },
                 )
                 for (failure in failures) {
-                    val message = checkNotNull(failure.message)
+                    val message = checkNotNull((failure as? AwaitCompletionFailedException)?.cause?.message ?: failure.message)
                     assertTrue(message.contains("No active FIT execution"))
                     assertTrue(message.contains("@FIT"))
                     assertTrue(message.contains("@EnableFit4jAsync"))
@@ -56,7 +56,8 @@ internal class AsyncTestSupportFIT @Autowired constructor(private val async: Asy
         async.awaitCompletion(max)
 
         for (timeout in listOf(Duration.ZERO, Duration.ofNanos(-1), max.plusNanos(1))) {
-            assertThrows<IllegalArgumentException> { async.awaitCompletion(timeout) }
+            val failure = assertThrows<AwaitCompletionFailedException> { async.awaitCompletion(timeout) }
+            assertTrue(failure.cause is IllegalArgumentException)
         }
     }
 
