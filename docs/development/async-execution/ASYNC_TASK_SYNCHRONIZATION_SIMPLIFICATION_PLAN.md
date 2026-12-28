@@ -1,6 +1,6 @@
 # C plan — Simplify async task synchronization and history
 
-**Status** — In progress. C4.1 complete. C4.2 is next.
+**Status** — In progress. C4.2 complete. C4.3 is next.
 
 The [B plan](ASYNC_TASK_SYNCHRONIZATION_PLAN.md#b72-verification-results) established the
 regression baseline at `af28b3d`. This review follows the completed B plan at `fd7c661`.
@@ -97,9 +97,11 @@ and controlled workers. Commit only when requested.
   snapshots. The Kotlin consumer still covers a custom implementation through delegation.
   All 102 async, 4 API, 12 Gradle consumer and 3 Maven consumer tests passed, along with
   `apiCheck` and `verifyArtifactContents`.
-- [ ] C4.2. Consolidate overlapping explanations of waiting, history and finalization in the
+- [x] C4.2. Consolidate overlapping explanations of waiting, history and finalization in the
   [user guide](../../USER_GUIDE.md#testing-async-execution). Update development notes and check
   links against the current tests and examples.
+  The guide groups explicit waits with delivery assertions, snapshots with routing and automatic
+  waits with cleanup. Checked the example snippets, source references and section anchors.
 - [ ] C4.3. Repeat the [B7.2 procedure](ASYNC_TASK_SYNCHRONIZATION_PLAN.md#b72-verification-results)
   on Java 17 and 25. Check examples, external consumers, API and artifact compatibility, publication
   metadata and runtime SBOM. Explain test count changes, failures and skips. Update feature status.
