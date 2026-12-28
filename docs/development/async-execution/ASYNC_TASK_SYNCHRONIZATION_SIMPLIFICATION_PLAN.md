@@ -1,6 +1,6 @@
 # C plan — Simplify async task synchronization and history
 
-**Status** — In progress. C4.2 complete. C4.3 is next.
+**Status** — Implemented. All 12 steps are complete. See the [verification results](#c43-verification-results).
 
 The [B plan](ASYNC_TASK_SYNCHRONIZATION_PLAN.md#b72-verification-results) established the
 regression baseline at `af28b3d`. This review follows the completed B plan at `fd7c661`.
@@ -95,13 +95,52 @@ and controlled workers. Commit only when requested.
   candidate with Gradle and Maven using `verifyExternalConsumers`.
   The Java test now calls the injected support directly for both waits and checks immutable
   snapshots. The Kotlin consumer still covers a custom implementation through delegation.
-  All 102 async, 4 API, 12 Gradle consumer and 3 Maven consumer tests passed, along with
+  All 102 async, 4 API, 11 Gradle consumer and 3 Maven consumer tests passed, along with
   `apiCheck` and `verifyArtifactContents`.
 - [x] C4.2. Consolidate overlapping explanations of waiting, history and finalization in the
   [user guide](../../USER_GUIDE.md#testing-async-execution). Update development notes and check
   links against the current tests and examples.
   The guide groups explicit waits with delivery assertions, snapshots with routing and automatic
   waits with cleanup. Checked the example snippets, source references and section anchors.
-- [ ] C4.3. Repeat the [B7.2 procedure](ASYNC_TASK_SYNCHRONIZATION_PLAN.md#b72-verification-results)
+- [x] C4.3. Repeat the [B7.2 procedure](ASYNC_TASK_SYNCHRONIZATION_PLAN.md#b72-verification-results)
   on Java 17 and 25. Check examples, external consumers, API and artifact compatibility, publication
   metadata and runtime SBOM. Explain test count changes, failures and skips. Update feature status.
+
+## C4.3 verification results
+
+The candidate is `1.1.0-SNAPSHOT` at `4769a4f` (2026-12-28). The verification follows
+[B7.2](ASYNC_TASK_SYNCHRONIZATION_PLAN.md#b72-verification-results).
+
+```bash
+./gradlew clean check -PtestJavaVersion=17 --continue --no-configuration-cache
+./gradlew clean releaseCheck -PtestJavaVersion=25 --continue --no-configuration-cache
+```
+
+The examples and external consumers were cleaned separately before the release check.
+The standalone Gradle consumer clean requires `-Pfit4jRepository` and `-Pfit4jVersion`.
+Count only projects included in the [consumer settings](../../../verification/consumers/gradle/settings.gradle.kts).
+The original C4.1 total included a stale XML report from the removed `docker-unavailable-consumer`
+project. The corrected count is 11, unchanged from B7.2.
+
+Compared with B7.2, C2.1 removed the mocked deadline test and C2.3 merged two timeout tests.
+C3.2 added a decorator failure test. The net change is one fewer async test (103 to 102).
+
+Both clean builds passed. Each FIT4J run passed all 102 async tests.
+
+| Suite | Passed | Skipped | Failed |
+|---|---:|---:|---:|
+| FIT4J on Java 17 | 355 | 2 | 0 |
+| FIT4J on Java 25 | 355 | 2 | 0 |
+| 15 example projects | 31 | 0 | 0 |
+| 4 Gradle consumer projects | 11 | 0 | 0 |
+| Maven consumer | 3 | 0 | 0 |
+
+Both runtimes skipped the same two tests as B7.2. `TestContainersContextCustomizerWithAnnotationFIT`
+and `HttpResponseJsonBuilderOrderingFIT` carry existing `@Disabled` annotations.
+
+The generated API preserves all 144 type declarations and their members from `v1.0.0` and
+adds the same eight async types as B7.2. All 297 main JAR classes target Java 17. The JAR
+contains the async context customizer and auto-configuration discovery entries. API, artifact
+contents, publication metadata, documentation version and runtime SBOM checks passed.
+The 154 runtime components exclude MockK and Mockito. Gradle reported deprecated features
+that require review before upgrading to Gradle 10.
