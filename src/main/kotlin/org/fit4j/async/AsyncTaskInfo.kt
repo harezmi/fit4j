@@ -14,7 +14,10 @@ enum class AsyncTaskState {
     /** Cancellation prevented the task body from starting. */
     CANCELLED,
 
-    /** The executor rejected the submission before the task body started. */
+    /**
+     * Submission failed before the body started, including executor rejection or a failure
+     * in TaskDecorator.decorate. A body that throws during inline execution is [COMPLETED].
+     */
     REJECTED,
 }
 

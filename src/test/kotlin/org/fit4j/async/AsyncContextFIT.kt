@@ -26,7 +26,7 @@ import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit.SECONDS
 
 @FIT
-@EnableFit4jAsync(executors = ["selectedWorker", "notificationWorker"])
+@EnableFit4jAsync(executors = ["selectedWorker", "notificationWorker", "failingWorker"])
 @TestPropertySource(properties = ["fit4j.async.executors=unselectedWorker"])
 internal class AsyncContextFIT @Autowired constructor(
     private val async: AsyncTestSupport,
@@ -151,6 +151,22 @@ internal class AsyncContextFIT @Autowired constructor(
     }
 
     @Test
+    fun `a decorator failure before task entry should reject the submission and propagate the original error`(
+        @Autowired @Qualifier("failingWorker") worker: ThreadPoolTaskExecutor,
+        @Autowired config: Config,
+    ) {
+        val thrown = assertThrows(IllegalStateException::class.java) {
+            worker.execute { error("The task should never start") }
+        }
+
+        assertSame(config.decorationFailure, thrown)
+        val rejected = async.executionHistory().single()
+        assertEquals(AsyncTaskState.REJECTED, rejected.state)
+        assertNull(rejected.worker)
+        assertFalse(rejected.cancellationRequested)
+    }
+
+    @Test
     fun `caller runs overflow should restore the caller MDC and FIT scope after failure`() {
         val caller = Thread.currentThread()
         val scope = checkNotNull(Fit4jTestExecutionRegistry.currentState())
@@ -179,7 +195,9 @@ internal class AsyncContextFIT @Autowired constructor(
                     }
                 }
                 assertSame(failure, thrown)
-                assertEquals(AsyncTaskState.COMPLETED, async.executionHistory().last().state)
+                val failed = async.executionHistory().last()
+                assertEquals(AsyncTaskState.COMPLETED, failed.state)
+                assertEquals(caller.name, failed.worker?.name)
                 val inline = selected.submitCompletable(Callable { Thread.currentThread() })
                 assertSame(caller, inline.get(5, SECONDS))
                 assertEquals(AsyncTaskState.COMPLETED, async.executionHistory().last().state)
@@ -250,6 +268,13 @@ internal class AsyncContextFIT @Autowired constructor(
 
     @TestConfiguration(proxyBeanMethods = false)
     class Config {
+        val decorationFailure = IllegalStateException("Task decoration failed")
+
+        @Bean
+        fun failingWorker() = ThreadPoolTaskExecutor().apply {
+            setTaskDecorator { throw decorationFailure }
+        }
+
         @Bean
         fun selectedWorker() = ThreadPoolTaskExecutor().apply {
             setMaxPoolSize(1)

@@ -144,14 +144,15 @@ class AsyncTaskInfo internal constructor(
 | Body entered, including inline execution | `RUNNING` | Yes |
 | Body exited normally or exceptionally | `COMPLETED` | No |
 | Cancellation observed before entry | `CANCELLED` | No |
-| Submission rejected, including silent caller-runs shutdown | `REJECTED` | No |
+| Submission failed before entry, including decorator failure or silent caller-runs shutdown | `REJECTED` | No |
 
 `WAITING` distinguishes work that has not entered the body from running work. Both are pending.
 Set `cancellationRequested` only when the tracker observes accepted cancellation. Before entry
 this yields `CANCELLED` with no worker. After entry the state stays `RUNNING` until physical exit,
 then becomes `COMPLETED` with the flag still set. A failed cancellation attempt alone leaves the
 flag unchanged. A saturated caller-runs task that executes inline records the submitting thread
-as its worker and follows the normal running and completion states.
+as its worker and follows the normal running and completion states. An inline exception after entry
+leaves the record `COMPLETED` even when it propagates to the submitter.
 
 Return one entry per registered attempt in registration order. A submission refused after registration
 closes has no entry. IDs start at one per scope, match diagnostic task numbers and remain stable across

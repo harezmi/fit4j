@@ -1,6 +1,6 @@
 # C plan — Simplify async task synchronization and history
 
-**Status** — In progress. C3.1 complete. C3.2 is next.
+**Status** — In progress. C3.2 complete. C3.3 is next.
 
 The [B plan](ASYNC_TASK_SYNCHRONIZATION_PLAN.md#b72-verification-results) established the
 regression baseline at `af28b3d`. This review follows the completed B plan at `fd7c661`.
@@ -74,9 +74,12 @@ and controlled workers. Commit only when requested.
   Successful finalization closes registration once under the final empty check's lock. Timeout
   and exceptional exits close registration only for finalization. Interrupted waits restore the
   interrupt flag. All 27 focused FIT tests, all 101 async tests and `apiCheck` passed.
-- [ ] C3.2. Clarify `REJECTED` for a submission that fails before task entry, including a throwing
+- [x] C3.2. Clarify `REJECTED` for a submission that fails before task entry, including a throwing
   application task decorator. Verify propagation of the original exception and distinguish inline
   task failure after entry. Keep the five public states and align KDoc and user documentation.
+  `AsyncContextFIT` verifies that the original exception propagates, a failed decoration records
+  no worker and an inline failure records the caller as the worker. Existing runtime behavior
+  already matched this contract. All 43 focused tests, all 102 async tests and `apiCheck` passed.
 - [ ] C3.3. Review `withTracking` and the internal pending-state mapping. Change them only if this
   improves readability without duplicating scope checks or collapsing distinct internal states.
   Record any decision to retain the current design. Run async tests and `apiCheck`.

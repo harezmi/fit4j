@@ -487,7 +487,9 @@ val submission = async.executionHistory().single()
 assertEquals("notificationExecutor", submission.executorName)
 ```
 
-The call to `executionHistory()` does not wait for tasks. Each entry captures a consistent state, but workers can progress between entries. Read again for updated results. A task ID matches its number in timeout diagnostics. The worker is available once the body starts, and `COMPLETED` includes exceptional exits.
+The call to `executionHistory()` does not wait for tasks. Each entry captures a consistent state, but workers can progress between entries. Read again for updated results. A task ID matches its number in timeout diagnostics. The worker is available once the body starts.
+
+`REJECTED` means submission failed before the task body started. This includes executor rejection and an application `TaskDecorator` throwing from `decorate`. If `CallerRunsPolicy` runs the body inline and the body throws, the entry is `COMPLETED` with the caller as its worker. In both cases the original exception can reach the submitter. Check the business result separately.
 
 ## Wait for tracked work before cleanup
 
