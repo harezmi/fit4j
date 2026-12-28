@@ -42,11 +42,10 @@ class AsyncJavaConsumerTest {
     }
 
     @Test
-    void readsImmutableHistoryThroughCustomSupport(
-            @Autowired AsyncTestSupport delegate,
+    void readsImmutableHistoryAfterAwaitingCompletion(
+            @Autowired AsyncTestSupport async,
             @Autowired @Qualifier("applicationTaskExecutor") AsyncTaskExecutor executor)
             throws TimeoutException, InterruptedException {
-        AsyncTestSupport async = new ForwardingSupport(delegate);
         Notifications service = new Notifications(executor, id -> Thread.currentThread().getName());
 
         CompletableFuture<String> workerName = service.send(42L);
@@ -65,33 +64,6 @@ class AsyncJavaConsumerTest {
         async.awaitCompletion(Duration.ofSeconds(5));
         assertEquals(2, async.executionHistory().size());
         assertEquals(1, history.size());
-    }
-
-    private record ForwardingSupport(AsyncTestSupport delegate) implements AsyncTestSupport {
-        @Override
-        public <T> AsyncProbe<T> probe() {
-            return delegate.probe();
-        }
-
-        @Override
-        public <T> AsyncProbe<T> probe(Duration timeout) {
-            return delegate.probe(timeout);
-        }
-
-        @Override
-        public void awaitCompletion() throws TimeoutException, InterruptedException {
-            delegate.awaitCompletion();
-        }
-
-        @Override
-        public void awaitCompletion(Duration timeout) throws TimeoutException, InterruptedException {
-            delegate.awaitCompletion(timeout);
-        }
-
-        @Override
-        public List<AsyncTaskInfo> executionHistory() {
-            return delegate.executionHistory();
-        }
     }
 
     private record Notifications(AsyncTaskExecutor executor, LongFunction<String> processor) {
