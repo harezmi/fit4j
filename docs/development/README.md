@@ -6,7 +6,7 @@ them and any open work. These notes are for contributors and coding agents.
 | Feature | Scope |
 |---|---|
 | [Async execution testing](async-execution/README.md) | Shell verification, execution ID propagation, task tracking, explicit waits, execution history and FIT cleanup |
-| [Scheduling shell testing](scheduling/README.md) | Proposed Spring registration, controlled invocation, cron evaluation and FIT isolation |
+| [Scheduling shell testing](scheduling/README.md) | Shared TaskScheduler API proposal for declarative and programmatic scheduling |
 
 ## Reading the plans
 

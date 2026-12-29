@@ -1,6 +1,6 @@
 # Controlled scheduling feasibility
 
-**Decision — proceed with a narrow integration prototype.** Controlling registration and invoking
+**Research result.** Controlling registration and invoking
 the registered runnable works with FIT4J. Publishing a method selector remains conditional on
 reliable identity under standard Spring configuration. No production API has been added.
 
@@ -26,7 +26,7 @@ No skips. These are focused development checks, not the release matrix.
 |---|---|---|
 | The scheduler can be injected by type alone | The first context failed with both `sweepPool` and `taskScheduler` present | Select explicitly and report candidates. |
 | A holder gives the original method and target | The cast to `ScheduledMethodRunnable` failed. Spring returned `Task.OutcomeTrackingRunnable`, a `SchedulingAwareRunnable` with a qualifier. | Keep the registered wrapper. Neither its string representation nor its qualifier identifies a method. |
-| A no-op future represents a pending job | The first assertion failed. A direct one-shot future was already done and cancelled. Direct submission added no holder entry. | Use no-op suppression only for annotated control. Never filter registrations by these future flags or promise real cancellation. |
+| A no-op future represents a pending job | The first assertion failed. A direct one-shot future was already done and cancelled. Direct submission added no holder entry. | Keep the no-op future confined to experiments. Never filter registrations by these future flags or promise real cancellation. |
 | The sample pause strategy is sufficient | An ordered listener stopped the named pool. The zero-delay registration remained available alongside a separate cron and fixed rate. | Useful control case. It does not prevent early programmatic submissions or prove safety of a paused queue through restart. |
 | Existing async interception also tracks schedules | The same advised scheduler accepted an extra fixed-rate interceptor. Its queue stayed empty. The intercepted runnable was identical to the holder runnable. A real `submit` on that bean produced one async record. | Match by object identity and scheduler name for routing. Leave ordinary executor calls untouched. |
 | A manually invoked cron loses the async proxy | The registered wrapper invoked an `@Async` method on `SimpleAsyncTaskExecutor`. Each FIT started with empty history, observed one dispatch and two total core calls including the synchronous sweep. | Reuse the current FIT at invocation. Registration survives scope changes. |
@@ -70,3 +70,26 @@ Combining these two experiments under Boot remains an open integration test.
   consumer, with no ShedLock dependency in FIT4J.
 - Keep the sample's real error handlers, scheduler shutdown, rescheduling and Quartz JDBC
   recovery tests. A manually returned runnable cannot establish any of those guarantees.
+
+## Selective interception experiment
+
+The [selective scheduling fixture](experiments/SelectiveSchedulingFIT.kt)
+runs `only selected schedules are suppressed and executor submissions still run` in
+`DefaultAsyncSchedulingFIT`, `ExplicitAsyncSchedulingFIT` and `StandaloneSchedulingFIT`.
+All three executions and 107 async tests passed on JDK 25 with no skips.
+
+Spring used the start-instant overload for both fixed-delay registrations, including zero delay.
+A direct call covers the remaining two-argument overload. The fixture reuses the async proxy
+when present and creates a class proxy otherwise. A real zero-delay task on a second pool
+and a bounded submission on the selected pool verify that both pools can execute work.
+The capture includes direct calls. Both paths now belong in `tasks()`. This experiment
+demonstrates interception only. It does not verify application future behavior or isolation
+of registrations created during a test.
+
+To reproduce this Kotlin experiment separately in a disposable checkout, run from the repository root.
+
+```bash
+mkdir -p src/test/kotlin/org/fit4j/scheduling
+cp docs/development/scheduling/experiments/SelectiveSchedulingFIT.kt src/test/kotlin/org/fit4j/scheduling/
+./gradlew test --tests 'org.fit4j.scheduling.*' --tests 'org.fit4j.async.*'
+```
