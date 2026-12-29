@@ -93,3 +93,22 @@ mkdir -p src/test/kotlin/org/fit4j/scheduling
 cp docs/development/scheduling/experiments/SelectiveSchedulingFIT.kt src/test/kotlin/org/fit4j/scheduling/
 ./gradlew test --tests 'org.fit4j.scheduling.*' --tests 'org.fit4j.async.*'
 ```
+
+## Cron query boundaries
+
+Standalone Spring Framework 7.0.8 checks reproduced the [calendar examples](SCHEDULING_TESTING_DESIGN.md#s15-decision--cron-evaluation)
+for Istanbul weekdays, an explicit UTC override, both Berlin transitions, leap day and
+February 31. These checks used Spring directly, before any FIT4J cron API existed.
+
+To reproduce the resumption case, use `0 0 9 * * MON-FRI` and a fresh `SimpleTriggerContext`
+for each factory. Fix its clock at Friday `2026-12-18T06:00:00Z` in `Europe/Istanbul`.
+Pass Thursday `2026-12-17T06:00:00Z` as the resumption timestamp where applicable.
+Call `nextExecution(context)` once per trigger.
+
+| CronTrigger factories | Observed instant |
+|---|---|
+| `forFixedExecution`, `forLenientExecution` | Monday `2026-12-21T06:00:00Z` |
+| `resumeFixedExecution`, `resumeLenientExecution` | Friday `2026-12-18T06:00:00Z` |
+
+The resumed triggers returned the query instant itself. A fresh context alone therefore
+cannot implement the exclusive calendar contract across all four factories.

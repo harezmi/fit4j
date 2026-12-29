@@ -1,6 +1,6 @@
 # Scheduling shell testing design
 
-**Status** — Proposed for review. All names and snippets below are design candidates.
+**Status** — S1 review in progress. Decisions below describe the intended API. No scheduling API ships yet.
 See the [reference project](README.md) and [implementation plan](SCHEDULING_TESTING_PLAN.md).
 
 ## What should a test prove?
@@ -52,7 +52,8 @@ class ExpirationScheduleIT @Autowired constructor(
     fun invokesOneRegisteredSweep() {
         val task = scheduling.tasks().single()
         assertEquals("paymentExpirationScheduler", task.schedulerName)
-        assertEquals(Duration.ofMinutes(5), task.fixedDelay)
+        val schedule = assertIs<Schedule.FixedDelay>(task.schedule)
+        assertEquals(Duration.ofMinutes(5), schedule.delay)
         assertEquals(0, processor.calls())
 
         task.runOnce()
@@ -86,7 +87,7 @@ and the same FIT4J API for inspection as the declarative example. This fixture s
 val start = Instant.parse("2026-12-21T06:00:00Z")
 val future = service.schedule(start)
 val original = scheduling.tasks().single()
-assertEquals(start, original.startTime)
+assertEquals(start, assertIs<Schedule.OneShot>(original.schedule).startTime)
 assertFalse(future.isDone)
 
 assertTrue(future.cancel(false))
@@ -94,12 +95,12 @@ assertTrue(scheduling.tasks().isEmpty())
 
 service.schedule(start.plusSeconds(60))
 val replacement = scheduling.tasks().single()
-assertEquals(start.plusSeconds(60), replacement.startTime)
+assertEquals(start.plusSeconds(60), assertIs<Schedule.OneShot>(replacement.schedule).startTime)
 replacement.runOnce()
 assertEquals(1, processor.calls())
 ```
 
-The active-list rule, `startTime` and the following lifecycle semantics are proposals for S1 review.
+The active-list rule and the following lifecycle semantics are proposals for S1 review.
 A replacement is a new registration even when the service reuses the same runnable.
 A previously obtained handle must never invoke a cancelled task or its replacement.
 
@@ -114,49 +115,111 @@ The name `ScheduledTaskHandle` distinguishes a controlled registration from Spri
 annotation class EnableFit4jScheduling(val schedulers: Array<String> = [])
 
 interface SchedulingTestSupport {
-    fun tasks(): List<ScheduledTaskHandle>
+    fun tasks(): ScheduledTasks
+}
+
+class ScheduledTasks internal constructor(
+    tasks: List<ScheduledTaskHandle>,
+) : List<ScheduledTaskHandle> by java.util.Collections.unmodifiableList(tasks.toList()) {
+    fun filterByScheduler(schedulerName: String): ScheduledTasks =
+        ScheduledTasks(filter { it.schedulerName == schedulerName })
 }
 
 interface ScheduledTaskHandle {
     val schedulerName: String
+    val schedule: Schedule
     fun runOnce()
+}
 
-    val startTime: Instant?
-    val initialDelay: Duration?
-    val fixedDelay: Duration?
-    val fixedRate: Duration?
-    val cron: String?
-    fun nextExecutionAfter(instant: Instant): Instant?
+sealed interface Schedule {
+    data class OneShot(val startTime: Instant) : Schedule
+
+    data class FixedDelay(
+        val delay: Duration,
+        val initialDelay: Duration?,
+        val startTime: Instant?
+    ) : Schedule
+
+    data class FixedRate(
+        val period: Duration,
+        val initialDelay: Duration?,
+        val startTime: Instant?
+    ) : Schedule
+
+    interface Cron : Schedule {
+        val expression: String
+        fun nextExecutionAfter(instant: Instant): Instant?
+    }
+
+    interface Trigger : Schedule
 }
 ```
+
+### S1.3 decision — separate registration and schedule
+
+`ScheduledTaskHandle` identifies a registration, exposes its receiving scheduler and owns
+controlled invocation. Its `schedule` describes timing. Two handles can have identical
+schedule values and independent lifecycles. Calling `task.runOnce()` needs no type check.
+
+A flat handle would expose unrelated nullable fields and allow calendar queries on fixed
+schedules. Separate handle subtypes would tie execution to timing and duplicate Spring task
+names. Nested schedule types let a single assertion verify the scheduling mode and narrow
+the available properties. No separate `ScheduleType` enum is needed. The sealed hierarchy
+and data classes above are candidate Kotlin representations. Review exhaustive consumer
+`when` expressions and generated constructors and `copy` methods before publishing them.
+
+| Call received by the scheduler | Schedule | Timing evidence |
+|---|---|---|
+| `schedule(runnable, instant)` | `OneShot` | Exact requested instant |
+| `scheduleWithFixedDelay` with or without a start instant | `FixedDelay` | Delay between completion and the next start, plus any supplied instant |
+| `scheduleAtFixedRate` with or without a start instant | `FixedRate` | Period between planned starts, plus any supplied instant |
+| `schedule(runnable, trigger)` with a recognized cron trigger | `Cron` | Resolved expression and calendar behavior |
+| Same call with another trigger | `Trigger` | Trigger-based scheduling only. Do not infer a cron expression or invoke a stateful trigger to inspect it. |
+
+Kotlin examples use `kotlin.test.assertIs`. In the first consumer test,
+`@Scheduled(fixedDelay = 5, timeUnit = TimeUnit.MINUTES)` and the ISO duration string
+produce the same delay. Changing to fixed rate with the same duration fails the type assertion.
 
 Java callers use getters and ordinary list operations. This example also checks that a change
 from fixed delay to fixed rate would fail the test.
 
 ```java
-var tasks = scheduling.tasks();
+ScheduledTasks tasks = scheduling.tasks().filterByScheduler("paymentExpirationScheduler");
 assertEquals(1, tasks.size());
 var task = tasks.get(0);
-assertEquals(Duration.ofMinutes(5), task.getFixedDelay());
-assertNull(task.getFixedRate());
+var schedule = assertInstanceOf(Schedule.FixedDelay.class, task.getSchedule());
+assertEquals(Duration.ofMinutes(5), schedule.getDelay());
 task.runOnce();
 assertEquals(1, processor.calls());
 ```
 
-### Calendar and execution are independent
+### Relative delay and absolute start time
 
-With a weekday cron at 09:00 in Europe/Istanbul, the next slot after Friday's sweep is Monday.
-Evaluating it should leave the processor untouched.
+For `@Scheduled(fixedRate = 60, initialDelay = 10, timeUnit = TimeUnit.SECONDS)`,
+the target assertion depends on reliable access to the original relative delay.
 
 ```kotlin
-val task = scheduling.tasks().single()
-assertEquals("0 0 9 * * MON-FRI", task.cron)
-assertEquals(
-    Instant.parse("2026-12-21T06:00:00Z"),
-    task.nextExecutionAfter(Instant.parse("2026-12-18T06:01:00Z"))
-)
-assertEquals(0, processor.calls())
+val rate = assertIs<Schedule.FixedRate>(scheduling.tasks().single().schedule)
+assertEquals(Duration.ofMinutes(1), rate.period)
+assertEquals(Duration.ofSeconds(10), rate.initialDelay)
 ```
+
+A direct registration can supply an absolute start without specifying any relative delay.
+In a separate, initially empty fixture the application calls
+`scheduler.scheduleAtFixedRate(runnable, start, Duration.ofMinutes(5))`.
+
+```kotlin
+val rate = assertIs<Schedule.FixedRate>(scheduling.tasks().single().schedule)
+assertEquals(start, rate.startTime)
+assertEquals(Duration.ofMinutes(5), rate.period)
+assertNull(rate.initialDelay)
+```
+
+Both paths can reach the same overload. Record the instant received by the scheduler, or
+`null` when absent. For both recurring types, expose a relative delay only when registration
+metadata preserves it unambiguously. Preserve an observable explicit zero as `Duration.ZERO`.
+Return `null` for unavailable values. Subtracting the current time from a start instant would
+make the assertion depend on when the test reads it.
 
 ### Compose with existing FIT support
 
@@ -192,32 +255,233 @@ Review eligibility (local application-role singletons, supported types and proxi
 discovery and shared infrastructure beans separately. A selected bean may also receive
 programmatic work from framework components. Explicit selection can exclude a separate bean.
 
+### S1.2 decision — discovery and lookup
+
+`SchedulingTestSupport.tasks()` returns a `ScheduledTasks` snapshot across all selected
+schedulers. Like [AsyncExecutionHistory](../../../src/main/kotlin/org/fit4j/async/AsyncExecutionHistory.kt),
+it implements Kotlin `List` so callers can count, iterate, index and use Java streams.
+`filterByScheduler(name)` matches the receiving bean name and returns another `ScheduledTasks`
+snapshot. It filters the existing snapshot without reading the registry again. Selection
+at activation controls dispatch. Filtering only changes what the caller sees.
+
+Consider two payment tasks (expiration and reconciliation) and one notification task.
+Their registration order is unspecified. Assert cardinality before invoking a particular task.
+
+```kotlin
+val tasks = scheduling.tasks()
+assertEquals(3, tasks.size)
+val payments = tasks.filterByScheduler("paymentScheduler")
+assertEquals(2, payments.size)
+assertTrue(tasks.filterByScheduler("unusedScheduler").isEmpty())
+
+val notification = tasks.filterByScheduler("notificationScheduler").single()
+notification.runOnce()
+assertEquals(1, notificationProcessor.calls())
+```
+
+An empty filter result means no matching registration in this snapshot. It cannot diagnose
+a missing bean or disabled cron. Kotlin `single()` fails on zero or multiple matches.
+Java callers can check `size()` before `get(0)`. Never use the first entry to resolve ambiguity.
+
+**Snapshot lifetime.** Membership is immutable for both the original collection and filtered
+results. A registration created later appears on a fresh read, even when the same scheduler
+was already represented in the earlier snapshot.
+
+```kotlin
+val before = scheduling.tasks()
+val payments = before.filterByScheduler("paymentScheduler")
+service.scheduleReminder(42L, reminderTime)
+
+assertEquals(3, before.size)
+assertEquals(2, payments.size)
+assertEquals(2, before.filterByScheduler("paymentScheduler").size)
+assertEquals(3, scheduling.tasks().filterByScheduler("paymentScheduler").size)
+```
+
+A snapshot does not freeze the state of its handles. The proposed active-only policy would
+exclude cancelled and completed registrations from fresh snapshots while retaining the old
+membership. Whether an old handle can run depends on the [lifecycle contract](#proposed-lifecycle-for-review).
+The active-only policy remains open for review.
+
+### Lookup options still under review
+
+Two reminders for different payments can share a scheduler and start instant. Neither timing
+nor scheduler name uniquely identifies them. Review these options only where ordinary list
+operations leave a real consumer need.
+
+| Candidate | Useful when | Limitation to test |
+|---|---|---|
+| `tasks.filter { it.schedule is Schedule.FixedDelay }` | Inspecting a group of schedules | Selecting by the property under test can pick a different task after a cadence change. Review with metadata in S5. |
+| `scheduling.task(future)` | The service returns the scheduler's future | The application may keep or wrap the future. Define foreign and stale future behavior. |
+| `scheduling.capture { service.scheduleReminder(42L, time) }.single()` | The caller has no future | Define nested calls, unrelated concurrent registrations and worker submissions before adding a scope. |
+| `scheduling.task(PaymentSchedulingService::expirePayments)` | A declarative target can be proven | Wrappers, repeated annotations and duplicate bean types may prevent a unique match. Lambdas may have no method mapping. See S7. |
+
 ### Candidate contract
 
-- `SchedulingTestSupport.tasks()` returns an snapshot with immutable membership of active registrations
-  across selected schedulers. Each handle identifies the scheduler that received the task.
-  A fresh read reflects new registrations, cancellations and completion. Old snapshots retain
-  their membership. Method selectors, if offered, apply only to proven method mappings.
 - If S7 succeeds, `SchedulingTestSupport.tasks(beanName, methodName)` returns an immutable list of matching
   registrations across selected schedulers. Ordering is unspecified. An existing bean and method
   with no registration return an empty list. Unknown beans or methods fail with an actionable
   lookup error. For a conditional bean that is absent, assert absence through Spring instead.
 - `task(beanName, methodName)` requires exactly one match. Report the selection and available
   registrations on zero or multiple matches. Never silently choose the first repeatable annotation.
-- Each proposed `ScheduledTaskHandle` exposes `startTime` for explicit instants and resolved `initialDelay`, `fixedDelay`, `fixedRate`
-  and `cron` where applicable. Use nullable `Duration` or `String` getters for absent values.
-  Preserve explicit zero when available. Never reconstruct an initial delay from elapsed wall time. Avoid exposing Spring internals, mutable futures
-  or a second hierarchy of schedule types.
-- `nextExecutionAfter(Instant)` returns the next cron instant strictly after the argument, or
-  null when exhausted. Use the registered trigger with a fresh `SimpleTriggerContext` and fixed
-  clock in the selected scheduler’s zone. An explicit trigger zone takes precedence. Reject non-cron tasks. This calculation has
-  no execution history and cannot predict misfires or the end of a running task.
-- `runOnce()` calls the registered runnable synchronously on the test thread, regardless of due
-  time. It neither advances time nor consumes a recurrence. It preserves Spring's proxy path
-  and exposes the runnable's failure without invoking the pool's error handler. No worker-thread,
-  scheduling latency, recurring error policy or production transaction-boundary claim follows.
-  Use a non-transactional test and independent committed reads for a persistence assertion.
-  Reject use after context close. Do not promise a timeout for arbitrary synchronous code.
+
+## S1.4 decision — synchronous controlled execution
+
+The first release offers `ScheduledTaskHandle.runOnce()` only. Each accepted call invokes
+the runnable received by the selected scheduler exactly once on the calling thread.
+The call returns `Unit` (Java `void`) when that runnable returns. A synchronous failure
+ends the call exceptionally. There is no additional worker, execution result, scheduling
+history or implicit timeout. A blocking runnable can block its caller.
+
+Use a synchronous recording processor and a shell with a long initial delay. The fake
+records the current thread and increments its count before returning.
+
+```kotlin
+val task = scheduling.tasks().single()
+val caller = Thread.currentThread()
+assertEquals(0, processor.calls())
+
+task.runOnce()
+
+assertSame(caller, processor.lastThread)
+assertEquals(1, processor.calls())
+```
+
+A missing registration fails at `single()`. Calling the service method directly would
+miss that wiring error. Invoke the captured wrapper intact so custom wrappers and Spring
+proxy advice already on that path still run. Do not call a target method reflectively.
+
+### Timing and execution boundaries
+
+- Invoke immediately even for a future one-shot instant, initial delay, recurring interval
+  or unmatched cron slot. Leave the business clock, system clock and calendar query unchanged.
+  A manual call gives no evidence about real dispatch latency or missed triggers.
+- The caller's thread-local state is visible. FIT4J neither opens nor suspends transactions.
+  A proxied `@Transactional` method can join a test transaction. To prove a commit, invoke
+  from a non-transactional test and read the rows in an independent transaction.
+- A proxied `@Async` method can return after submission while the child is still running.
+  Use the [existing async support](#compose-with-existing-fit-support) before asserting child effects.
+- A worker-backed `submitOnce()` would need executor availability, context propagation,
+  cancellation and timeout rules. Defer it. Use real schedulers to verify worker isolation,
+  contention, enqueue-time decoration and scheduler error policies.
+
+### Failure and repeat invocation scenarios for review
+
+Propose propagating the exact throwable escaping the runnable. Preserve any translation or
+suppression inside it. FIT4J should add no exception wrapper or scheduler-level error handler.
+For a recurring shell whose fake throws once, the proposed retry behavior is:
+
+```kotlin
+val task = scheduling.tasks().single()
+val failure = PaymentExpirationException("Expiration failed")
+processor.failNextInvocationWith(failure)
+
+val thrown = assertFailsWith<PaymentExpirationException> { task.runOnce() }
+assertSame(failure, thrown)
+task.runOnce()
+assertEquals(2, processor.calls())
+```
+
+Java callers can use `assertThrows(PaymentExpirationException.class, task::runOnce)`.
+A successful manual retry makes no prediction about a real scheduler's recovery policy.
+For an idempotency test, run two successful sweeps and verify two processor entries but
+only one expiration event for the payment.
+
+For a one-shot reminder, the proposed behavior consumes the registration on its first
+attempt even when the requested start is still in the future.
+
+```kotlin
+val future = service.schedule(futureStart)
+val task = scheduling.tasks().single()
+task.runOnce()
+assertTrue(future.isDone)
+assertFalse(future.isCancelled)
+assertFailsWith<IllegalStateException> { task.runOnce() }
+assertEquals(1, processor.calls())
+```
+
+Review terminal states and the application's future separately in the
+[lifecycle proposal](#proposed-lifecycle-for-review).
+
+## S1.5 decision — cron evaluation
+
+The first release exposes two members on `Schedule.Cron`. `expression` is the resolved
+Spring expression. `nextExecutionAfter(instant: Instant): Instant?` returns the first
+matching calendar instant **strictly after** the input, or `null` if no match exists.
+There is no zone getter, inclusive overload or bulk lookup. For successive slots, pass
+each non-null result into the next query. Custom `Schedule.Trigger` handles offer no
+calendar query.
+
+### Weekday boundaries and zone precedence
+
+Use a single registration from either `@Scheduled(cron = "0 0 9 * * MON-FRI",
+zone = "Europe/Istanbul")` or an equivalent programmatic `CronTrigger`. Friday at 09:00
+in Istanbul is 06:00 UTC. The expression alone cannot detect an accidental zone change.
+
+```kotlin
+val task = scheduling.tasks().single()
+val cron = assertIs<Schedule.Cron>(task.schedule)
+assertEquals("0 0 9 * * MON-FRI", cron.expression)
+
+val friday = Instant.parse("2026-12-18T06:00:00Z")
+val monday = Instant.parse("2026-12-21T06:00:00Z")
+assertEquals(friday, cron.nextExecutionAfter(friday.minusNanos(1)))
+assertEquals(monday, cron.nextExecutionAfter(friday))
+assertEquals(monday, cron.nextExecutionAfter(friday.plusSeconds(60)))
+assertEquals(0, processor.calls())
+
+task.runOnce()
+assertEquals(monday, cron.nextExecutionAfter(friday))
+assertEquals(1, processor.calls())
+```
+
+An explicit trigger zone takes precedence. Without one, use the selected scheduler's
+clock zone. With an Istanbul scheduler and an explicit UTC trigger, the same Friday
+input yields `2026-12-18T09:00:00Z` that day. Verify this through the returned instant.
+Spring 7.0.8 exposes the expression but has no public effective-zone getter on `CronTrigger`.
+
+### Missing and repeated local times
+
+For `0 30 2 * * *` in `Europe/Berlin`, March 29, 2026 has no 02:30. October 25 has
+two occurrences with different offsets. Query both in sequence.
+
+```kotlin
+val cron = assertIs<Schedule.Cron>(scheduling.tasks().single().schedule)
+assertEquals(
+    Instant.parse("2026-03-30T00:30:00Z"),
+    cron.nextExecutionAfter(Instant.parse("2026-03-28T01:30:00Z"))
+)
+val first = requireNotNull(cron.nextExecutionAfter(Instant.parse("2026-10-24T23:00:00Z")))
+assertEquals(Instant.parse("2026-10-25T00:30:00Z"), first)
+assertEquals(Instant.parse("2026-10-25T01:30:00Z"), cron.nextExecutionAfter(first))
+```
+
+These are calendar slots. Actual dispatch can depend on worker availability, completion
+time and missed-trigger policy. Evaluation must leave the original trigger state, application
+clock and execution history unchanged. Repeated queries must give the same result.
+
+### Calendar limits and registration
+
+| Case | Expected observation |
+|---|---|
+| Leap day, `0 0 0 29 2 *` in UTC | After `2026-12-30T00:00:00Z`, the next match is `2028-02-29T00:00:00Z`. |
+| Impossible date, `0 0 0 31 2 *` | Spring parses the expression but finds no match. Evaluation returns `null`. |
+| Disabled annotation, `cron = "-"` | Spring makes no registration. An otherwise empty fixture has no tasks. |
+| Invalid expression | Preserve Spring's parsing or configuration failure. |
+
+A nullable calendar result is separate from registration acceptance. If scheduling returns
+a null future, decide snapshot membership during lifecycle review. Do not assume the test
+can obtain a handle for an impossible date.
+
+### Evaluation constraints
+
+Use Spring's calendar semantics. For standard cron triggers, evaluate with a fresh
+`SimpleTriggerContext` and `Clock.fixed(instant, scheduler.clock.zone)` on each call.
+Keep the registered trigger's explicit zone. Never substitute the JVM default or change
+the business clock. The [resume experiment](FEASIBILITY.md#cron-query-boundaries)
+shows why a fresh context alone cannot guarantee strict progress for all variants.
+Verify a safe evaluation path or narrow the supported trigger set before exposing
+`Schedule.Cron`. Returning a previous or equal instant could make successive queries loop.
 
 ## Implementation options and constraints
 
@@ -255,8 +519,12 @@ triggers without consuming their state during inspection.
 | Rescheduling | Cancelling and scheduling again creates an independent handle and future. |
 | Context close | Invalidate handles and release outstanding registrations without running them. |
 
-Review failure of recurring work, cancellation during execution, repeated cancellation,
-`get()`, timed waits and delay reporting before promising future behavior. A no-op future
+Propose `IllegalStateException` without another processor call for completed or failed
+one-shots, cancelled tasks, cleaned-up test registrations and closed contexts. On one-shot
+failure, the proposed future is done and not cancelled. Its `get()` throws `ExecutionException`
+with the runnable failure as cause, while `runOnce()` exposes that failure directly.
+Review the recurring future after a failed attempt, cancellation during execution,
+repeated cancellation, timed waits and delay reporting before promising future behavior. A no-op future
 cannot model these outcomes. Keep the application's future separate from the test handle.
 
 Distinguish lifetimes by when work is registered. Startup registrations from either path

@@ -18,14 +18,26 @@ Keep implementation types internal. Run focused tests before full verification.
 
 - [x] Default to controlling all eligible application schedulers (S1.1).
 - [x] Use one `TaskScheduler` contract for declarative and programmatic scheduling.
+- [x] Agree on [S1.2 discovery and lookup](SCHEDULING_TESTING_DESIGN.md#s12-decision--discovery-and-lookup).
+  `tasks()` returns an immutable `ScheduledTasks` list snapshot. `filterByScheduler(name)`
+  returns a filtered `ScheduledTasks` snapshot.
+- [x] Separate [registration and schedule metadata](SCHEDULING_TESTING_DESIGN.md#s13-decision--separate-registration-and-schedule)
+  in S1.3. Keep scheduler identity and execution on `ScheduledTaskHandle`. Expose timing
+  through `task.schedule` and its one-shot, fixed-delay, fixed-rate, cron and trigger variants.
+- [ ] Review sealed hierarchy evolution, exhaustive Kotlin `when` expressions, Java usage
+  and generated data class APIs before accepting a baseline.
 - [ ] Define eligibility, explicit selection and empty discovery.
 - [ ] Review the [lifecycle proposal](SCHEDULING_TESTING_DESIGN.md#proposed-lifecycle-for-review)
-  with the dynamic registration example. Decide snapshot membership, stale handle behavior,
+  with the dynamic registration example. Decide whether fresh reads include completed or cancelled tasks, stale handle behavior,
   future completion, cancellation and ownership across cached tests.
 - [ ] Walk through the [proposed API](SCHEDULING_TESTING_DESIGN.md#proposed-public-surface)
   with Kotlin and Java callers. Decide how to represent
   absent metadata and what callers see on empty, ambiguous or unsupported selections.
-- [ ] Agree on synchronous invocation, failure delivery, handle lifetime and the boundary
+- [x] Choose [synchronous controlled execution](SCHEDULING_TESTING_DESIGN.md#s14-decision--synchronous-controlled-execution)
+  for S1.4. Offer only `runOnce()` on the calling thread in the first release.
+- [x] Limit [S1.5 cron evaluation](SCHEDULING_TESTING_DESIGN.md#s15-decision--cron-evaluation)
+  to `expression` and `nextExecutionAfter(Instant): Instant?`. Check zones through results.
+- [ ] Review failure delivery, repeat invocation, handle lifetime and the boundary
   between scheduling and async support. Record decisions in the design before adding types.
   Defer method selection to S7. No production code or API dump change in S1.
 
@@ -39,6 +51,12 @@ Keep implementation types internal. Run focused tests before full verification.
 
 ## S3. Inspect registrations with `tasks()`
 
+- [ ] Start with two payment registrations and one notification. Check total size, both
+  named subsets and an empty match. Verify Kotlin `single()` rejects empty and ambiguous
+  selections. Compile Java list access and filtering. Check that filtering leaves control
+  of all selected schedulers unchanged.
+- [ ] Verify both snapshots reject mutation from Java. Add a reminder and filter the old
+  snapshot again. Only a fresh `tasks()` read should see it. Avoid ordering assumptions.
 - [ ] Run the same lookup test against an annotated shell and a programmatic startup
   registration. Add a mixed fixture and prove each scheduling call appears exactly once.
 - [ ] Assert that `tasks().single().schedulerName` identifies the selected scheduler.
@@ -54,8 +72,17 @@ Keep implementation types internal. Run focused tests before full verification.
   Register the same runnable twice. Verify independent handles without holder entries.
   Cover wrapped runnables and registration during bean initialization.
 
+### Dynamic lookup review
+
+- [ ] Schedule two reminders with identical timing on one scheduler. Compare the
+  [lookup options](SCHEDULING_TESTING_DESIGN.md#lookup-options-still-under-review) with and
+  without an exposed future. Evaluate foreign and stale futures, nested capture and worker
+  boundaries before proposing any additional public selector.
+
 ### S3.1. Cancel and replace work through the application
 
+- [ ] Retain original and filtered snapshots through cancellation and one-shot completion.
+  Check unchanged membership, fresh reads under the agreed policy and stale handle behavior.
 - [ ] Cancel a pending task, inspect the next snapshot and verify cancellation through
   the returned future. Cover repeated cancellation and bounded waits. Schedule a replacement
   with the same runnable and a new start time. The original handle cannot affect it.
@@ -64,33 +91,60 @@ Keep implementation types internal. Run focused tests before full verification.
 
 ## S4. Invoke a registered task with `runOnce()`
 
-- [ ] Complete the first consumer test with a recording fake. Verify one call per request,
-  repeated recurring calls, proxy invocation, original exception identity and rejection after context
-  close. Use the test thread. No dedicated caller pool or mocking dependency.
-- [ ] Verify one-shot completion, failure, stale invocation and the result of `Future.get`.
-  Verify successful recurring work stays pending. Cover the agreed recurring failure,
-  in-flight cancellation and delay semantics with bounded synchronization.
+- [ ] **S4.1.** Run the first consumer test for both registration paths. Record caller
+  identity and the processor effect visible on return. Verify Kotlin `Unit` and Java
+  `void`. Exercise a wrapper and a proxied shell. Removing the registration must break lookup.
+- [ ] **S4.2.** Invoke before initial delay, between recurring slots, outside a cron slot
+  and before a one-shot start. Check unchanged business time and calendar queries without
+  sleeps. Verify a transactional proxy can join the caller's transaction. Check actual
+  commits separately in S10 using independent reads from a non-transactional test.
+- [ ] **S4.3.** After lifecycle review, exercise two recurring calls and one business effect,
+  a failed attempt followed by retry, and a wrapper that translates a failure. Compare
+  exception identity at the runnable boundary in Kotlin and Java. Verify no pool error
+  handler runs and check the recurring future after success and failure.
+- [ ] **S4.4.** Cover one-shot success and failure, including bounded future reads and the
+  cause of `ExecutionException`. Verify no second call after completion, cancellation,
+  test cleanup or context close. Cover in-flight cancellation with bounded synchronization.
 - [ ] Run a separate real-scheduler smoke test with the same shell outside controlled mode.
   Bound the wait, release held work in finally and verify teardown without timing thresholds.
 
 ## S5. Inspect one-shot and fixed schedules
 
-- [ ] Assert `fixedDelay`, `fixedRate` and `initialDelay` for both registration paths.
-  Verify `startTime` for explicit instants. Keep missing initial delay distinct from zero
-  where the source exposes the distinction.
-  Cover property placeholders, time units, explicit zero and absent values. Ensure a switch
-  from delay to rate fails the consumer's assertion.
+- [ ] Evaluate type filtering against ordinary list predicates. Use two tasks with the same
+  cadence and a change of schedule type to show why timing cannot establish task identity.
+- [ ] Verify `Schedule.OneShot.startTime` for a reminder and its replacement. Schedule
+  two payments at the same instant and prove their handles remain independent.
+- [ ] Use Kotlin `assertIs` and Java `assertInstanceOf` on the schedule returned by the handle.
+  Compare `Schedule.FixedDelay.delay` for a five-minute annotation, an ISO duration,
+  a property placeholder and a direct registration. A fixed rate of five minutes must
+  fail the delay assertion. Invoke the same handle without casting it.
+- [ ] Check `Schedule.FixedRate.period` for a one-minute rate with a ten-second initial
+  delay. Compare it with a direct five-minute rate starting at an explicit instant.
+  Cover both overloads of each recurring mode and time unit conversion.
+- [ ] Verify [timing provenance](SCHEDULING_TESTING_DESIGN.md#relative-delay-and-absolute-start-time)
+  when both paths reach the same overload. Preserve supplied instants and observable
+  zero delays. Return null for unavailable values. Test ambiguous holder matches and
+  repeated reads without deriving a delay from the wall clock.
 
 ## S6. Evaluate cron schedules
 
-- [ ] Repeat the calendar test with an annotated cron and a directly submitted `CronTrigger`.
-  Assert `cron` and `nextExecutionAfter(instant)` at an exact boundary, across a weekend
-  and through a daylight-saving transition. Verify scheduler and explicit trigger zones,
-  exhausted triggers, non-cron misuse, unchanged trigger state and no processor calls.
-  Keep the business clock independent.
-
-- [ ] Cover a custom trigger and a trigger with no next execution. Check the agreed return
-  value and snapshot membership without advancing a stateful trigger during lookup.
+- [ ] **S6.1.** Verify resolved `expression` for a property-backed annotation and direct
+  `CronTrigger`. Compile Kotlin and Java calls with nullable results. Keep zone getters,
+  bulk queries and custom trigger evaluation outside the initial API.
+- [ ] **S6.2.** Reproduce the [weekday boundaries](SCHEDULING_TESTING_DESIGN.md#weekday-boundaries-and-zone-precedence)
+  just before, exactly at and after Friday's slot. Compare an Istanbul scheduler with
+  and without an explicit UTC trigger. Assert strict progress and weekend rollover.
+- [ ] **S6.3.** Verify the Berlin spring gap and both autumn occurrences by feeding the
+  first result into the next query. Check leap day and February 31 in UTC. Distinguish
+  disabled annotations, invalid expressions and a valid expression with no future slot.
+  Resolve null-future snapshot membership separately from calendar evaluation.
+- [ ] **S6.4.** Repeat queries before and after `runOnce()`. Assert no processor calls
+  from evaluation, no consumed slots and no changes to the business clock or history.
+  Keep stateful custom triggers opaque during lookup.
+- [ ] **S6.5.** Reproduce the [resume experiment](FEASIBILITY.md#cron-query-boundaries)
+  for fixed and lenient factories with and without resumption. An earlier resume timestamp
+  can produce a result equal to the query. Check later resume timestamps for skipped slots.
+  Require the first strictly later match or document an unsupported variant before release.
 
 ## S7. Decide whether to expose method selection
 
@@ -113,7 +167,8 @@ Keep implementation types internal. Run focused tests before full verification.
 
 ## S9. Compose with async execution
 
-- [ ] Invoke a proxied shell with a held child on a selected executor. Verify explicit
+- [ ] Invoke a proxied shell with a held child on a selected executor. Prove `runOnce()`
+  returns while the child is held. Release it in `finally`. Verify explicit
   completion, exactly one child history entry, no registration entry and automatic
   finalization before cleanup. Cover `filterByExecutor`, a non-pool executor, both unchecked
   wait overloads and original causes. Repeat with tracking disabled using an application
